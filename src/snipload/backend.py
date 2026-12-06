@@ -15,7 +15,7 @@ import time
 import uuid
 import webbrowser
 
-from . import APP, autoclips, captions, chat, editors, facecam, finish, i18n, search, tools, updater, upscale
+from . import APP, autoclips, captions, chat, editors, facecam, finish, i18n, search, suggestions, tools, updater, upscale
 from .i18n import _
 from .jobs import Job, JobQueue
 from .server import ApiError
@@ -753,6 +753,55 @@ class Backend:
     def api_jobs_clear(self):
         self.queue.clear_finished()
         return True
+
+    # ================================================================ Vorschlaege
+    def api_suggestions(self):
+        """Vorschlaege (beliebte Clips anderer Kanaele mit gefundener Stelle im Stream)."""
+        res = suggestions.load(self.cfg)
+        if self.server:
+            try:
+                os.makedirs(res["folder"], exist_ok=True)
+                self.server.allow(res["folder"])
+            except OSError:
+                pass
+        return res
+
+    def api_suggestion_state(self, id, state=None):
+        """Ausblenden (dismissed) oder zuruecknehmen (None)."""
+        return {"state": suggestions.set_state(self.cfg, id, state)}
+
+    def api_suggestion_download(self, id):
+        """Die Stelle(n) aus dem Stream laden - wie ein normaler Export (Original-Format, Qualitaet aus den
+        Einstellungen). Mehrere Teile = mehrere Dateien."""
+        try:
+            it = suggestions.get(self.cfg, id)
+        except suggestions.SuggestionError:
+            raise ApiError(_("This suggestion is gone."))
+        url = suggestions.stream_url(it)
+        try:
+            info = tools.fetch_info(url)
+        except tools.InfoError as ex:
+            raise ApiError(str(ex))
+        vid = str(info.get("id") or it["stream"])
+        platform = search.platform_of(info.get("webpage_url") or url)
+        self.infos[vid] = info
+        self.meta[vid] = self._editor_meta(vid, info, url, platform)
+        dur = float(info.get("duration") or 0)
+        n = len(it["parts"])
+        clips = []
+        for k, p in enumerate(it["parts"]):
+            s0 = max(0.0, float(p["start"]))
+            e0 = float(p["end"]) if not dur else min(dur, float(p["end"]))
+            if e0 - s0 < 1:
+                continue
+            clips.append({"start": s0, "end": e0, "name": safe_filename(it["title"] + (f" {k + 1}" if n > 1 else ""))})
+        if not clips:
+            raise ApiError(_("This suggestion is gone."))
+        opts = {"kind": "video", "quality": self.cfg.get("quality") or "best", "audio_fmt": "mp3", "aspect": "original",
+                "exact": True, "spec": {}}
+        res = self.api_export(vid, clips, opts)
+        suggestions.set_state(self.cfg, id, "downloaded", {"jobs": res.get("jobs")})
+        return res
 
     # ================================================================ Auto-Clips
     def api_autoclips(self, on=None, folder=None):

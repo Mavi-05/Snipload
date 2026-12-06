@@ -16,9 +16,12 @@ Auftrag (<Ordner>/_jobs/<id>.json):
                "cam_fallback": [x, y, w, h],              falls die Erkennung nichts findet
                "content": "auto" | "full" | [x, y, w, h], Bereich fuer unten (Meme)
                "cam_height": 608},                         Hoehe der Facecam im Short (Pixel)
-    "captions": false | true | {"mode": "premiere" | "burn", "model": "fast", "lang": "en", "style": {…}},
-                 premiere (Standard): Woerter als <Name>.srt neben den Short, nichts eingebrannt; Teile, deren
-                 Meme schon eigene Untertitel hat, bekommen keine. burn: wie frueher ins Bild brennen.
+    "captions": false | true | {"mode": "burn" | "premiere", "model": "fast", "lang": "en", "style": {…},
+                                "srt": "C:/…/geprueft.srt" | "words": [{"w","t0","t1"}, …], "review": false},
+                 burn (Standard): in Komika Axis ins Bild (wie in den Shorts), dazu <Name>.srt daneben.
+                 premiere: nur <Name>.srt, in Premiere als Untertitelspur. Teile, deren Meme schon eigene
+                 Untertitel hat, bekommen keine. srt/words: fertige (gepruefte) Untertitel statt Spracherkennung,
+                 Zeiten auf der Zeitachse des fertigen Shorts.
     "upscale": "topaz" | "fast",                          Facecam mit Topaz Video AI (falls installiert) oder schnell
     "topaz_model": "iris-3",                              wie in der Topaz-App: Auto, "Recover original detail" 20, x2
     "upscale_content": false,                             auch das Meme mit Topaz (Proteus) – dauert doppelt so lange
@@ -67,14 +70,71 @@ DEFAULT_QUALITY = "1440"        # wie beim Schneiden von Hand: Facecam dann 640x
 MIN_VISIBLE_WIDTH = 0.42       # breiter Inhalt: mindestens so viel der Breite zeigen (sonst Rand unscharf)
 MAX_TALL_CROP = 0.34           # hoher Inhalt (z. B. 9:16-Meme): bis zu so viel oben/unten abschneiden, damit er die Breite fuellt
 
-# Einzelne Woerter in Comic-Schrift direkt unter dem Titelbalken des Memes (wie in @donutclipsz-Shorts).
-# "pos" wird pro Auftrag aus der Lage des Titelbalkens berechnet, wenn der Auftrag keine Position vorgibt.
+# Untertitel wie in den @donutclipsz-Shorts: Komika Axis, weiss mit schwarzem Rand und Schatten, ein Wort (zwei
+# ganz kurze zusammen), direkt unter dem Titelbalken des Memes. Die Schrift kommt vom PC (dort installiert);
+# die Groesse wird aus der Schrift berechnet, sodass Grossbuchstaben CAPTION_CAP_PX hoch sind (bei 1920 px).
+CAPTION_FONT = "Komika Axis"
+CAPTION_CAP_PX = 58
 CAPTION_STYLE = {
     "preset": "comic", "font": "Bangers", "size": 4.2, "color": "#ffffff", "hl_color": "#ffffff",
-    "hl_mode": "none", "outline": 10.0, "outline_color": "#000000", "shadow": 4.0, "shadow_color": "#000000",
-    "box": False, "uppercase": True, "pos": 42.5, "words": 1, "lines": 1, "anim": "pop", "word_pop": False,
-    "spacing": 1.0,
+    "hl_mode": "none", "outline": 8.0, "outline_color": "#000000", "shadow": 5.0, "shadow_color": "#000000",
+    "box": False, "uppercase": True, "pos": 42.5, "words": 1, "lines": 1, "anim": "none", "word_pop": False,
+    "spacing": 0.0,
 }
+
+
+def caption_font():
+    """Komika Axis vom PC -> (Stil-Ergaenzung, Hinweis). Fehlt sie, bleibt Bangers (mitgeliefert)."""
+    from . import captions
+    try:
+        fonts = captions.system_fonts()
+    except Exception:
+        fonts = []
+    want = CAPTION_FONT.lower()
+    hit = (next((f for f in fonts if f["family"].lower() == want and f["style"].lower() in ("regular", "normal")), None)
+           or next((f for f in fonts if f["family"].lower() == want), None)
+           or next((f for f in fonts if want in f["name"].lower()), None))
+    if not hit:
+        return {}, f"{CAPTION_FONT} is not installed – captions in Bangers"
+    name = captions.register_font(hit["name"], hit["file"])
+    out = {"font": name, "font_file": hit["file"]}
+    try:
+        from PIL import ImageFont
+        f = ImageFont.truetype(hit["file"], 200)
+        _l, t, _r, b = f.getbbox("H")
+        ratio = (b - t) / 200.0
+        if 0.3 < ratio < 1.2:
+            out["size"] = round(100.0 * CAPTION_CAP_PX / ratio / OUT_H, 2)
+    except Exception:
+        pass
+    return out, ""
+
+
+def parse_srt(text):
+    """SRT -> [{"w", "t0", "t1"}] (ein Eintrag je Untertitel)."""
+    out = []
+    for block in re.split(r"\r?\n\s*\r?\n", (text or "").strip()):
+        lines = [ln.strip() for ln in block.strip().splitlines() if ln.strip()]
+        k = next((i for i, ln in enumerate(lines) if "-->" in ln), None)
+        if k is None:
+            continue
+        a, b = (x.strip() for x in lines[k].split("-->", 1))
+        try:
+            t0, t1 = _srt_secs(a), _srt_secs(b.split()[0])
+        except ValueError:
+            continue
+        txt = " ".join(lines[k + 1:]).strip()
+        if txt and t1 > t0:
+            out.append({"w": txt, "t0": t0, "t1": t1})
+    return out
+
+
+def _srt_secs(v):
+    m = re.match(r"^(\d+):(\d\d):(\d\d)[,.](\d{1,3})$", v.strip())
+    if not m:
+        raise ValueError(v)
+    h, mi, se, ms = m.groups()
+    return int(h) * 3600 + int(mi) * 60 + int(se) + int(ms.ljust(3, "0")) / 1000.0
 
 
 class OrderError(Exception):
@@ -188,9 +248,16 @@ def parse_order(data, default_id):
         raise OrderError("captions: expected true/false or an object")
     if isinstance(cap, dict):
         cap = dict(cap)
-        cap["mode"] = cap.get("mode") or "premiere"
+        cap["mode"] = cap.get("mode") or "burn"
         if cap["mode"] not in ("premiere", "burn"):
             raise OrderError("captions.mode: 'premiere' or 'burn'")
+        if cap.get("srt") is not None and not isinstance(cap.get("srt"), str):
+            raise OrderError("captions.srt: path of an .srt file expected")
+        if cap.get("words") is not None:
+            ws = cap["words"]
+            if not isinstance(ws, list) or not all(isinstance(w, dict) and "w" in w and "t0" in w and "t1" in w
+                                                    for w in ws):
+                raise OrderError("captions.words: [{w, t0, t1}, …] expected")
     up = data.get("upscale") or "fast"
     if up not in ("topaz", "fast"):
         raise OrderError("upscale: 'topaz' or 'fast'")
@@ -373,16 +440,17 @@ def title_band(frames, rect):
 
 
 def caption_pos(plan, rect, band, src_w, src_h, cam_h):
-    """Untertitel-Mitte (Prozent der Bildhoehe): knapp unter dem Titelbalken, sonst oben im Inhalt."""
+    """Untertitel-Mitte (Prozent der Bildhoehe): knapp unter dem Titelbalken des Memes, sonst bei 42,5 %."""
+    if band < 0.03:
+        return CAPTION_STYLE["pos"]
     con = plan["content"]
-    cx, cy, cw, ch = con["crop"]
-    if cam_h and plan.get("cam"):
-        top = cam_h
-        scale = con["size"][1] / ch
-        y_band = top + con["pos"][1] + (rect[1] * src_h + band * rect[3] * src_h - cy) * scale
-    else:
-        top = 0
-        y_band = top + con["pos"][1]
+    crop = con.get("crop")
+    if not crop:
+        return CAPTION_STYLE["pos"]
+    cx, cy, cw, ch = crop
+    top = cam_h if (cam_h and plan.get("cam")) else 0
+    scale = con["size"][1] / ch
+    y_band = top + con["pos"][1] + (rect[1] * src_h + band * rect[3] * src_h - cy) * scale
     y = max(y_band, top + 20) + 64
     y = max(top + 70, min(OUT_H * 0.78, y))
     return round(100.0 * y / OUT_H, 2)
@@ -435,7 +503,64 @@ def find_cam(frames, fallback=None):
         pass
     box = tuple(min(1.0, max(0.0, float(v))) for v in box)
     box = trim_dark(frames, box)
+    box = trim_moving(frames, box)
     return box, res.get("message") or ""
+
+
+def trim_moving(frames, box, min_keep=0.6):
+    """Neben der Kamera laeuft oft Gameplay mit in die Box. Die Kamera selbst aendert sich zwischen den Bildern
+    wenig (Raum, Person), Gameplay stark. Rechts/links bzw. unten den Teil abschneiden, der sich viel staerker
+    aendert als die Kamera - nur an Seiten, die nicht am Bildrand liegen."""
+    import numpy as np
+    if len(frames) < 6:
+        return box
+    x, y, w, h = box
+    stack = []
+    for _t, im in frames[:16]:
+        W, H = im.size
+        c = im.crop((int(x * W), int(y * H), max(int(x * W) + 2, int((x + w) * W)),
+                     max(int(y * H) + 2, int((y + h) * H)))).convert("L")
+        stack.append(np.asarray(c.resize((192, max(8, int(192 * c.size[1] / max(1, c.size[0]))))), dtype=np.float32))
+    a = np.stack(stack)
+    sd = a.std(axis=0)                                   # zeitliche Streuung je Pixel
+    ny0, ny1 = 0, sd.shape[0]
+    nx0, nx1 = 0, sd.shape[1]
+
+    def cut(profile, from_end):
+        n = len(profile)
+        k = max(3, n // 20)
+        prof = np.convolve(profile, np.ones(3) / 3, mode="same")
+        edge = prof[-k:] if from_end else prof[:k]
+        out_level = float(np.median(edge))
+        inner = float(np.median(prof[n // 4: 3 * n // 4]))
+        if out_level < 12 or out_level < 2 * max(1.0, inner):
+            return None
+        rng = range(n - 1, int(n * min_keep) - 1, -1) if from_end else range(0, int(n * (1 - min_keep)) + 1)
+        run = 0
+        for i in rng:
+            if prof[i] < out_level * 0.45:
+                run += 1
+                if run >= 3:
+                    return (i + 3) if from_end else (i - 2)
+            else:
+                run = 0
+        return None
+    if x + w < 0.98:                                     # rechte Kante liegt im Bild
+        c = cut(sd.mean(axis=0), True)
+        if c is not None:
+            nx1 = c
+    if x > 0.02:
+        c = cut(sd.mean(axis=0), False)
+        if c is not None:
+            nx0 = c
+    if y + h < 0.98:
+        c = cut(sd[:, nx0:nx1].mean(axis=1), True)
+        if c is not None:
+            ny1 = c
+    if (nx0, nx1, ny0, ny1) == (0, sd.shape[1], 0, sd.shape[0]):
+        return box
+    fw, fh = sd.shape[1], sd.shape[0]
+    return (x + w * nx0 / fw, y + h * ny0 / fh, w * (nx1 - nx0) / fw, h * (ny1 - ny0) / fh)
 
 
 def _iou(a, b):
@@ -461,6 +586,18 @@ def unify_cams(cams, infos, fallback=None):
     for i, c in found:
         group = [(k, d) for k, d in found if _iou(c, d) > 0.5]
         best = min(group, key=score)[1]
+        if len(group) > 1:
+            # Ueberlappende Funde: die Kamera ist hoechstens so gross wie ihre Schnittmenge (zu grosse Boxen
+            # entstehen, wenn neben der Kamera schwarzer Hintergrund oder Chat liegt). Nur, wenn die
+            # Schnittmenge nicht viel kleiner ist als der kleinste Fund.
+            ix0 = max(d[0] for _k, d in group)
+            iy0 = max(d[1] for _k, d in group)
+            ix1 = min(d[0] + d[2] for _k, d in group)
+            iy1 = min(d[1] + d[3] for _k, d in group)
+            mw = min(d[2] for _k, d in group)
+            mh = min(d[3] for _k, d in group)
+            if ix1 - ix0 >= 0.85 * mw and iy1 - iy0 >= 0.6 * mh:
+                best = (ix0, iy0, ix1 - ix0, iy1 - iy0)
         out[i] = best
     if found:                               # Teile ohne Treffer: Box aus einem anderen Teil
         best_all = min(found, key=score)[1]
@@ -502,10 +639,20 @@ def trim_dark(frames, box, dark=28, frac=0.7):
         top -= 1
     while top < bottom - 1 and rows[top] >= 0.6:
         top += 1
-    if top == 0 and bottom == n:
+    # Spalten: links/rechts schwarzer Hintergrund (z. B. Discord neben der Kamera) gehoert nicht zur Kamera.
+    # Eine echte Kamera ist nie ueber die ganze Hoehe in fast allen Bildern schwarz.
+    cols = acc[top:bottom].mean(axis=0) if bottom > top else acc.mean(axis=0)
+    m = len(cols)
+    left, right = 0, m
+    while left < m * 0.3 and cols[left] >= 0.9:
+        left += 1
+    while right > m * 0.7 and cols[right - 1] >= 0.9:
+        right -= 1
+    if top == 0 and bottom == n and left == 0 and right == m:
         return box
     ny, nh = y + h * top / n, h * (bottom - top) / n
-    return (x, ny, w, nh)
+    nx, nw = x + w * left / m, w * (right - left) / m
+    return (nx, ny, nw, nh)
 
 
 # ================================================================ Anfang und Ende eines Teils
@@ -1063,11 +1210,14 @@ class AutoRunner(Runner):
             words = None
             cap = o["captions"]
             if cap is not None:
-                words = self.make_words(ffmpeg, files, infos, plans, trims, cap)
+                if cap.get("srt") or cap.get("words") is not None:
+                    words = self.given_words(cap)
+                else:
+                    words = self.make_words(ffmpeg, files, infos, plans, trims, cap)
                 if j._cancel:
                     return self.cancelled()
                 if words and cap.get("mode") == "burn":
-                    ass, fonts_dir = self.write_ass(words, cap, plans)
+                    ass, fonts_dir = self.write_ass(words, cap, plans, trims)
             # 6) Short rendern (0.76 .. 0.98)
             fps = self.out_fps(infos)
             parts = []
@@ -1104,9 +1254,9 @@ class AutoRunner(Runner):
             os.replace(tmp, out)
             j.file = out
             j.size = os.path.getsize(out)
-            # 7) Untertitel fuer Premiere neben den Short legen
-            if words is not None and cap.get("mode") != "burn":
-                self.write_srt(out, words)
+            # 7) Untertitel als .srt neben den Short (zum Nachpruefen; bei "premiere" kommt sie als Spur rein)
+            if words is not None:
+                self.write_srt(out, words, track=cap.get("mode") == "premiere")
             j.status = Job.DONE
             secs = time.time() - j.started_at
             self.set(1.0, _("Done"), _("{files}in {secs:.0f} s").format(files="", secs=secs))
@@ -1312,20 +1462,58 @@ class AutoRunner(Runner):
                 "no captions: the meme already has its own")
         return keep
 
-    def write_ass(self, words, cap, plans):
+    def given_words(self, cap):
+        """Fertige Untertitel aus dem Auftrag (von Claude geprueft): .srt-Datei oder Wortliste."""
+        j = self.job
+        try:
+            if cap.get("srt"):
+                with open(cap["srt"], encoding="utf-8-sig") as f:
+                    ws = parse_srt(f.read())
+            else:
+                ws = [{"w": str(w["w"]), "t0": float(w["t0"]), "t1": float(w["t1"])} for w in cap["words"]]
+            j.captions_note = "checked captions from the order"
+            self._given = True
+            return ws
+        except Exception as ex:  # noqa
+            self.tail.append(f"captions: {ex}")
+            j.captions_note = f"failed: {ex}"[:200]
+            return None
+
+    def write_ass(self, words, cap, plans, trims=None):
+        """Untertitel in Komika Axis (wie in den Shorts) als ASS zum Einbrennen."""
         from . import captions
-        style = dict(CAPTION_STYLE, **(cap.get("style") or {}))
-        style.setdefault("pos", plans[0]["caption_pos"])
-        if "pos" not in (cap.get("style") or {}):
-            style["pos"] = plans[0]["caption_pos"]
-        ass = os.path.join(self.job.folder, "captions.ass")
+        j = self.job
+        style = dict(CAPTION_STYLE)
+        extra, note = caption_font()
+        style.update(extra)
+        if note:
+            j.captions_note = (j.captions_note + " · " if j.captions_note else "") + note
+        style["pos"] = self.caption_y(words, plans, trims)
+        style.update(cap.get("style") or {})
+        groups = caption_groups(words) if not (cap.get("srt") or cap.get("words")) else words
+        ass = os.path.join(j.folder, "captions.ass")
         with open(ass, "w", encoding="utf-8") as f:
-            f.write(captions.build_ass(words, style, OUT_W, OUT_H))
+            f.write(captions.build_ass(groups, style, OUT_W, OUT_H))
         fonts_dir = captions.fonts_dir_for(style, tempfile.mkdtemp(prefix="snipload_fonts_"))
         return ass, fonts_dir
 
-    def write_srt(self, out, words):
-        """<Short>.srt (ein Wort je Untertitel, wie in den Shorts) und <Short>.words.json neben den Short."""
+    @staticmethod
+    def caption_y(words, plans, trims):
+        """Hoehe der Untertitel: vom ersten Teil, in dem Untertitel vorkommen."""
+        if trims and words:
+            t, bounds = 0.0, []
+            for a, b in trims:
+                bounds.append((t, t + (b - a)))
+                t += b - a
+            first = float(words[0]["t0"])
+            for k, (s0, s1) in enumerate(bounds):
+                if s0 <= first < s1:
+                    return plans[k]["caption_pos"]
+        return plans[0]["caption_pos"]
+
+    def write_srt(self, out, words, track=False):
+        """<Short>.srt (ein Wort je Untertitel, wie in den Shorts) und <Short>.words.json neben den Short.
+        track: die .srt soll in Premiere als Untertitelspur kommen (sonst nur zum Nachpruefen)."""
         j = self.job
         stem = os.path.splitext(out)[0]
         try:
@@ -1334,8 +1522,9 @@ class AutoRunner(Runner):
             if not words:
                 return
             with open(stem + ".srt", "w", encoding="utf-8") as f:
-                f.write(words_to_srt(words))
-            j.captions_file = stem + ".srt"
+                f.write(words_to_srt(words, grouped=getattr(self, "_given", False)))
+            if track:
+                j.captions_file = stem + ".srt"
         except OSError as ex:
             self.tail.append(f"srt: {ex}")
 
@@ -1348,30 +1537,32 @@ def _srt_time(t):
     return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
 
 
-def caption_groups(words, max_chars=10, max_join_gap=0.25):
-    """Einzelne Woerter wie in den Shorts; ganz kurze Woerter ("a", "I", "is") kommen zum Nachbarn ("FOR A")."""
+def caption_groups(words, max_chars=8, max_gap=0.4):
+    """Woerter zu Untertiteln wie Premieres "Untertitel erstellen" mit kurzer Zeilenlaenge: so viele Woerter, wie in
+    max_chars Zeichen passen ("FOR A", "OKAY", "SATISFYING."); neuer Untertitel nach Satzende oder Pause."""
     ws = [dict(w, w=str(w.get("w", "")).strip()) for w in words if str(w.get("w", "")).strip()]
     out = []
-    i = 0
-    while i < len(ws):
-        g = dict(ws[i])
-        if i + 1 < len(ws):
-            nx = ws[i + 1]
-            short = len(g["w"].strip(".,!?")) <= 2 or len(nx["w"].strip(".,!?")) <= 2
-            if (short and float(nx["t0"]) - float(g["t1"]) <= max_join_gap and len(g["w"]) + 1 + len(nx["w"]) <= max_chars
-                    and not g["w"].endswith((".", "!", "?"))):
-                g = {"w": g["w"] + " " + nx["w"], "t0": g["t0"], "t1": nx["t1"]}
-                i += 1
-        out.append(g)
-        i += 1
+    cur = None
+    for w in ws:
+        if cur is not None:
+            gap = float(w["t0"]) - float(cur["t1"])
+            if (len(cur["w"]) + 1 + len(w["w"]) <= max_chars and gap <= max_gap
+                    and not cur["w"].endswith((".", "!", "?", ","))):
+                cur = {"w": cur["w"] + " " + w["w"], "t0": cur["t0"], "t1": w["t1"]}
+                continue
+            out.append(cur)
+        cur = {"w": w["w"], "t0": w["t0"], "t1": w["t1"]}
+    if cur is not None:
+        out.append(cur)
     return out
 
 
-def words_to_srt(words, max_gap=0.6, min_len=0.25, upper=True):
+def words_to_srt(words, max_gap=0.6, min_len=0.25, upper=True, grouped=False):
     """Ein Wort (oder zwei kurze) je Untertitel, in Grossbuchstaben. Ein Untertitel bleibt stehen, bis der naechste
-    kommt - aber nicht ueber Pausen hinweg."""
+    kommt - aber nicht ueber Pausen hinweg. grouped: schon fertig eingeteilt (z. B. gepruefte .srt)."""
     out = []
-    ws = caption_groups(words)
+    ws = [dict(w, w=str(w["w"]).strip()) for w in words if str(w.get("w", "")).strip()] if grouped else \
+        caption_groups(words)
     for i, w in enumerate(ws):
         t0 = float(w["t0"])
         t1 = max(float(w["t1"]), t0 + min_len)

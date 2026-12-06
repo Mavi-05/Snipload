@@ -547,4 +547,30 @@ KEYS = [
     "Auto-Clips: Premiere Pro wasn't found on this PC.",  # 544
     "Auto-Clips: “{title}” is going to Premiere as a new sequence.",  # 545
     "Auto-Clips: “{title}” is waiting for Premiere – it arrives as soon as you open a project.",  # 546
+    "The suggestions couldn’t be loaded",  # 547
+    "Suggestions",  # 548
+    "Popular clips from other channels that you haven’t uploaded yet. Watch them, then download the moment from the stream with one click.",  # 549
+    "Refresh",  # 550
+    "All",  # 551
+    "No suggestions yet",  # 552
+    "Claude puts the most popular clips of the channels you follow here. They show up as soon as there are some.",  # 553
+    "Nothing downloaded or hidden yet",  # 554
+    "You’ve gone through all of them",  # 555
+    "New suggestions show up here when Claude finds more.",  # 556
+    "Updated {when}",  # 557
+    "{n} parts",  # 558
+    "Check the moment",  # 559
+    "Downloaded",  # 560
+    "Hidden",  # 561
+    "Watch",  # 562
+    "Show again",  # 563
+    "Hide",  # 564
+    "Stream from {date}",  # 565
+    "Stream",  # 566
+    "at {time}",  # 567
+    "Downloading {n} parts of “{title}”",  # 568
+    "Downloading “{title}”",  # 569
+    "Part {i}",  # 570
+    "Original Short",  # 571
+    "This suggestion is gone.",  # 572
 ]

@@ -49,10 +49,12 @@ function showError(url, message) {
 }
 
 // ------------------------------------------------------------------ Video oeffnen
-export async function openVideo(url) {
+let pendingRange = null;   // {a, b}: beim naechsten Oeffnen diesen Bereich waehlen (z. B. aus den Vorschlaegen)
+export async function openVideo(url, range) {
   go('editor');
   const req = ++loadReq;
   lastUrl = url;
+  pendingRange = range && range.b > range.a ? { a: range.a, b: range.b } : null;
   teardown();
   showLoading(url);
   let meta;
@@ -90,9 +92,12 @@ function setup(meta) {
     up_engine: S.cfg.upscale_engine || 'lanczos' };
   E.out = { kind: 'video', quality: S.cfg.quality || 'best', audio_fmt: S.cfg.audio_fmt || 'mp3', exact: S.cfg.exact !== false,
     gif_fps: 15, gif_width: 480, size_mb: 0, hevc: false, name: '' };
-  const start = clamp(meta.start_hint || 0, 0, Math.max(0, meta.duration - 1));
+  const want = pendingRange;
+  pendingRange = null;
+  const start = clamp(want ? want.a : (meta.start_hint || 0), 0, Math.max(0, meta.duration - 1));
   E.a = start;
-  E.b = meta.duration <= 90 && !meta.start_hint ? meta.duration : Math.min(meta.duration, start + 30);
+  E.b = want ? clamp(want.b, start + 0.5, meta.duration) :
+    (meta.duration <= 90 && !meta.start_hint ? meta.duration : Math.min(meta.duration, start + 30));
   E.t = start;
   build();
   stateEl.classList.add('hidden');

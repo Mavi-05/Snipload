@@ -3,6 +3,7 @@ import { S, api, on, fire, connectEvents, runTask, t, h, icon, clear, go, toast,
 import { initHome, openText, focusSearch } from './home.js';
 import { initEditor } from './editor.js';
 import { initExports, initLibrary, initSettings } from './pages.js';
+import { initSuggest } from './suggest.js';
 
 // ------------------------------------------------------------------ Navigation (links)
 const NAV = [
@@ -10,8 +11,9 @@ const NAV = [
   ['editor', 'scissors', 'Editor'],
   ['exports', 'download', 'Exports'],
   ['library', 'library', 'Library'],
+  ['suggestions', 'sparkles', 'Suggestions'],
 ];
-let exportsBtn, updateBtn;
+let exportsBtn, updateBtn, suggestBtn;
 
 function railBtn(page, ic, label, extra = {}) {
   return h('button.rail-btn', Object.assign({ type: 'button', tip: t(label), data: { page, tipSide: 'right' }, 'aria-label': t(label), onclick: () => go(page) }, extra), icon(ic));
@@ -22,12 +24,19 @@ function buildRail() {
   for (const [page, ic, label] of NAV) {
     const b = railBtn(page, ic, label);
     if (page === 'exports') exportsBtn = b;
+    if (page === 'suggestions') suggestBtn = b;
     rail.append(b);
   }
   rail.append(h('div.rail-space'));
   updateBtn = h('button.rail-btn.update.hidden', { type: 'button', tip: t('Update available'), data: { tipSide: 'right' }, onclick: showUpdate }, icon('circle-arrow-up'));
   rail.append(updateBtn, railBtn('settings', 'settings', 'Settings'));
   paintExports();
+}
+/** Zahl offener Vorschlaege am Vorschlaege-Knopf. */
+function paintSuggest(n) {
+  if (!suggestBtn) return;
+  for (const el of suggestBtn.querySelectorAll('.rail-count')) el.remove();
+  if (n > 0) suggestBtn.append(h('span.rail-count', n > 99 ? '99+' : String(n)));
 }
 /** Zahl und Fortschrittsring am Exporte-Knopf. */
 function paintExports() {
@@ -62,6 +71,7 @@ function wireEvents() {
   });
   on('jobs', list => { S.jobs = list || []; paintExports(); fire('jobs-changed', null); });
   on('toast', d => toast(d.text, d.kind || 'info'));
+  on('suggestions-count', n => paintSuggest(n || 0));
   on('tools', st => { S.tools = st; S.whisper = st.whisper || S.whisper; S.upscale = st.upscale || S.upscale; fire('tools-changed', st); });
   on('tools_missing', names => showToolsMissing(names || []));
   on('update', u => {
@@ -220,6 +230,7 @@ async function start() {
   initExports();
   initLibrary();
   initSettings();
+  initSuggest();
   wireInput();
   go('home');
   connectEvents();
