@@ -156,6 +156,20 @@ jobs:
           name: Snipload-${{ steps.ver.outputs.full }}
           path: dist/Snipload.exe
 
+      # Testversion nur fuer den Besitzer: ein Entwurf ist nur fuer Leute mit Schreibrechten sichtbar und zaehlt
+      # nicht als "neueste Version" – die Updates der anderen sehen ihn nicht.
+      - name: Private Testversion als Entwurf ablegen (nur von Hand gestartet, nicht oeffentlich)
+        if: github.ref != 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: privat-${{ steps.ver.outputs.full }}
+          name: Snipload ${{ steps.ver.outputs.full }} (privat, nicht veroeffentlicht)
+          draft: true
+          prerelease: true
+          make_latest: false
+          body: Private Testversion von ${{ github.ref_name }} – nicht veroeffentlichen.
+          files: dist/Snipload.exe
+
       - name: Release veroeffentlichen
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
