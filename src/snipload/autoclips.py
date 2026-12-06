@@ -16,12 +16,22 @@ Auftrag (<Ordner>/_jobs/<id>.json):
                "cam_fallback": [x, y, w, h],              falls die Erkennung nichts findet
                "content": "auto" | "full" | [x, y, w, h], Bereich fuer unten (Meme)
                "cam_height": 608},                         Hoehe der Facecam im Short (Pixel)
-    "captions": false | true | {"style": {…}, "model": "fast", "lang": "en"},
-    "upscale": "topaz" | "fast",                          Topaz Video AI (falls installiert) oder schnell
-    "topaz_model": "iris-3",
-    "open_in": "premiere",                                danach an ein Schnittprogramm geben
+    "captions": false | true | {"mode": "premiere" | "burn", "model": "fast", "lang": "en", "style": {…}},
+                 premiere (Standard): Woerter als <Name>.srt neben den Short, nichts eingebrannt; Teile, deren
+                 Meme schon eigene Untertitel hat, bekommen keine. burn: wie frueher ins Bild brennen.
+    "upscale": "topaz" | "fast",                          Facecam mit Topaz Video AI (falls installiert) oder schnell
+    "topaz_model": "iris-3",                              wie in der Topaz-App: Auto, "Recover original detail" 20, x2
+    "upscale_content": false,                             auch das Meme mit Topaz (Proteus) – dauert doppelt so lange
+    "trim": true,                                         Anfang/Ende jedes Teils pruefen: erst ab dem Moment, in
+                                                          dem das Meme offen ist, und Schluss, wenn es zugeht oder
+                                                          die Szene wechselt
+    "quality": "1440",                                    Download-Aufloesung (best, 2160, 1440, 1080, 720)
+    "open_in": "premiere",                                fertigen Short als Sequenz in Premiere anlegen (mit .srt)
     "keep_raw": false                                     geladene Rohteile behalten (zum Nachpruefen)
   }
+
+Ausserdem (nur Uebergabe an Premiere, ohne Schneiden):
+  {"type": "premiere", "name": "…", "video": "C:/…/clip.mp4", "captions": "C:/…/clip.srt"}
 
 Snipload schreibt den Stand nach <Ordner>/_jobs/<id>.status.json und verschiebt erledigte Auftraege nach
 _jobs/done bzw. _jobs/failed. Beim naechsten Start werden liegengebliebene Auftraege neu begonnen.
@@ -52,6 +62,8 @@ MAX_TOTAL = 15 * 60            # Sekunden – Schutz vor versehentlich riesigen 
 POLL = 2.0
 
 # Wie der Inhalt unten in die Flaeche kommt
+DEFAULT_QUALITY = "1440"        # wie beim Schneiden von Hand: Facecam dann 640x360 statt 480x270
+
 MIN_VISIBLE_WIDTH = 0.42       # breiter Inhalt: mindestens so viel der Breite zeigen (sonst Rand unscharf)
 MAX_TALL_CROP = 0.34           # hoher Inhalt (z. B. 9:16-Meme): bis zu so viel oben/unten abschneiden, damit er die Breite fuellt
 
@@ -95,6 +107,35 @@ def _box(v, what):
     return (x, y, min(w, 1 - x), min(h, 1 - y))
 
 
+def _layout(lay, what):
+    """Aufbau pruefen: cam "auto" | "none" | [x, y, w, h], content "auto" | "full" | [x, y, w, h]."""
+    if not isinstance(lay, dict):
+        raise OrderError(f"{what}: expected an object")
+    out = {}
+    cam = lay.get("cam", "auto")
+    out["cam"] = cam if cam in ("auto", "none") else ("auto" if cam is None else _box(cam, f"{what}.cam"))
+    fb = lay.get("cam_fallback")
+    out["cam_fallback"] = _box(fb, f"{what}.cam_fallback") if fb is not None else None
+    content = lay.get("content", "auto")
+    out["content"] = content if content in ("auto", "full") else (
+        "auto" if content is None else _box(content, f"{what}.content"))
+    cam_h = int(lay.get("cam_height") or CAM_H)
+    out["cam_height"] = max(300, min(1100, cam_h)) // 2 * 2
+    out["_given"] = sorted(k for k in lay if k in ("cam", "cam_fallback", "content", "cam_height"))
+    return out
+
+
+def part_layout(order, k):
+    """Aufbau fuer Teil k: allgemeiner Aufbau, ueberschrieben von dem, was der Teil selbst angibt."""
+    lay = dict(order["layout"])
+    own = order["parts"][k].get("layout")
+    if own:
+        for key in own.get("_given") or ():
+            if key != "cam_height":         # Hoehe der Facecam gilt fuer den ganzen Short
+                lay[key] = own[key]
+    return lay
+
+
 def parse_order(data, default_id):
     """JSON-Auftrag pruefen und vereinheitlichen. Wirft OrderError mit einer verstaendlichen Meldung."""
     if not isinstance(data, dict):
@@ -124,39 +165,69 @@ def parse_order(data, default_id):
         if e - s < 0.5:
             raise OrderError(f"part {i}: end must be after start")
         total += e - s
-        parts.append({"url": u, "start": s, "end": e})
+        part = {"url": u, "start": s, "end": e}
+        if p.get("layout") is not None:
+            part["layout"] = _layout(p["layout"], f"part {i} layout")
+        if p.get("upscale_content") is not None:
+            part["upscale_content"] = bool(p.get("upscale_content"))
+        if p.get("topaz_model"):
+            part["topaz_model"] = str(p.get("topaz_model"))
+        if p.get("trim") is not None:
+            part["trim"] = p.get("trim") is not False
+        parts.append(part)
     if total > MAX_TOTAL:
         raise OrderError(f"too long ({int(total)} s, max. {MAX_TOTAL} s)")
-    lay = data.get("layout") or {}
-    if not isinstance(lay, dict):
-        raise OrderError("layout: expected an object")
-    cam = lay.get("cam", "auto")
-    cam = "auto" if cam in (None, "auto") else _box(cam, "layout.cam")
-    fb = lay.get("cam_fallback")
-    fb = _box(fb, "layout.cam_fallback") if fb is not None else None
-    content = lay.get("content", "auto")
-    if content not in ("auto", "full", None):
-        content = _box(content, "layout.content")
-    cam_h = int(lay.get("cam_height") or CAM_H)
-    cam_h = max(300, min(1100, cam_h)) // 2 * 2
+    lay = _layout(data.get("layout") or {}, "layout")
+    cam, fb, content, cam_h = lay["cam"], lay["cam_fallback"], lay["content"], lay["cam_height"]
     cap = data.get("captions")
     if cap is True:
         cap = {}
+    if isinstance(cap, str):
+        cap = {"mode": cap}
     if cap is not None and cap is not False and not isinstance(cap, dict):
         raise OrderError("captions: expected true/false or an object")
+    if isinstance(cap, dict):
+        cap = dict(cap)
+        cap["mode"] = cap.get("mode") or "premiere"
+        if cap["mode"] not in ("premiere", "burn"):
+            raise OrderError("captions.mode: 'premiere' or 'burn'")
     up = data.get("upscale") or "fast"
     if up not in ("topaz", "fast"):
         raise OrderError("upscale: 'topaz' or 'fast'")
-    q = str(data.get("quality") or "1080")
+    q = str(data.get("quality") or DEFAULT_QUALITY)
     if q not in ("best", "2160", "1440", "1080", "720"):
-        q = "1080"
+        q = DEFAULT_QUALITY
+    open_in = data.get("open_in") or None
+    if open_in is not None and open_in not in ("premiere",):
+        open_in = None
     return {
         "id": oid, "title": title, "parts": parts, "duration": total,
-        "layout": {"cam": cam, "cam_fallback": fb, "content": content or "auto", "cam_height": cam_h},
+        "layout": {"cam": cam, "cam_fallback": fb, "content": content, "cam_height": cam_h},
         "captions": cap if isinstance(cap, dict) else None,
         "upscale": up, "topaz_model": str(data.get("topaz_model") or "iris-3"),
-        "open_in": data.get("open_in") or None, "keep_raw": bool(data.get("keep_raw")), "quality": q,
+        "upscale_content": bool(data.get("upscale_content")), "trim": data.get("trim", True) is not False,
+        "open_in": open_in, "keep_raw": bool(data.get("keep_raw")), "quality": q,
     }
+
+
+def parse_premiere_order(data, default_id):
+    """Auftrag nur zum Uebergeben an Premiere: {"type": "premiere", "video": …, "captions": …, "name": …}"""
+    oid = re.sub(r"[^\w.-]+", "_", str(data.get("id") or default_id))[:60] or "premiere"
+    video = data.get("video")
+    if not isinstance(video, str) or not video.strip():
+        raise OrderError("video: path of the finished clip missing")
+    video = os.path.normpath(video.strip())
+    if not os.path.isfile(video):
+        raise OrderError(f"video not found: {video}")
+    cap = data.get("captions") or None
+    if cap is not None:
+        if not isinstance(cap, str):
+            raise OrderError("captions: path of an .srt file expected")
+        cap = os.path.normpath(cap.strip())
+        if not os.path.isfile(cap):
+            raise OrderError(f"captions not found: {cap}")
+    name = str(data.get("name") or os.path.splitext(os.path.basename(video))[0]).strip()[:200]
+    return {"id": oid, "video": video, "captions": cap, "name": name}
 
 
 # ================================================================ Bildanalyse
@@ -437,6 +508,263 @@ def trim_dark(frames, box, dark=28, frac=0.7):
     return (x, ny, w, nh)
 
 
+# ================================================================ Anfang und Ende eines Teils
+EDGE_WIN = 8.0          # so viele Sekunden am Anfang und am Ende jedes Teils werden geprueft
+EDGE_FPS = 5            # Bilder pro Sekunde bei der Pruefung
+EDGE_RUN = 3            # so viele passende Bilder hintereinander: ab hier stimmt das Bild wieder
+EDGE_MAX = 0.45         # hoechstens dieser Anteil eines Teils wird je Seite abgeschnitten
+EDGE_MIN_LEFT = 1.5     # so viele Sekunden muessen mindestens uebrig bleiben
+
+
+def read_frames(ffmpeg, path, t0, dur, fps=None, width=480, src_w=1920, src_h=1080, native_fps=60.0):
+    """Kleine Standbilder ab t0 fuer dur Sekunden -> [(t, PIL)]. fps None = jedes Bild der Datei."""
+    import numpy as np
+    from PIL import Image
+    W = int(width)
+    H = max(2, int(round(W * src_h / max(1, src_w) / 2)) * 2)
+    vf = (f"fps={fps}," if fps else "") + f"scale={W}:{H}:flags=area"
+    cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-ss", f"{max(0.0, t0):.3f}", "-i", path,
+           "-t", f"{max(0.05, dur):.3f}", "-an", "-vf", vf, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+    try:
+        r = subprocess.run(cmd, capture_output=True, timeout=180, creationflags=BG, env=clean_env(),
+                           stdin=subprocess.DEVNULL)
+    except Exception:
+        return []
+    buf = r.stdout or b""
+    n = len(buf) // (W * H * 3)
+    if not n:
+        return []
+    arr = np.frombuffer(buf[: n * W * H * 3], dtype=np.uint8).reshape(n, H, W, 3)
+    step = 1.0 / (fps or native_fps or 60.0)
+    return [(max(0.0, t0) + k * step, Image.fromarray(arr[k])) for k in range(n)]
+
+
+def _cam_thumbs(im, cam):
+    """Facecam-Bereich klein: (Graustufen 48x27 leicht weichgezeichnet, Farbe 16x9)."""
+    import numpy as np
+    from PIL import Image, ImageFilter
+    W, H = im.size
+    x, y, w, h = cam
+    box = (int(x * W), int(y * H), max(int(x * W) + 2, int((x + w) * W)), max(int(y * H) + 2, int((y + h) * H)))
+    c = im.crop(box)
+    g = np.asarray(c.convert("L").resize((48, 27), Image.BILINEAR).filter(ImageFilter.GaussianBlur(0.8)),
+                   dtype=np.float32)
+    col = np.asarray(c.convert("RGB").resize((16, 9), Image.BILINEAR), dtype=np.float32)
+    return g, col
+
+
+def _ncc(a, b):
+    import numpy as np
+    a = a - a.mean()
+    b = b - b.mean()
+    den = float(np.sqrt((a * a).sum() * (b * b).sum()))
+    return float((a * b).sum() / den) if den > 1e-6 else 0.0
+
+
+class LayoutCheck:
+    """Passt ein Standbild noch zum erkannten Aufbau eines Teils? Facecam am selben Platz (ihr Bereich sieht
+    aus wie sonst in diesem Teil) und – bei Memes – das Meme an derselben Stelle. So fallen am Anfang und Ende
+    eines Teils Discord-Ansichten, das vorige Meme oder ein Szenenwechsel (z. B. grosse Kamera mit Chat) weg."""
+
+    CAM_NCC = 0.5         # Aehnlichkeit des Kamerabereichs mit seinem ueblichen Aussehen (1 = gleich)
+    CAM_COLOR = 22.0      # mittlerer Farbunterschied (0..255), ab dem es nicht mehr die Kamera ist
+    TOL_X, TOL_Y = 0.015, 0.03
+
+    def __init__(self, frames, cam, rect, mode):
+        import numpy as np
+        self.cam = cam
+        self.rect = rect if mode == "meme" else None
+        self.ref = self.cref = None
+        if cam and frames:
+            th = [_cam_thumbs(im, cam) for _t, im in frames]
+            self.ref = np.median(np.stack([g for g, _c in th]), axis=0)
+            self.cref = np.median(np.stack([c for _g, c in th]), axis=0)
+
+    @property
+    def active(self):
+        return self.ref is not None or self.rect is not None
+
+    def ok(self, im):
+        import numpy as np
+        if self.ref is not None:
+            g, c = _cam_thumbs(im, self.cam)
+            if _ncc(g, self.ref) < self.CAM_NCC or float(np.abs(c - self.cref).mean()) > self.CAM_COLOR:
+                return False
+        if self.rect is not None:
+            r = _frame_rect(im, self.cam)
+            if r is not None:                       # nichts gefunden (ganz dunkel) zaehlt als passend
+                x, y, w, h = self.rect
+                if (r[0] < x - self.TOL_X or r[2] > x + w + self.TOL_X or r[1] < y - self.TOL_Y
+                        or r[3] > y + h + self.TOL_Y):
+                    return False
+        return True
+
+
+def _first_run(oks, n):
+    run = 0
+    for i, v in enumerate(oks):
+        run = run + 1 if v else 0
+        if run >= n:
+            return i - n + 1
+    return None
+
+
+def _last_run(oks, n):
+    run = 0
+    for i in range(len(oks) - 1, -1, -1):
+        run = run + 1 if oks[i] else 0
+        if run >= n:
+            return i + n - 1
+    return None
+
+
+def find_edges(ffmpeg, path, info, check, cancel=lambda: False):
+    """Bereich (t0, t1) eines geladenen Teils, in dem das Bild zum Aufbau passt. Abgeschnitten wird nur, wenn
+    der Teil mit einem unpassenden Bild beginnt bzw. endet – bildgenau."""
+    dur = float(info.get("duration") or 0)
+    if not check.active or dur < 3:
+        return 0.0, dur, ""
+    sw, sh = info.get("w") or 1920, info.get("h") or 1080
+    fps = float(info.get("fps") or 60.0)
+    win = min(EDGE_WIN, dur * EDGE_MAX)
+    t0, t1 = 0.0, dur
+    notes = []
+    fr = read_frames(ffmpeg, path, 0.0, win, EDGE_FPS, 480, sw, sh, fps)
+    oks = [check.ok(im) for _t, im in fr]
+    if oks and not oks[0] and not cancel():
+        i = _first_run(oks, EDGE_RUN)
+        if i is not None and i > 0:
+            t0 = _refine_edge(ffmpeg, path, fr[i - 1][0], fr[i][0], fps, check, sw, sh, True)
+            notes.append(f"start +{t0:.1f}s")
+    s = max(t0 + 0.5, dur - win)
+    fr = read_frames(ffmpeg, path, s, dur - s, EDGE_FPS, 480, sw, sh, fps)
+    tail = read_frames(ffmpeg, path, max(s, dur - 0.12), 0.12, None, 480, sw, sh, fps)
+    if tail and (not fr or tail[-1][0] > fr[-1][0] + 0.02):
+        fr.append(tail[-1])                      # das allerletzte Bild auch pruefen
+    oks = [check.ok(im) for _t, im in fr]
+    if oks and not oks[-1] and not cancel():
+        j = _last_run(oks, EDGE_RUN)
+        if j is not None and j < len(oks) - 1:
+            t1 = _refine_edge(ffmpeg, path, fr[j][0], fr[j + 1][0], fps, check, sw, sh, False)
+            notes.append(f"end -{dur - t1:.1f}s")
+    if t1 - t0 < max(EDGE_MIN_LEFT, dur * (1 - 2 * EDGE_MAX)) or t0 > dur * EDGE_MAX or dur - t1 > dur * EDGE_MAX:
+        return 0.0, dur, ""                      # passt so nicht – lieber nichts abschneiden
+    return t0, t1, ", ".join(notes)
+
+
+def _refine_edge(ffmpeg, path, ta, tb, fps, check, sw, sh, start):
+    """Zwischen ta (letztes Bild der einen Art) und tb (erstes der anderen) bildgenau suchen. Ein Bild Abstand
+    als Sicherheit, damit nichts vom unpassenden Bild aufblitzt."""
+    step = 1.0 / fps
+    fr = read_frames(ffmpeg, path, ta, (tb - ta) + 1.5 * step, None, 480, sw, sh, fps)
+    if not fr:
+        return tb if start else ta
+    oks = [check.ok(im) for _t, im in fr]
+    if start:
+        k = len(oks)
+        while k > 0 and oks[k - 1]:
+            k -= 1
+        return min(tb, ta + (k + 1) * step)
+    k = 0
+    while k < len(oks) and oks[k]:
+        k += 1
+    return max(ta, ta + (k - 1) * step)
+
+
+# ================================================================ Eigene Untertitel im Meme?
+def _text_mask(rgb):
+    """Weisse (oder gelbe) Schrift mit schwarzem Rand – so sehen eingebrannte TikTok-Untertitel aus."""
+    import cv2
+    import numpy as np
+    mn = rgb.min(axis=2).astype(np.int16)
+    mx = rgb.max(axis=2).astype(np.int16)
+    r, g, b = (rgb[..., k].astype(np.int16) for k in range(3))
+    bright = ((mn > 200) & (mx - mn < 45)) | ((r > 210) & (g > 180) & (b < 110))
+    dark = mx < 60
+    near = cv2.dilate(dark.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))) > 0
+    return bright & near
+
+
+def burned_captions(frames, band=0.0):
+    """Hat das Meme eigene, eingebrannte Untertitel? frames: Bilder nur vom Meme (gleich gross).
+
+    Gesucht wird eine Textzeile (helle Schrift mit dunklem Rand, ungefaehr mittig), die in vielen Bildern an
+    derselben Hoehe steht und sich dabei aendert – ein fester Titelbalken aendert sich nicht."""
+    import numpy as np
+    if len(frames) < 6:
+        return False
+    cands = []          # (Bild-Index, Mitte y, y0, y1, Maske)
+    for k, im in enumerate(frames):
+        a = np.asarray(im.convert("RGB"))
+        H, W = a.shape[:2]
+        m = _text_mask(a)
+        prof = np.convolve(m.mean(axis=1), np.ones(5) / 5, mode="same")
+        on = prof > 0.012
+        y = 0
+        while y < H:
+            if not on[y]:
+                y += 1
+                continue
+            y0 = y
+            while y < H and on[y]:
+                y += 1
+            y1 = y
+            hh = (y1 - y0) / H
+            yc = (y0 + y1) / 2 / H
+            if 0.022 <= hh <= 0.2 and yc > band + 0.03:
+                cols = np.where(m[y0:y1].any(axis=0))[0]
+                if len(cols):
+                    wb = (cols[-1] - cols[0]) / W
+                    xc = (cols[-1] + cols[0]) / 2 / W
+                    if 0.08 <= wb <= 0.98 and abs(xc - 0.5) <= 0.15:
+                        cands.append((k, yc, y0, y1, m))
+    if not cands:
+        return False
+    best = None
+    for _k, yc, *_r in cands:                    # haeufigste Hoehe
+        group = [c for c in cands if abs(c[1] - yc) <= 0.06]
+        frames_with = len({c[0] for c in group})
+        if best is None or frames_with > best[0]:
+            best = (frames_with, group)
+    frames_with, group = best
+    if frames_with < max(4, 0.35 * len(frames)):
+        return False
+    by_frame = {}
+    for c in group:
+        by_frame.setdefault(c[0], c)
+    keys = sorted(by_frame)
+    changed = pairs = 0
+    for a, b in zip(keys, keys[1:]):
+        if b != a + 1:
+            continue
+        ca, cb = by_frame[a], by_frame[b]
+        y0, y1 = min(ca[2], cb[2]), max(ca[3], cb[3])
+        ma, mb = ca[4][y0:y1], cb[4][y0:y1]
+        union = int((ma | mb).sum())
+        if union:
+            pairs += 1
+            if (ma ^ mb).sum() / union > 0.4:
+                changed += 1
+    return pairs >= 3 and changed / pairs >= 0.3
+
+
+def meme_frames(ffmpeg, path, info, rect, t0, t1, fps=2.0, max_n=40, width=320):
+    """Bilder nur vom Meme-Bereich (fuer die Untertitel-Pruefung)."""
+    from PIL import Image
+    sw, sh = info.get("w") or 1920, info.get("h") or 1080
+    dur = max(0.5, t1 - t0)
+    fps = min(fps, max_n / dur)
+    fr = read_frames(ffmpeg, path, t0, dur, fps, 960, sw, sh, info.get("fps") or 60)
+    x, y, w, h = rect
+    out = []
+    for _t, im in fr:
+        W, H = im.size
+        c = im.crop((int(x * W), int(y * H), max(int(x * W) + 2, int((x + w) * W)), max(int(y * H) + 2, int((y + h) * H))))
+        nh = max(8, int(round(width * c.size[1] / max(1, c.size[0]))))
+        out.append(c.resize((width, nh), Image.LANCZOS))
+    return out
+
+
 # ================================================================ Geometrie
 def cam_crop(cam, src_w, src_h, panel_w, panel_h):
     """Ausschnitt der Facecam (Pixel) im Seitenverhaeltnis der Flaeche oben (mittig, nichts verzerrt)."""
@@ -561,13 +889,18 @@ class AutoJob(Job):
         self.root = root
         self.src_path = src_path            # die Auftragsdatei
         self.runner = AutoRunner
-        self.open_in = order.get("open_in")
+        self.open_in = None                 # Premiere uebernimmt der Watcher (Sequenz + Untertitelspur)
         self.open_mode = None
         self.vid = None
         self.finalized = False
         self.moved_to = None
         self.total = order["duration"]
         self._last_status = 0.0
+        self.trims = None                   # je Teil (Anfang, Ende) im geladenen Teil
+        self.captions_file = None           # .srt fuer Premiere
+        self.captions_note = ""
+        self.topaz = []                     # was Topaz gemacht hat (Modell, Einstellungen)
+        self.premiere = None                # Stand der Uebergabe an Premiere
 
     @property
     def duration(self):
@@ -581,10 +914,23 @@ class AutoJob(Job):
     def status_dict(self):
         st = {Job.WAITING: "waiting", Job.RUNNING: "running", Job.DONE: "done", Job.FAILED: "failed",
               Job.CANCELLED: "cancelled"}.get(self.status, self.status)
-        return {"id": self.order["id"], "title": self.order["title"], "state": st,
-                "progress": round(self.progress, 3), "stage": self.stage, "detail": self.detail,
-                "error": self.error or None, "file": self.file if self.status == Job.DONE else None,
-                "updated": time.strftime("%Y-%m-%dT%H:%M:%S")}
+        d = {"id": self.order["id"], "title": self.order["title"], "state": st,
+             "progress": round(self.progress, 3), "stage": self.stage, "detail": self.detail,
+             "error": self.error or None, "file": self.file if self.status == Job.DONE else None,
+             "updated": time.strftime("%Y-%m-%dT%H:%M:%S")}
+        if self.trims is not None:
+            d["parts"] = [{"start": round(p["start"] + a, 3), "end": round(p["start"] + b, 3)}
+                          for p, (a, b) in zip(self.order["parts"], self.trims)]
+        if self.captions_file or self.captions_note:
+            d["captions"] = {"file": self.captions_file, "note": self.captions_note}
+        if self.topaz:
+            d["topaz"] = self.topaz
+        if self.premiere:
+            d["premiere"] = self.premiere
+        tail = getattr(self, "tail", None)
+        if tail and self.status == Job.FAILED:
+            d["log"] = list(tail)[-8:]
+        return d
 
     def write_status(self, force=False):
         now = time.time()
@@ -606,7 +952,8 @@ def _write_json(path, data):
 
 
 class AutoRunner(Runner):
-    """Laedt alle Teile, erkennt Facecam/Inhalt, rendert den Short in einem ffmpeg-Lauf."""
+    """Laedt alle Teile, erkennt Facecam/Inhalt, schneidet die Raender sauber ab und rendert den Short in einem
+    ffmpeg-Lauf. Untertitel kommen standardmaessig als .srt fuer Premiere daneben (nicht eingebrannt)."""
 
     def __init__(self, job, notify):
         super().__init__(job, notify)
@@ -635,15 +982,15 @@ class AutoRunner(Runner):
         os.makedirs(j.folder, exist_ok=True)
         files = []
         try:
-            # 1) Teile laden (0 .. 0.45)
+            # 1) Teile laden (0 .. 0.4)
             done = 0.0
             n = len(o["parts"])
             for i, p in enumerate(o["parts"]):
                 part_len = p["end"] - p["start"]
                 j.url, j.start, j.end = p["url"], p["start"], p["end"]
                 j._in_part = True
-                self._base = 0.45 * done / o["duration"]
-                self.span = 0.45 * part_len / o["duration"]
+                self._base = 0.4 * done / o["duration"]
+                self.span = 0.4 * part_len / o["duration"]
                 label = _("Downloading part {i} of {n}…").format(i=i + 1, n=n) if n > 1 else None
                 if label:
                     self.set(0.0, label, "")
@@ -658,57 +1005,89 @@ class AutoRunner(Runner):
                 done += part_len
             # Fuer Anzeige und Bibliothek: ganzer Short statt des zuletzt geladenen Teils
             j.url, j.start, j.end = o["parts"][0]["url"], 0.0, o["duration"]
-            # 2) Facecam und Inhalt erkennen (0.45 .. 0.5)
+            # 2) Facecam und Inhalt erkennen (0.4 .. 0.44)
             from . import finish
-            self.span = 0.45
-            self.set(0.46, _("Finding the facecam and the meme…"), "")
+            self.span = 0.4
+            self.set(0.41, _("Finding the facecam and the meme…"), "")
             infos = [finish.probe(f) for f in files]
-            lay = o["layout"]
+            lays = [part_layout(o, k) for k in range(len(files))]
             frames, cams = [], []
-            for f, info in zip(files, infos):
+            for f, info, lay in zip(files, infos, lays):
                 fr, cam = self.detect_part(ffmpeg, f, info, lay)
                 frames.append(fr)
                 cams.append(cam)
                 if j._cancel:
                     return self.cancelled()
-            cams = unify_cams(cams, infos, lay.get("cam_fallback"))
-            plans = [self.plan_part(fr, info, lay, cam) for fr, info, cam in zip(frames, infos, cams)]
-            self.save_thumb(files[0], infos[0], ffmpeg)
-            j.detail = " · ".join(pl["note"] for pl in plans if pl.get("note"))[:200]
-            # 3) Topaz (0.5 .. 0.72)
-            inputs = list(files)
-            self.upscale_parts(ffmpeg, files, infos, plans, inputs, o)
+            auto = [k for k, lay in enumerate(lays) if lay["cam"] == "auto"]
+            if auto:                    # gleiche Facecam in allen Teilen mit automatischer Erkennung
+                uni = unify_cams([cams[k] for k in auto], [infos[k] for k in auto], o["layout"].get("cam_fallback"))
+                for k, c in zip(auto, uni):
+                    cams[k] = c
+            plans = [self.plan_part(fr, info, lay, cam) for fr, info, lay, cam in zip(frames, infos, lays, cams)]
+            # 3) Anfang und Ende jedes Teils pruefen (0.44 .. 0.47): erst ab offenem Meme, Schluss beim Wechsel
+            trims = [(0.0, float(info.get("duration") or (p["end"] - p["start"])))
+                     for info, p in zip(infos, o["parts"])]
+            notes = [pl["note"] for pl in plans if pl.get("note")]
+            if o.get("trim", True):
+                self.set(0.44, _("Checking where the meme starts and ends…"), "")
+                for k in range(len(files)):
+                    if j._cancel:
+                        return self.cancelled()
+                    if not frames[k] or o["parts"][k].get("trim") is False:
+                        continue
+                    try:
+                        chk = LayoutCheck(frames[k], cams[k], plans[k]["rect"], plans[k]["mode"])
+                        a, b, note = find_edges(ffmpeg, files[k], infos[k], chk, lambda: j._cancel)
+                    except Exception as ex:  # noqa – ohne Pruefung weitermachen
+                        self.tail.append(f"edges part {k + 1}: {ex}")
+                        continue
+                    trims[k] = (a, b)
+                    if note:
+                        notes.append((_("part {i}").format(i=k + 1) + ": " if n > 1 else "") + note)
+            j.trims = trims
+            durs = [b - a for a, b in trims]
+            self.save_thumb(files[0], infos[0], ffmpeg, trims[0][0])
+            j.detail = " · ".join(notes)[:200]
             if j._cancel:
                 return self.cancelled()
-            # 4) Untertitel (.. 0.75)
+            # Eingaenge fuer ffmpeg: (Datei, Bereich oder None)
+            inputs = [(f, trims[k]) for k, f in enumerate(files)]
+            # 4) Topaz (0.47 .. 0.72)
+            self.upscale_parts(ffmpeg, files, infos, plans, inputs, o, trims)
+            if j._cancel:
+                return self.cancelled()
+            # 5) Untertitel (.. 0.76): Woerter erkennen; Teile mit eigenen Untertiteln im Meme bleiben frei
             ass = fonts_dir = None
-            if o["captions"] is not None:
-                cap = dict(o["captions"])
-                style = dict(cap.get("style") or {})
-                style.setdefault("pos", plans[0]["caption_pos"])
-                cap["style"] = style
-                ass, fonts_dir = self.make_captions(ffmpeg, files, infos, cap)
+            words = None
+            cap = o["captions"]
+            if cap is not None:
+                words = self.make_words(ffmpeg, files, infos, plans, trims, cap)
                 if j._cancel:
                     return self.cancelled()
-            # 5) Short rendern (0.75 .. 0.97)
+                if words and cap.get("mode") == "burn":
+                    ass, fonts_dir = self.write_ass(words, cap, plans)
+            # 6) Short rendern (0.76 .. 0.98)
             fps = self.out_fps(infos)
             parts = []
             for k, (f, info, pl) in enumerate(zip(files, infos, plans)):
                 parts.append({"main": k, "cam": pl["cam"], "content": pl["content"], "audio": info.get("audio"),
-                              "duration": info.get("duration") or (o["parts"][k]["end"] - o["parts"][k]["start"])})
+                              "duration": durs[k]})
             graph, vlab, alab = build_graph(parts, o["layout"]["cam_height"], fps, ass, fonts_dir)
             out = self.unique_out(os.path.join(j.root, f"{j.name}.mp4"))
             tmp = out + ".part.mp4"
-            total = sum(p["duration"] for p in parts)
-            self.span = 0.75
+            total = sum(durs)
+            self.span = 0.76
             ok = False
             for attempt in range(2):
                 self.encoder, venc = tools.video_encoder(allow_hw=not self.no_hw)
                 cmd = [ffmpeg, "-hide_banner", "-y"]
-                for f in inputs:
-                    cmd += ["-i", f]
-                cmd += ["-filter_complex", graph, "-map", f"[{vlab}]", "-map", f"[{alab}]", *venc,
-                        "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", "-progress", "pipe:1", "-nostats", tmp]
+                for path, trim in inputs:
+                    if trim:
+                        cmd += ["-ss", f"{trim[0]:.3f}", "-t", f"{trim[1] - trim[0]:.3f}"]
+                    cmd += ["-i", path]
+                cmd += ["-filter_complex", graph, "-map", f"[{vlab}]", "-map", f"[{alab}]", *high_quality(venc),
+                        "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", "-progress", "pipe:1", "-nostats",
+                        tmp]
                 ok = self.run_ffmpeg(cmd, _("Rendering the Short…"), total)
                 if ok or j._cancel or self.encoder in (None, "libx264"):
                     break
@@ -723,6 +1102,9 @@ class AutoRunner(Runner):
             os.replace(tmp, out)
             j.file = out
             j.size = os.path.getsize(out)
+            # 7) Untertitel fuer Premiere neben den Short legen
+            if words is not None and cap.get("mode") != "burn":
+                self.write_srt(out, words)
             j.status = Job.DONE
             secs = time.time() - j.started_at
             self.set(1.0, _("Done"), _("{files}in {secs:.0f} s").format(files="", secs=secs))
@@ -736,10 +1118,8 @@ class AutoRunner(Runner):
     # -------------------------------------------------- Teile
     def detect_part(self, ffmpeg, path, info, lay):
         """Standbilder holen und (falls nicht vorgegeben) die Facecam suchen. -> (Bilder, Box oder None)"""
-        frames = []
-        cam = lay["cam"] if lay["cam"] != "auto" else None
-        if cam is None or lay["content"] == "auto":
-            frames = grab_frames(ffmpeg, path, info.get("duration") or 10, 12)
+        cam = lay["cam"] if lay["cam"] not in ("auto", "none") else None
+        frames = grab_frames(ffmpeg, path, info.get("duration") or 10, 12)
         if lay["cam"] == "auto":
             cam, _msg = find_cam(frames, None)
         return frames, cam
@@ -747,7 +1127,7 @@ class AutoRunner(Runner):
     def plan_part(self, frames, info, lay, cam):
         """Facecam- und Inhaltsflaeche fuer einen Teil festlegen."""
         W, H = info.get("w") or 1920, info.get("h") or 1080
-        note = "" if cam is not None else _("no facecam found")
+        note = "" if cam is not None or lay["cam"] == "none" else _("no facecam found")
         if lay["content"] == "full":
             rect, mode = (0.0, 0.0, 1.0, 1.0), "full"
         elif lay["content"] == "auto":
@@ -769,15 +1149,13 @@ class AutoRunner(Runner):
         plan["caption_pos"] = caption_pos(plan, rect, band, W, H, cam_h if cam is not None else 0)
         return plan
 
-    def save_thumb(self, path, info, ffmpeg):
+    def save_thumb(self, path, info, ffmpeg, t0=0.0):
         try:
             from .util import thumbs_dir
-            fr = grab_frames(ffmpeg, path, info.get("duration") or 5, 1)
+            fr = read_frames(ffmpeg, path, t0 + 0.5, 0.1, None, 640, info.get("w") or 1920, info.get("h") or 1080)
             if fr:
                 p = os.path.join(thumbs_dir(), f"auto_{self.job.order['id']}.jpg")
-                im = fr[0][1]
-                im.thumbnail((640, 640))
-                im.save(p, quality=85)
+                fr[0][1].save(p, quality=85)
                 self.job.thumb = p
         except Exception:
             pass
@@ -801,9 +1179,10 @@ class AutoRunner(Runner):
         return f"{stem} {int(time.time())}{ext}"
 
     # -------------------------------------------------- Topaz
-    def upscale_parts(self, ffmpeg, files, infos, plans, inputs, o):
-        """Facecam- und Inhalts-Ausschnitt mit Topaz hochskalieren (wie von Hand: Iris 3). Klappt das nicht,
-        geht es mit der schnellen Skalierung weiter."""
+    def upscale_parts(self, ffmpeg, files, infos, plans, inputs, o, trims):
+        """Facecam (und auf Wunsch das Meme) mit Topaz hochskalieren - wie von Hand: Iris 3, Auto, "Recover
+        original detail" 20, x2, nur der genutzte Bereich. Klappt das nicht, geht es mit der schnellen
+        Skalierung weiter."""
         from . import upscale
         j = self.job
         cam_h = o["layout"]["cam_height"]
@@ -815,52 +1194,74 @@ class AutoRunner(Runner):
         if o["upscale"] == "topaz" and upscale.topaz_ffmpeg():
             for k, pl in enumerate(plans):
                 if pl["cam"] and pl["cam"]["crop"][3] < cam_h * 0.9:
-                    todo.append((k, "cam", pl["cam"]["crop"], cam_h / pl["cam"]["crop"][3]))
+                    todo.append((k, "cam", pl["cam"]["crop"]))
                 con = pl["content"]
-                need = con["size"][1] / con["crop"][3]
-                if need > 1.3:
-                    todo.append((k, "content", con["crop"], need))
-        for idx, (k, which, crop, need) in enumerate(todo):
+                want = o["parts"][k].get("upscale_content", o.get("upscale_content"))
+                if want and con["size"][1] / con["crop"][3] > 1.3:
+                    todo.append((k, "content", con["crop"]))
+        elif o["upscale"] == "topaz":
+            j.topaz.append("Topaz Video AI not found – fast scaling")
+        for idx, (k, which, crop) in enumerate(todo):
             if j._cancel:
                 return
             label = (_("Upscaling the facecam with Topaz…") if which == "cam" else _("Upscaling the meme with Topaz…"))
-            self.set(0.5 + 0.22 * idx / len(todo), label, "")
+            self.set(0.47 + 0.25 * idx / len(todo), label, "")
             src = os.path.join(j.folder, f"{which}{k + 1}.mov")
             x, y, w, h = crop
-            r = subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", files[k], "-vf",
-                                f"crop={w}:{h}:{x}:{y}", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "10",
-                                "-pix_fmt", "yuv420p", src], capture_output=True, creationflags=BG,
-                               env=clean_env(), stdin=subprocess.DEVNULL)
+            a, b = trims[k]
+            r = subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{a:.3f}",
+                                "-t", f"{b - a:.3f}", "-i", files[k], "-vf", f"crop={w}:{h}:{x}:{y}", "-an",
+                                "-c:v", "libx264", "-preset", "veryfast", "-crf", "8", "-pix_fmt", "yuv420p", src],
+                               capture_output=True, creationflags=BG, env=clean_env(), stdin=subprocess.DEVNULL)
             if r.returncode != 0:
+                self.tail.append("crop: " + (r.stderr or b"").decode("utf-8", "replace")[-200:])
                 continue
-            factor = 2           # x2 reicht (danach nur noch wenig skalieren) und ist viel schneller als x3/x4
             dst = os.path.join(j.folder, f"{which}{k + 1}_up.mp4")
-            cb = lambda f, idx=idx: self.set(0.5 + 0.22 * (idx + f) / len(todo), label, "")
-            info = {"w": w, "h": h, "duration": infos[k].get("duration")}
-            ok = False
-            for model in dict.fromkeys([o.get("topaz_model") or "iris-3", "prob-4"]):
+            cb = lambda f, idx=idx, label=label: self.set(0.47 + 0.25 * (idx + f) / len(todo), label, "")
+            info = {"w": w, "h": h, "duration": b - a}
+            if which == "cam":
+                models = [(o.get("topaz_model") or "iris-3", upscale.IRIS_AUTO)]
+            else:
+                models = [(o["parts"][k].get("topaz_model") or "prob-4", upscale.IRIS_AUTO)]
+            if models[0][0] != "prob-4":
+                models.append(("prob-4", upscale.IRIS_AUTO))
+            desc = None
+            for model, params in models:
                 try:
-                    upscale.topaz_video(src, dst, factor, info, cb, lambda: j._cancel, model=model,
-                                        vram=TOPAZ_VRAM, flags=BG)
-                    ok = os.path.exists(dst)
+                    desc = upscale.topaz_video(src, dst, 2, info, cb, lambda: j._cancel, model=model,
+                                               vram=TOPAZ_VRAM, flags=BG, params=params, log=self.tail)
                     break
                 except Exception as ex:  # noqa
                     self.tail.append(f"topaz {model}: {ex}")
                     if j._cancel:
                         return
-            if ok:
-                inputs.append(dst)
+            if desc and os.path.exists(dst):
+                j.topaz.append(f"part {k + 1} {which}: {desc}")
+                inputs.append((dst, None))      # schon auf den genutzten Bereich gekuerzt
                 plan = plans[k]["cam"] if which == "cam" else plans[k]["content"]
                 plan["in"] = len(inputs) - 1
                 plan["crop"] = None
                 plan["sharpen"] = False
+            else:
+                j.topaz.append(f"part {k + 1} {which}: Topaz failed – fast scaling")
 
     # -------------------------------------------------- Untertitel
-    def make_captions(self, ffmpeg, files, infos, cap):
+    def make_words(self, ffmpeg, files, infos, plans, trims, cap):
+        """Woerter mit Zeiten (auf der Zeitachse des fertigen Shorts). Teile, deren Meme eigene Untertitel hat,
+        bekommen keine (sonst stehen zwei Untertitel gleichzeitig im Bild). -> Liste oder None bei Fehler."""
         from . import captions
         j = self.job
         model = cap.get("model") or "fast"
-        style = dict(CAPTION_STYLE, **(cap.get("style") or {}))
+        skip = []
+        for k, pl in enumerate(plans):
+            if cap.get("skip_burned", True) and pl["mode"] == "meme":
+                try:
+                    a, b = trims[k]
+                    mf = meme_frames(ffmpeg, files[k], infos[k], pl["rect"], a, b)
+                    if burned_captions(mf, pl.get("band") or 0.0):
+                        skip.append(k)
+                except Exception as ex:  # noqa
+                    self.tail.append(f"burned captions part {k + 1}: {ex}")
         try:
             if not captions.whisper_exe():
                 self.set(0.72, _("Downloading the AI speech engine…"), "")
@@ -872,8 +1273,9 @@ class AutoRunner(Runner):
             self.set(0.73, _("Creating captions…"), "")
             wav = os.path.join(j.folder, "audio16k.wav")
             cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y"]
-            for f in files:
-                cmd += ["-i", f]
+            for k, f in enumerate(files):
+                a, b = trims[k]
+                cmd += ["-ss", f"{a:.3f}", "-t", f"{b - a:.3f}", "-i", f]
             if len(files) > 1:
                 cmd += ["-filter_complex", "".join(f"[{k}:a]" for k in range(len(files))) +
                         f"concat=n={len(files)}:v=0:a=1[a]", "-map", "[a]"]
@@ -883,19 +1285,113 @@ class AutoRunner(Runner):
             if r.returncode != 0:
                 raise RuntimeError((r.stderr or b"").decode("utf-8", "replace")[-200:])
             res = captions.transcribe(wav, model, cap.get("lang") or "en", False,
-                                      lambda f: self.set(0.73 + 0.02 * f), lambda: j._cancel, flags=BG)
-            words = res["words"]
-            if not words:
-                return None, None
-            ass = os.path.join(j.folder, "captions.ass")
-            with open(ass, "w", encoding="utf-8") as f:
-                f.write(captions.build_ass(words, style, OUT_W, OUT_H))
-            fonts_dir = captions.fonts_dir_for(style, tempfile.mkdtemp(prefix="snipload_fonts_"))
-            return ass, fonts_dir
+                                      lambda f: self.set(0.73 + 0.03 * f), lambda: j._cancel, flags=BG)
+            words = list(res.get("words") or [])
         except Exception as ex:  # noqa – ohne Untertitel weitermachen
             self.tail.append(f"captions: {ex}")
             j.hint = "captions_failed"
-            return None, None
+            j.captions_note = f"failed: {ex}"[:200]
+            return None
+        # Woerter in Teilen mit eigenen Untertiteln weglassen
+        bounds, t = [], 0.0
+        for a, b in trims:
+            bounds.append((t, t + (b - a)))
+            t += b - a
+        keep = []
+        for w in words:
+            mid = (float(w["t0"]) + float(w["t1"])) / 2
+            k = next((i for i, (s0, s1) in enumerate(bounds) if s0 <= mid < s1), len(bounds) - 1)
+            if k not in skip:
+                keep.append(w)
+        if skip:
+            j.captions_note = _("no captions in part {parts}: the meme already has its own").format(
+                parts=", ".join(str(k + 1) for k in skip)) if len(plans) > 1 else _(
+                "no captions: the meme already has its own")
+        return keep
+
+    def write_ass(self, words, cap, plans):
+        from . import captions
+        style = dict(CAPTION_STYLE, **(cap.get("style") or {}))
+        style.setdefault("pos", plans[0]["caption_pos"])
+        if "pos" not in (cap.get("style") or {}):
+            style["pos"] = plans[0]["caption_pos"]
+        ass = os.path.join(self.job.folder, "captions.ass")
+        with open(ass, "w", encoding="utf-8") as f:
+            f.write(captions.build_ass(words, style, OUT_W, OUT_H))
+        fonts_dir = captions.fonts_dir_for(style, tempfile.mkdtemp(prefix="snipload_fonts_"))
+        return ass, fonts_dir
+
+    def write_srt(self, out, words):
+        """<Short>.srt (ein Wort je Untertitel, wie in den Shorts) und <Short>.words.json neben den Short."""
+        j = self.job
+        stem = os.path.splitext(out)[0]
+        try:
+            with open(stem + ".words.json", "w", encoding="utf-8") as f:
+                json.dump({"words": words, "parts": j.trims}, f, ensure_ascii=False, indent=1)
+            if not words:
+                return
+            with open(stem + ".srt", "w", encoding="utf-8") as f:
+                f.write(words_to_srt(words))
+            j.captions_file = stem + ".srt"
+        except OSError as ex:
+            self.tail.append(f"srt: {ex}")
+
+
+def _srt_time(t):
+    ms = int(round(max(0.0, t) * 1000))
+    h, ms = divmod(ms, 3600000)
+    m, ms = divmod(ms, 60000)
+    s, ms = divmod(ms, 1000)
+    return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
+
+
+def caption_groups(words, max_chars=10, max_join_gap=0.25):
+    """Einzelne Woerter wie in den Shorts; ganz kurze Woerter ("a", "I", "is") kommen zum Nachbarn ("FOR A")."""
+    ws = [dict(w, w=str(w.get("w", "")).strip()) for w in words if str(w.get("w", "")).strip()]
+    out = []
+    i = 0
+    while i < len(ws):
+        g = dict(ws[i])
+        if i + 1 < len(ws):
+            nx = ws[i + 1]
+            short = len(g["w"].strip(".,!?")) <= 2 or len(nx["w"].strip(".,!?")) <= 2
+            if (short and float(nx["t0"]) - float(g["t1"]) <= max_join_gap and len(g["w"]) + 1 + len(nx["w"]) <= max_chars
+                    and not g["w"].endswith((".", "!", "?"))):
+                g = {"w": g["w"] + " " + nx["w"], "t0": g["t0"], "t1": nx["t1"]}
+                i += 1
+        out.append(g)
+        i += 1
+    return out
+
+
+def words_to_srt(words, max_gap=0.6, min_len=0.25, upper=True):
+    """Ein Wort (oder zwei kurze) je Untertitel, in Grossbuchstaben. Ein Untertitel bleibt stehen, bis der naechste
+    kommt - aber nicht ueber Pausen hinweg."""
+    out = []
+    ws = caption_groups(words)
+    for i, w in enumerate(ws):
+        t0 = float(w["t0"])
+        t1 = max(float(w["t1"]), t0 + min_len)
+        if i + 1 < len(ws):
+            nxt = float(ws[i + 1]["t0"])
+            if nxt - t1 <= max_gap:
+                t1 = max(t0 + 0.05, nxt)
+            else:
+                t1 = min(t1 + 0.15, nxt)
+        txt = w["w"].upper() if upper else w["w"]
+        out.append(f"{len(out) + 1}\n{_srt_time(t0)} --> {_srt_time(t1)}\n{txt}\n")
+    return "\n".join(out)
+
+
+def high_quality(venc):
+    """Encoder-Argumente fuer den fertigen Short: hoehere Qualitaet als beim Laden (geht danach noch durch
+    Premiere bzw. YouTube)."""
+    a = list(venc)
+    swap = {"-cq": "16", "-crf": "15", "-global_quality": "16", "-qp_i": "16", "-qp_p": "18"}
+    for i, v in enumerate(a[:-1]):
+        if v in swap:
+            a[i + 1] = swap[v]
+    return a
 
 
 # ================================================================ Ordner beobachten
@@ -909,6 +1405,16 @@ class Watcher:
         self._stop = False
         self.thread = threading.Thread(target=self._loop, daemon=True)
         self.thread.start()
+        threading.Thread(target=self._bridge, daemon=True).start()
+
+    @staticmethod
+    def _bridge():
+        """Premiere-Erweiterung aktuell halten (die Logik laedt Premiere bei jedem Auftrag neu)."""
+        try:
+            from . import editors
+            editors.update_premiere_bridge()
+        except Exception:
+            pass
 
     def root(self):
         if not self.b.cfg.get("autoclips"):
@@ -961,6 +1467,8 @@ class Watcher:
         try:
             with open(path, encoding="utf-8-sig") as f:
                 data = json.load(f)
+            if isinstance(data, dict) and data.get("type") == "premiere":
+                return self.add_premiere(path, root, data, oid, mtime)
             order = parse_order(data, oid)
         except (OSError, ValueError, OrderError) as ex:
             self.bad[path] = mtime
@@ -982,10 +1490,71 @@ class Watcher:
 
     def finalize(self, job):
         job.finalized = True
+        o = job.order
+        if job.status == Job.DONE and o.get("open_in") == "premiere" and job.file:
+            cap = o.get("captions") or {}
+            if cap.get("review"):
+                job.premiere = {"state": "waiting", "note": "captions are checked first"}
+            else:
+                job.premiere = self.send_premiere(job.root, o["id"], job.file, job.captions_file, o["title"],
+                                                  start=bool(o.get("start_premiere")))
         job.write_status(force=True)
         sub = "done" if job.status == Job.DONE else "failed"
         job.moved_to = self._move(job.src_path, os.path.join(job.root, JOBS_DIR, sub))
         self.known.pop(job.src_path, None)
+
+    # -------------------------------------------------- Premiere
+    def send_premiere(self, root, oid, video, srt, name, start=False):
+        """Fertigen Short als neue Sequenz in Premiere anlegen (mit .srt als Untertitelspur). Premiere schreibt
+        das Ergebnis nach _jobs/<id>.premiere.status.json."""
+        from . import editors
+        ed = next((e for e in editors.detect(self.b.cfg.get("custom_editors") or [])
+                   if e.get("kind") == "premiere"), None)
+        if not ed:
+            self.b.toast(_("Auto-Clips: Premiere Pro wasn't found on this PC."), "error")
+            return {"state": "failed", "error": "Premiere Pro not found"}
+        result = os.path.join(root, JOBS_DIR, f"{oid}.premiere.status.json")
+        try:
+            os.remove(result)
+        except OSError:
+            pass
+        try:
+            res = editors.send_premiere(ed, [video], "short", name, captions=srt, result=result, start=start)
+        except Exception as ex:  # noqa
+            return {"state": "failed", "error": str(ex)[:200]}
+        if res.get("first"):
+            self.b.toast(_("Premiere integration installed. Restart Premiere once – after that clips arrive "
+                           "automatically."), "info")
+        elif res.get("running"):
+            self.b.toast(_("Auto-Clips: “{title}” is going to Premiere as a new sequence.").format(title=name),
+                         "success")
+        else:
+            self.b.toast(_("Auto-Clips: “{title}” is waiting for Premiere – it arrives as soon as you open a "
+                           "project.").format(title=name), "info")
+        return {"state": "sent", "first_install": bool(res.get("first")), "premiere_running": bool(res.get("running")),
+                "result": result, "captions": srt}
+
+    def add_premiere(self, path, root, data, oid, mtime=None):
+        """Auftrag {"type": "premiere", "video": …, "captions": …}: nur an Premiere uebergeben."""
+        st_path = os.path.join(root, JOBS_DIR, f"{oid}.status.json")
+        try:
+            req = parse_premiere_order(data, oid)
+        except OrderError as ex:
+            self.bad[path] = mtime
+            _write_json(st_path, {"id": oid, "type": "premiere", "state": "failed", "error": str(ex),
+                                  "updated": time.strftime("%Y-%m-%dT%H:%M:%S")})
+            self._move(path, os.path.join(root, JOBS_DIR, "failed"))
+            self.b.toast(_("Auto-Clips: the order {name} can't be read: {error}").format(name=oid, error=str(ex)),
+                         "error")
+            return None
+        res = self.send_premiere(root, req["id"], req["video"], req["captions"], req["name"],
+                                 start=bool(data.get("start_premiere")))
+        ok = res.get("state") == "sent"
+        _write_json(st_path, {"id": oid, "type": "premiere", "state": "done" if ok else "failed",
+                              "premiere": res, "error": None if ok else res.get("error"),
+                              "updated": time.strftime("%Y-%m-%dT%H:%M:%S")})
+        self._move(path, os.path.join(root, JOBS_DIR, "done" if ok else "failed"))
+        return None
 
     @staticmethod
     def _move(path, folder):

@@ -540,4 +540,11 @@ T = {
     537: "Clips auto : nouvelle commande « {title} »",
     538: "Le fichier de commande a disparu – remets-le dans le dossier des clips auto.",
     539: "Le dossier n’existe pas.",
+    540: "Vérification du début et de la fin du mème…",
+    541: "partie {i}",
+    542: "pas de sous-titres dans la partie {parts} : le mème a déjà les siens",
+    543: "pas de sous-titres : le mème a déjà les siens",
+    544: "Auto-Clips : Premiere Pro est introuvable sur ce PC.",
+    545: "Auto-Clips : « {title} » arrive dans Premiere comme nouvelle séquence.",
+    546: "Auto-Clips : « {title} » attend Premiere – il arrivera dès que tu ouvriras un projet.",
 }

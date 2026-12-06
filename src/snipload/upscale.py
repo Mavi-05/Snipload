@@ -162,10 +162,32 @@ def esrgan_video(src, dst, factor, info, model="video", progress=None, cancel=No
     return dst
 
 
-def topaz_video(src, dst, factor, info, progress=None, cancel=None, model="prob-4", vram=1.0, flags=None):
+# Iris/Proteus wie in der Topaz-App im Modus "Auto" (Werte werden geschaetzt), "Recover original detail" 20
+IRIS_AUTO = {"preblur": 0, "noise": 0, "details": 0, "halo": 0, "blur": 0, "compression": 0, "estimate": 8,
+             "blend": 0.2}
+
+
+def topaz_description(model, params, w, h):
+    """Beschreibung wie sie die Topaz-App als "videoai" in die Datei schreibt - damit man sieht, was lief."""
+    if not params:
+        return f"Enhanced using {model}. Changed resolution to {w}x{h}"
+    auto = params.get("estimate", 0) > 0
+    return (f"Enhanced using {model}; mode: {'auto' if auto else 'manual'}; "
+            f"revert compression at {round(params.get('compression', 0) * 100)}; "
+            f"recover details at {round(params.get('details', 0) * 100)}; sharpen at {round(params.get('blur', 0) * 100)}; "
+            f"reduce noise at {round(params.get('noise', 0) * 100)}; dehalo at {round(params.get('halo', 0) * 100)}; "
+            f"anti-alias/deblur at {round(params.get('preblur', 0) * 100)}; focus fix Off; and recover original "
+            f"detail at {round(params.get('blend', 0) * 100)}. Changed resolution to {w}x{h} (Snipload)")
+
+
+def topaz_video(src, dst, factor, info, progress=None, cancel=None, model="prob-4", vram=1.0, flags=None,
+                params=None, log=None):
     """Mit Topaz Video AI hochskalieren (setzt eine aktive Topaz-Lizenz voraus).
 
-    vram: Anteil des Grafikspeichers (kleiner = PC bleibt fluessiger); flags: Prozess-Flags (Prioritaet)."""
+    vram: Anteil des Grafikspeichers (kleiner = PC bleibt fluessiger); flags: Prozess-Flags (Prioritaet).
+    params: Modell-Einstellungen wie in der Topaz-App (z. B. IRIS_AUTO) - dann mit dem festen Faktor des Modells
+    (x2/x4). Ergebnis: H.264-MP4 mit "videoai"-Eintrag (Modell und Einstellungen). log: Liste fuer Fehlermeldungen.
+    Gibt die Beschreibung des Laufs zurueck."""
     tf = topaz_ffmpeg()
     if not tf:
         raise UpscaleError("Topaz Video AI not found")
@@ -178,26 +200,60 @@ def topaz_video(src, dst, factor, info, progress=None, cancel=None, model="prob-
             env.setdefault("TVAI_MODEL_DATA_DIR", md)
             break
     w, h = info.get("w") or 1920, info.get("h") or 1080
-    W, H = int(w * factor) // 2 * 2, int(h * factor) // 2 * 2
     vram = max(0.1, min(1.0, float(vram)))
-    vf = (f"tvai_up=model={model}:scale=0:w={W}:h={H}:device=-2:vram={vram:g}:instances=1,"
-          f"scale={W}:{H}:flags=lanczos")
+    dur = info.get("duration")
+
+    def filt(p):
+        if p:
+            f = int(factor) if int(factor) in (1, 2, 4) else 2
+            W, H = int(w * f) // 2 * 2, int(h * f) // 2 * 2
+            opts = ":".join(f"{k}={v:g}" for k, v in p.items())
+            return (f"tvai_up=model={model}:scale={f}:{opts}:device=-2:vram={vram:g}:instances=1,"
+                    f"scale={W}:{H}:flags=lanczos"), W, H
+        W, H = int(w * factor) // 2 * 2, int(h * factor) // 2 * 2
+        return (f"tvai_up=model={model}:scale=0:w={W}:h={H}:device=-2:vram={vram:g}:instances=1,"
+                f"scale={W}:{H}:flags=lanczos"), W, H
+
+    tries = [(params, "nvenc"), (params, "prores")] if params else []
+    tries += [(None, "nvenc"), (None, "prores")]
     mid = dst + ".topaz.mov"
-    try:
-        _run([tf, "-hide_banner", "-y", "-i", src, "-vf", vf, "-c:v", "prores_ks", "-profile:v", "3",
-              "-c:a", "copy", "-progress", "pipe:1", "-nostats", mid],
-             lambda f: progress and progress(0.9 * f), info.get("duration"), cancel, cwd=os.path.dirname(tf), env=env,
-             flags=flags)
-        ff = tools.find_tool("ffmpeg")
-        _run([ff, "-hide_banner", "-y", "-i", mid, "-c:v", "libx264", "-preset", "veryfast", "-crf", "14",
-              "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-progress", "pipe:1", "-nostats", dst],
-             lambda f: progress and progress(0.9 + 0.1 * f), info.get("duration"), cancel, flags=flags)
-    finally:
+    last = None
+    for p, how in tries:
+        vf, W, H = filt(p)
+        desc = topaz_description(model, p, W, H)
         try:
-            os.remove(mid)
-        except OSError:
-            pass
-    return dst
+            if how == "nvenc":    # direkt als H.264 auf der Grafikkarte - kein riesiges Zwischenvideo
+                _run([tf, "-hide_banner", "-y", "-i", src, "-vf", vf, "-c:v", "h264_nvenc", "-preset", "p5",
+                      "-rc", "vbr", "-cq", "14", "-b:v", "0", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "256k",
+                      "-metadata", f"videoai={desc}", "-movflags", "+faststart", "-progress", "pipe:1", "-nostats",
+                      dst], lambda f: progress and progress(f), dur, cancel, cwd=os.path.dirname(tf), env=env,
+                     flags=flags)
+            else:
+                _run([tf, "-hide_banner", "-y", "-i", src, "-vf", vf, "-c:v", "prores_ks", "-profile:v", "3",
+                      "-c:a", "copy", "-progress", "pipe:1", "-nostats", mid],
+                     lambda f: progress and progress(0.9 * f), dur, cancel, cwd=os.path.dirname(tf), env=env,
+                     flags=flags)
+                ff = tools.find_tool("ffmpeg")
+                _run([ff, "-hide_banner", "-y", "-i", mid, "-c:v", "libx264", "-preset", "veryfast", "-crf", "14",
+                      "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "256k", "-metadata", f"videoai={desc}",
+                      "-movflags", "+faststart",
+                      "-progress", "pipe:1", "-nostats", dst],
+                     lambda f: progress and progress(0.9 + 0.1 * f), dur, cancel, flags=flags)
+            if os.path.exists(dst) and os.path.getsize(dst) > 0:
+                return desc
+        except UpscaleError as ex:
+            if str(ex) == "cancelled":
+                raise
+            last = ex
+            if log is not None:
+                log.append(f"topaz {model} ({how}{', ' + 'auto' if p else ''}): {ex}")
+        finally:
+            for f in (mid,):
+                try:
+                    os.remove(f)
+                except OSError:
+                    pass
+    raise last or UpscaleError("Topaz didn't work")
 
 
 def factor_needed(src_h, target_h):

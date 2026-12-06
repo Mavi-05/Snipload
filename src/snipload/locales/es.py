@@ -540,4 +540,11 @@ T = {
     537: "Clips automáticos: nuevo encargo «{title}»",
     538: "El archivo del encargo ya no está – vuelve a ponerlo en la carpeta de clips automáticos.",
     539: "La carpeta no existe.",
+    540: "Comprobando dónde empieza y termina el meme…",
+    541: "parte {i}",
+    542: "sin subtítulos en la parte {parts}: el meme ya tiene los suyos",
+    543: "sin subtítulos: el meme ya tiene los suyos",
+    544: "Auto-Clips: no se encontró Premiere Pro en este PC.",
+    545: "Auto-Clips: «{title}» va a Premiere como una secuencia nueva.",
+    546: "Auto-Clips: «{title}» está esperando a Premiere; llegará en cuanto abras un proyecto.",
 }

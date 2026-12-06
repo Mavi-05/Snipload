@@ -540,4 +540,11 @@ T = {
     537: "Otomatik klipler: yeni sipariş “{title}”",
     538: "Sipariş dosyası yok – onu tekrar otomatik klipler klasörüne koy.",
     539: "Klasör yok.",
+    540: "Memin nerede başlayıp bittiği kontrol ediliyor…",
+    541: "bölüm {i}",
+    542: "bölüm {parts} altyazısız: memin zaten kendi altyazısı var",
+    543: "altyazı yok: memin zaten kendi altyazısı var",
+    544: "Auto-Clips: Bu bilgisayarda Premiere Pro bulunamadı.",
+    545: "Auto-Clips: “{title}” Premiere'e yeni bir sekans olarak gidiyor.",
+    546: "Auto-Clips: “{title}” Premiere'i bekliyor – bir proje açtığında gelecek.",
 }

@@ -540,4 +540,11 @@ T = {
     537: "Clipes automáticos: novo pedido “{title}”",
     538: "O arquivo do pedido sumiu – coloque-o de novo na pasta de clipes automáticos.",
     539: "A pasta não existe.",
+    540: "Verificando onde o meme começa e termina…",
+    541: "parte {i}",
+    542: "sem legendas na parte {parts}: o meme já tem as suas",
+    543: "sem legendas: o meme já tem as suas",
+    544: "Auto-Clips: o Premiere Pro não foi encontrado neste PC.",
+    545: "Auto-Clips: “{title}” vai para o Premiere como uma nova sequência.",
+    546: "Auto-Clips: “{title}” está esperando o Premiere – chega assim que você abrir um projeto.",
 }

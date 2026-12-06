@@ -540,4 +540,11 @@ T = {
     537: "Auto-Clips: neuer Auftrag „{title}“",
     538: "Die Auftragsdatei ist weg – leg sie nochmal in den Auto-Clips-Ordner.",
     539: "Den Ordner gibt es nicht.",
+    540: "Prüfe, wo das Meme anfängt und aufhört…",
+    541: "Teil {i}",
+    542: "keine Untertitel in Teil {parts}: das Meme hat schon eigene",
+    543: "keine Untertitel: das Meme hat schon eigene",
+    544: "Auto-Clips: Premiere Pro wurde auf diesem PC nicht gefunden.",
+    545: "Auto-Clips: „{title}“ kommt als neue Sequenz in Premiere.",
+    546: "Auto-Clips: „{title}“ wartet auf Premiere – er kommt an, sobald du ein Projekt öffnest.",
 }

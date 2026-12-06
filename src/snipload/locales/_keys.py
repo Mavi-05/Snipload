@@ -540,4 +540,11 @@ KEYS = [
     "Auto-Clips: new order “{title}”",  # 537
     "The order file is gone – put it into the Auto-Clips folder again.",  # 538
     "The folder doesn't exist.",  # 539
+    "Checking where the meme starts and ends…",  # 540
+    "part {i}",  # 541
+    "no captions in part {parts}: the meme already has its own",  # 542
+    "no captions: the meme already has its own",  # 543
+    "Auto-Clips: Premiere Pro wasn't found on this PC.",  # 544
+    "Auto-Clips: “{title}” is going to Premiere as a new sequence.",  # 545
+    "Auto-Clips: “{title}” is waiting for Premiere – it arrives as soon as you open a project.",  # 546
 ]

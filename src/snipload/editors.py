@@ -107,11 +107,11 @@ def reveal(path):
 
 # ================================================================ Premiere Pro (CEP-Erweiterung)
 MANIFEST = """<?xml version="1.0" encoding="UTF-8"?>
-<ExtensionManifest Version="7.0" ExtensionBundleId="com.snipload.bridge" ExtensionBundleVersion="1.1.0"
+<ExtensionManifest Version="7.0" ExtensionBundleId="com.snipload.bridge" ExtensionBundleVersion="1.2.0"
     ExtensionBundleName="Snipload" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <ExtensionList>
-    <Extension Id="com.snipload.bridge.bg" Version="1.1.0"/>
-    <Extension Id="com.snipload.bridge.panel" Version="1.1.0"/>
+    <Extension Id="com.snipload.bridge.bg" Version="1.2.0"/>
+    <Extension Id="com.snipload.bridge.panel" Version="1.2.0"/>
   </ExtensionList>
   <ExecutionEnvironment>
     <HostList><Host Name="PPRO" Version="[12.0,99.9]"/></HostList>
@@ -159,7 +159,31 @@ setInterval(poll, 1200); poll();
 """
 
 HOST_JSX = r"""
+// Snipload Bridge - laedt bei jedem Auftrag die aktuelle Fassung aus %APPDATA%\Snipload\premiere_bridge.jsx,
+// damit Snipload-Updates ohne Neustart von Premiere wirken. Fehlt sie, gilt die eingebaute Fassung unten.
 function sniploadDir(){ return Folder.userData.fsName.replace(/\\/g,'/') + '/Snipload/handoff/premiere'; }
+function sniploadPoll(){
+  try {
+    var dir = new Folder(sniploadDir());
+    if (!dir.exists){ return 'ready'; }
+    var reqs = dir.getFiles('*.json');
+    if (!reqs.length){ return 'ready'; }
+    var impl = new File(Folder.userData.fsName.replace(/\\/g,'/') + '/Snipload/premiere_bridge.jsx');
+    if (impl.exists){ $.evalFile(impl); }
+    if (typeof sniploadRun == 'function'){ return sniploadRun(dir, reqs); }
+    return sniploadRunBuiltin(dir, reqs);
+  } catch (e) {
+    return 'error: ' + e;
+  }
+}
+""" + "\n"
+
+# Eigentliche Arbeit - wird von Snipload bei jedem Start neu geschrieben (premiere_bridge.jsx) und ist ausserdem
+# als Rueckfall in host.jsx eingebaut.
+BRIDGE_IMPL = r"""
+function sniploadEsc(s){
+  return String(s).replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\r/g,' ').replace(/\n/g,' ');
+}
 function sniploadBin(name){
   var root = app.project.rootItem;
   for (var i = 0; i < root.children.numItems; i++){
@@ -170,54 +194,96 @@ function sniploadBin(name){
 }
 function sniploadFind(bin, path){
   var want = path.replace(/\\/g,'/').toLowerCase();
+  var base = want.substring(want.lastIndexOf('/') + 1);
+  var byName = null;
   for (var i = bin.children.numItems - 1; i >= 0; i--){
     var it = bin.children[i];
     try { if (it.getMediaPath && it.getMediaPath().replace(/\\/g,'/').toLowerCase() == want){ return it; } } catch(e){}
+    try { if (!byName && it.name && it.name.toLowerCase() == base){ byName = it; } } catch(e){}
   }
-  return null;
+  return byName;
 }
-function sniploadPoll(){
+function sniploadResult(req, txt){
+  if (!req || !req.result){ return; }
   try {
-    var dir = new Folder(sniploadDir());
-    if (!dir.exists){ return 'ready'; }
-    var reqs = dir.getFiles('*.json');
-    if (!reqs.length){ return 'ready'; }
-    if (!app.project || !app.project.rootItem){ return 'waiting for a project'; }
-    var done = 0;
-    for (var r = 0; r < reqs.length; r++){
-      var f = reqs[r];
-      var work = new File(f.fsName.replace(/\.json$/, '.work'));
-      if (!f.rename(work.name)){ continue; }      // ein anderes Fenster war schneller
-      work = new File(dir.fsName + '/' + work.name);
-      work.encoding = 'UTF-8'; work.open('r'); var txt = work.read(); work.close();
-      var req = eval('(' + txt + ')');
-      var bin = sniploadBin(req.bin || 'Snipload');
-      var paths = [];
-      for (var i = 0; i < req.files.length; i++){ paths.push(req.files[i]); }
-      app.project.importFiles(paths, true, bin, false);
-      var items = [];
-      for (var j = 0; j < paths.length; j++){ var it = sniploadFind(bin, paths[j]); if (it){ items.push(it); } }
-      if (items.length){
-        if (req.mode == 'timeline' && app.project.activeSequence){
-          var seq = app.project.activeSequence;
-          var t = seq.getPlayerPosition().seconds;
-          var track = seq.videoTracks[0];
-          for (var k = 0; k < items.length; k++){ track.insertClip(items[k], t); }
-        } else if (req.mode == 'sequence'){
-          app.project.createNewSequenceFromClips(req.name || items[0].name, items, bin);
-        } else {
-          try { app.sourceMonitor.openProjectItem(items[0]); } catch(e){}
-        }
-      }
-      work.remove();
-      done++;
+    var f = new File(req.result);
+    f.encoding = 'UTF-8';
+    if (f.open('w')){ f.write(txt); f.close(); }
+  } catch(e){}
+}
+function sniploadShort(req, bin){
+  var paths = [req.files[0]];
+  if (req.captions){ paths.push(req.captions); }
+  app.project.importFiles(paths, true, bin, false);
+  var vid = sniploadFind(bin, req.files[0]);
+  if (!vid){ throw 'video was not imported'; }
+  var name = req.name || vid.name;
+  var seq = app.project.createNewSequenceFromClips(name, [vid], bin);
+  if (!seq || !seq.sequenceID){ seq = app.project.activeSequence; }
+  var cap = 'none', capErr = '';
+  if (req.captions && seq){
+    var item = sniploadFind(bin, req.captions);
+    if (!item){ cap = 'not imported'; }
+    else if (!seq.createCaptionTrack){ cap = 'no caption api'; }
+    else {
+      try {
+        var fmt = (typeof Sequence != 'undefined' && Sequence.CAPTION_FORMAT_SUBTITLE !== undefined)
+                  ? Sequence.CAPTION_FORMAT_SUBTITLE : undefined;
+        if (fmt === undefined){ seq.createCaptionTrack(item, 0); } else { seq.createCaptionTrack(item, 0, fmt); }
+        cap = 'ok';
+      } catch(e){ cap = 'error'; capErr = String(e); }
     }
-    return done ? ('imported ' + done) : 'ready';
-  } catch (e) {
-    return 'error: ' + e;
   }
+  try { if (seq && seq.sequenceID){ app.project.openSequence(seq.sequenceID); } } catch(e){}
+  return '{"ok":true,"sequence":"' + sniploadEsc(seq ? seq.name : name) + '","captions":"' + cap +
+         '","error":"' + sniploadEsc(capErr) + '","version":"' + sniploadEsc(app.version) + '"}';
+}
+function sniploadRun(dir, reqs){
+  if (!app.project || !app.project.rootItem){ return 'waiting for a project'; }
+  var done = 0;
+  for (var r = 0; r < reqs.length; r++){
+    var f = reqs[r];
+    var work = new File(f.fsName.replace(/\.json$/, '.work'));
+    if (!f.rename(work.name)){ continue; }      // ein anderes Fenster war schneller
+    work = new File(dir.fsName + '/' + work.name);
+    work.encoding = 'UTF-8'; work.open('r'); var txt = work.read(); work.close();
+    var req = null;
+    try {
+      req = eval('(' + txt + ')');
+      var bin = sniploadBin(req.bin || 'Snipload');
+      if (req.mode == 'short'){
+        sniploadResult(req, sniploadShort(req, bin));
+      } else {
+        var paths = [];
+        for (var i = 0; i < req.files.length; i++){ paths.push(req.files[i]); }
+        app.project.importFiles(paths, true, bin, false);
+        var items = [];
+        for (var j = 0; j < paths.length; j++){ var it = sniploadFind(bin, paths[j]); if (it){ items.push(it); } }
+        if (items.length){
+          if (req.mode == 'timeline' && app.project.activeSequence){
+            var seq = app.project.activeSequence;
+            var t = seq.getPlayerPosition().seconds;
+            var track = seq.videoTracks[0];
+            for (var k = 0; k < items.length; k++){ track.insertClip(items[k], t); }
+          } else if (req.mode == 'sequence'){
+            app.project.createNewSequenceFromClips(req.name || items[0].name, items, bin);
+          } else {
+            try { app.sourceMonitor.openProjectItem(items[0]); } catch(e){}
+          }
+        }
+        sniploadResult(req, '{"ok":true}');
+      }
+    } catch (e) {
+      sniploadResult(req, '{"ok":false,"error":"' + sniploadEsc(e) + '"}');
+    }
+    work.remove();
+    done++;
+  }
+  return done ? ('imported ' + done) : 'ready';
 }
 """
+
+BRIDGE_VERSION = "1.2.0"
 
 
 def premiere_ext_dir():
@@ -229,6 +295,39 @@ def premiere_bridge_installed():
     return os.path.isfile(os.path.join(premiere_ext_dir(), "CSXS", "manifest.xml"))
 
 
+def premiere_bridge_current():
+    """Ist die installierte Erweiterung auf dem neuesten Stand (laedt sie premiere_bridge.jsx nach)?"""
+    try:
+        with open(os.path.join(premiere_ext_dir(), "CSXS", "manifest.xml"), encoding="utf-8") as f:
+            return f'ExtensionBundleVersion="{BRIDGE_VERSION}"' in f.read()
+    except OSError:
+        return False
+
+
+def write_bridge_impl():
+    """Aktuelle Fassung der Bridge-Logik ablegen - Premiere laedt sie bei jedem Auftrag neu."""
+    base = os.environ.get("APPDATA") or os.path.expanduser("~")
+    d = os.path.join(base, "Snipload")
+    os.makedirs(d, exist_ok=True)
+    p = os.path.join(d, "premiere_bridge.jsx")
+    try:
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(BRIDGE_IMPL)
+    except OSError:
+        pass
+    return p
+
+
+def update_premiere_bridge():
+    """Beim Start: ist die Erweiterung installiert, aber alt, neu schreiben (wirkt nach einem Premiere-Neustart).
+    -> True, wenn aktualisiert wurde."""
+    write_bridge_impl()
+    if premiere_bridge_installed() and not premiere_bridge_current():
+        install_premiere_bridge()
+        return True
+    return False
+
+
 def install_premiere_bridge():
     """Erweiterung ablegen und unsignierte Erweiterungen erlauben (PlayerDebugMode, nur fuer diesen Benutzer)."""
     d = premiere_ext_dir()
@@ -238,7 +337,8 @@ def install_premiere_bridge():
     with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as f:
         f.write(INDEX_HTML)
     with open(os.path.join(d, "host.jsx"), "w", encoding="utf-8") as f:
-        f.write(HOST_JSX)
+        f.write(HOST_JSX + "\n" + BRIDGE_IMPL.replace("function sniploadRun(", "function sniploadRunBuiltin("))
+    write_bridge_impl()
     if IS_WIN:
         import winreg
         for v in range(9, 14):
@@ -257,25 +357,35 @@ def handoff_dir(app_id):
     return os.path.join(base, "Snipload", "handoff", app_id)
 
 
-def send_premiere(editor, files, mode="bin", name=None):
+def send_premiere(editor, files, mode="bin", name=None, captions=None, result=None, start=True):
+    """Auftrag fuer die Bridge ablegen. mode "short": neue Sequenz aus dem Clip, captions (.srt) als
+    Untertitelspur. result: Datei, in die Premiere das Ergebnis schreibt. start: Premiere starten, falls zu."""
+    first = False
     if not premiere_bridge_installed():
         install_premiere_bridge()
         first = True
-    else:
-        first = False
+    elif not premiere_bridge_current():
+        install_premiere_bridge()
+        first = True               # alte Fassung: einmal Premiere neu starten
+    write_bridge_impl()
     d = handoff_dir("premiere")
     os.makedirs(d, exist_ok=True)
     req = {"files": [os.path.abspath(f).replace("\\", "/") for f in files], "mode": mode,
            "name": name or os.path.splitext(os.path.basename(files[0]))[0], "bin": "Snipload", "ts": time.time()}
+    if captions:
+        req["captions"] = os.path.abspath(captions).replace("\\", "/")
+    if result:
+        req["result"] = os.path.abspath(result).replace("\\", "/")
     tmp = os.path.join(d, f"{uuid.uuid4().hex}.tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(req, f, ensure_ascii=False)
     os.replace(tmp, tmp[:-4] + ".json")
     started = False
-    if editor and editor.get("path") and not _running("Adobe Premiere Pro.exe"):
+    if start and editor and editor.get("path") and not _running("Adobe Premiere Pro.exe"):
         _start(editor["path"])
         started = True
-    return {"ok": True, "first": first, "started": started}
+    return {"ok": True, "first": first, "started": started,
+            "running": started or _running("Adobe Premiere Pro.exe")}
 
 
 # ================================================================ After Effects
