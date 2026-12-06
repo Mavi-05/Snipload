@@ -202,6 +202,50 @@ def run(out_path):
         return f"{len(res['words'])} Woerter: {text!r}, erste Zeiten {[(w['t0'], w['t1']) for w in res['words'][:3]]}"
     step("KI-Untertitel", whisper)
 
+    def autoclip():
+        """Auto-Clips auf Windows: kuenstlicher Stream (Meme mittig auf Schwarz, Facecam oben rechts), zwei Teile,
+        Meme-Erkennung, Untertitel, Filtergraph mit dem echten ffmpeg/Encoder."""
+        from . import autoclips
+        stream = os.path.join(work, "stream test.mp4")
+        r = subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+                            "-f", "lavfi", "-i", "color=c=black:s=1920x1080:r=60:d=6",
+                            "-f", "lavfi", "-i", "testsrc2=s=600x1000:r=60:d=6",
+                            "-f", "lavfi", "-i", "smptebars=s=426x240:r=60:d=6",
+                            "-f", "lavfi", "-i", "sine=f=330:d=6",
+                            "-filter_complex", "[0][1]overlay=660:40[a];[a][2]overlay=1494:0,format=yuv420p[v]",
+                            "-map", "[v]", "-map", "3:a", "-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", stream],
+                           capture_output=True, creationflags=NO_WINDOW, env=clean_env())
+        if r.returncode != 0:
+            raise RuntimeError(r.stderr.decode("utf-8", "replace")[-300:])
+        info = finish.probe(stream)
+        frames = autoclips.grab_frames(ffmpeg, stream, info["duration"], 6)
+        cam = (1494 / 1920, 0.0, 426 / 1920, 240 / 1080)
+        rect, mode = autoclips.content_rect([im for _t, im in frames], cam)
+        plan = autoclips.content_plan(rect, info["w"], info["h"], 1080, 1312)
+        cc = autoclips.cam_crop(cam, info["w"], info["h"], 1080, 608)
+        words = [{"w": w, "t0": 0.3 + i * 0.5, "t1": 0.7 + i * 0.5} for i, w in enumerate("no way this is crazy".split())]
+        style = dict(autoclips.CAPTION_STYLE, pos=45)
+        ass = os.path.join(work, "auto cap.ass")
+        with open(ass, "w", encoding="utf-8") as f:
+            f.write(captions.build_ass(words, style, 1080, 1920))
+        fonts = captions.fonts_dir_for(style, work)
+        parts = [{"main": k, "cam": {"crop": cc, "sharpen": True}, "content": dict(plan), "audio": True,
+                  "duration": info["duration"]} for k in range(2)]
+        graph, v, a = autoclips.build_graph(parts, 608, 60, ass, fonts)
+        name, enc = tools.video_encoder(allow_hw=True)
+        dst = os.path.join(work, "auto clip.mp4")
+        r = subprocess.run([ffmpeg, "-hide_banner", "-y", "-i", stream, "-i", stream, "-filter_complex", graph, "-map", f"[{v}]",
+                            "-map", f"[{a}]", *enc, "-c:a", "aac", "-b:a", "256k", dst],
+                           capture_output=True, creationflags=NO_WINDOW, env=clean_env())
+        if r.returncode != 0 or not os.path.exists(dst):
+            raise RuntimeError(r.stderr.decode("utf-8", "replace")[-500:])
+        p = finish.probe(dst)
+        if (p["w"], p["h"]) != (1080, 1920):
+            raise RuntimeError(f"falsche Groesse {p['w']}x{p['h']}")
+        return (f"{p['w']}x{p['h']} {p['fps']:.0f} fps {p['duration']:.1f} s mit {name}; Meme {mode} "
+                f"{tuple(round(x, 3) for x in rect)}, Flaeche {plan['size']} unscharf={plan['bg']}")
+    step("Auto-Clip rendern (2 Teile, Untertitel)", autoclip)
+
     def esrgan():
         from . import upscale
         upscale.install_esrgan()

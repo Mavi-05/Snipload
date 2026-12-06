@@ -522,4 +522,22 @@ KEYS = [
     "Show these shortcuts",  # 519
     "The preview of this video has no sound. The export has sound.",  # 520
     "Snipload is free to use. Copying it, uploading it somewhere else or passing it off as your own is not allowed.",  # 521
+    "Auto-Clips",  # 522
+    "Snipload watches a folder for clip orders – for example from Claude – and cuts them by itself: facecam on top, the content below, with captions if the order asks for them. Finished clips are saved in the same folder.",  # 523
+    "Watch the folder",  # 524
+    "Folder",  # 525
+    "Not chosen yet",  # 526
+    "Auto-Clip · 9:16",  # 527
+    " · {n} parts",  # 528
+    "Downloading part {i} of {n}…",  # 529
+    "Finding the facecam and the meme…",  # 530
+    "Upscaling the facecam with Topaz…",  # 531
+    "Upscaling the meme with Topaz…",  # 532
+    "Rendering the Short…",  # 533
+    "Rendering the Short didn't work.",  # 534
+    "no facecam found",  # 535
+    "Auto-Clips: the order {name} can't be read: {error}",  # 536
+    "Auto-Clips: new order “{title}”",  # 537
+    "The order file is gone – put it into the Auto-Clips folder again.",  # 538
+    "The folder doesn't exist.",  # 539
 ]

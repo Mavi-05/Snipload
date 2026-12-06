@@ -175,7 +175,7 @@ class JobQueue:
                 self._wake.clear()
                 continue
             try:
-                Runner(job, self._changed).run()
+                getattr(job, "runner", Runner)(job, self._changed).run()
             except Exception as ex:  # nie den Warteschlangen-Thread sterben lassen
                 job.status = Job.FAILED
                 job.error = _("Unexpected error: {ex}").format(ex=ex)

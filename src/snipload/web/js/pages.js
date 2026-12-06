@@ -228,6 +228,15 @@ function paintSettings() {
       } })], { hint: t('A small extension that puts every exported clip into your open project.') }) : null,
     hasPr ? Row(t('Clips arrive in Premiere'), Seg([['bin', t('Project bin')], ['timeline', t('At the playhead')], ['sequence', t('New sequence')]], cfg.premiere_mode || 'bin', v => setCfg('premiere_mode', v)), { stack: true }) : null));
 
+  // Auto-Clips: Auftraege aus einem Ordner
+  const acSet = r => { if (r) { cfg.autoclips = r.on; cfg.autoclips_dir = r.folder; paintSettings(); } };
+  out.push(Sec(t('Auto-Clips'),
+    h('p.hint', { style: { marginBottom: '8px' } }, t('Snipload watches a folder for clip orders – for example from Claude – and cuts them by itself: facecam on top, the content below, with captions if the order asks for them. Finished clips are saved in the same folder.')),
+    Row(t('Watch the folder'), Switch(!!cfg.autoclips, v => api('autoclips', { on: v }).then(acSet).catch(e => toast(e.message, 'error')))),
+    Row(t('Folder'), h('div.folder-row', h('span.path.ellipsis', cfg.autoclips_dir ? pathText(cfg.autoclips_dir) : t('Not chosen yet')),
+      Btn(t('Change'), { sm: true, onclick: () => api('autoclips_pick').then(acSet).catch(e => toast(e.message, 'error')) }),
+      cfg.autoclips_dir ? Btn('', { sm: true, kind: 'ghost', icon: 'folder-open', tip: t('Open the folder'), onclick: () => api('autoclips_open').catch(e => toast(e.message, 'error')) }) : null), { stack: true })));
+
   // KI-Untertitel
   const wh = S.whisper || { models: {} };
   const labels = { fast: t('Fast'), balanced: t('Balanced'), best: t('Best') };

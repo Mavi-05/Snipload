@@ -88,6 +88,13 @@ the camera on its own; you can move the frame, zoom both parts and drag the bord
 - **CapCut, DaVinci Resolve, VEGAS** and any program you add: Snipload opens it and puts the clip in the
   clipboard, ready to paste.
 
+### Auto-Clips
+- **Clip orders from a folder**: turn on *Auto-Clips* in the settings and choose a folder. Every order file
+  put into its `_jobs` folder (for example by Claude) is cut by itself: the parts are downloaded, the
+  facecam and the meme are found, and the Short is put together in 1080×1920 with the facecam on top,
+  the meme below, several parts in a row, captions and Topaz upscaling if the order asks for them.
+- The finished MP4 lands in the same folder; `_jobs/<id>.status.json` shows how far it is.
+
 ### And the rest
 - **10 languages**: English · Deutsch · 日本語 · Español · Français · Português · 한국어 · 简体中文 · Türkçe · Русский
 - **Works out of the box**: Snipload downloads [yt-dlp](https://github.com/yt-dlp/yt-dlp) and

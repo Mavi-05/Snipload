@@ -15,7 +15,7 @@ import time
 import uuid
 import webbrowser
 
-from . import APP, captions, chat, editors, facecam, finish, i18n, search, tools, updater, upscale
+from . import APP, autoclips, captions, chat, editors, facecam, finish, i18n, search, tools, updater, upscale
 from .i18n import _
 from .jobs import Job, JobQueue
 from .server import ApiError
@@ -79,6 +79,7 @@ class Backend:
         self._fonts_cache = None
         self._lock = threading.Lock()
         updater.cleanup_leftovers()
+        self.autoclips = autoclips.Watcher(self)
 
     # ================================================================ Hilfen
     def save(self):
@@ -114,7 +115,7 @@ class Backend:
 
     def allowed_media(self, path):
         """Darf /media diese Datei liefern? (Ausgabeordner, Verlauf, Cache, Schriften)"""
-        roots = [self.cfg.get("folder"), config_dir(), tempfile.gettempdir()]
+        roots = [self.cfg.get("folder"), config_dir(), tempfile.gettempdir(), self.cfg.get("autoclips_dir")]
         roots += [os.path.dirname(h.get("file") or "") for h in self.cfg.get("history") or [] if h.get("file")]
         for r in roots:
             if not r:
@@ -735,6 +736,12 @@ class Backend:
 
     def api_job_retry(self, id):
         old = self._job(id)
+        if getattr(old, "auto", False):           # Auto-Clip: Auftragsdatei zurueck in den Ordner
+            ok = self.autoclips.retry(old)
+            self.queue.remove(old)
+            if not ok:
+                raise ApiError(_("The order file is gone – put it into the Auto-Clips folder again."))
+            return True
         j = Job(old.url, old.info, old.start, old.end, old.kind, old.quality, old.audio_fmt, old.aspect, old.exact,
                 old.folder, old.name, spec=old.spec)
         for k in ("thumb", "layout", "cam_px", "also_full", "open_in", "open_mode", "vid"):
@@ -745,6 +752,52 @@ class Backend:
 
     def api_jobs_clear(self):
         self.queue.clear_finished()
+        return True
+
+    # ================================================================ Auto-Clips
+    def api_autoclips(self, on=None, folder=None):
+        """Auto-Clips ein/aus und Ordner. Ohne Ordner: Videos/Snipload Auto-Clips."""
+        if folder is not None:
+            self.cfg["autoclips_dir"] = folder or None
+        if on is not None:
+            self.cfg["autoclips"] = bool(on)
+        if self.cfg.get("autoclips") and not self.cfg.get("autoclips_dir"):
+            vids = os.path.join(os.path.expanduser("~"), "Videos")
+            self.cfg["autoclips_dir"] = os.path.join(vids if os.path.isdir(vids) else os.path.expanduser("~"),
+                                                     "Snipload Auto-Clips")
+        d = self.cfg.get("autoclips_dir")
+        if self.cfg.get("autoclips") and d:
+            try:
+                os.makedirs(os.path.join(d, autoclips.JOBS_DIR), exist_ok=True)
+            except OSError as ex:
+                raise ApiError(str(ex))
+            if self.server:
+                self.server.allow(d)
+        self.save()
+        return self._autoclips_state()
+
+    def _autoclips_state(self):
+        return {"on": bool(self.cfg.get("autoclips")), "folder": self.cfg.get("autoclips_dir"),
+                "active": sum(1 for j in self.queue.jobs if getattr(j, "auto", False) and j.active)}
+
+    def api_autoclips_state(self):
+        return self._autoclips_state()
+
+    def api_autoclips_pick(self):
+        """Ordner waehlen – damit ist Auto-Clips auch gleich an."""
+        res = self._dialog("folder")
+        if res:
+            return self.api_autoclips(on=True, folder=res[0])
+        return None
+
+    def api_autoclips_open(self):
+        d = self.cfg.get("autoclips_dir")
+        if not d or not os.path.isdir(d):
+            raise ApiError(_("The folder doesn't exist."))
+        if IS_WIN:
+            os.startfile(d)  # noqa
+        else:
+            subprocess.Popen(["xdg-open", d])
         return True
 
     # ================================================================ Bibliothek

@@ -90,6 +90,13 @@ du kannst den Rahmen verschieben, beide Teile zoomen und die Grenze dazwischen z
 - **CapCut, DaVinci Resolve, VEGAS** und jedes Programm, das du hinzufügst: Snipload öffnet es und legt den
   Clip in die Zwischenablage – einfach einfügen.
 
+### Auto-Clips
+- **Clip-Aufträge aus einem Ordner**: In den Einstellungen *Auto-Clips* einschalten und einen Ordner wählen.
+  Jede Auftragsdatei, die in dessen Unterordner `_jobs` landet (zum Beispiel von Claude), schneidet Snipload
+  selbst: Abschnitte laden, Facecam und Meme erkennen und den Short in 1080×1920 zusammensetzen – Facecam
+  oben, Meme darunter, mehrere Teile hintereinander, auf Wunsch mit Untertiteln und Topaz-Hochskalierung.
+- Die fertige MP4 landet im selben Ordner; `_jobs/<id>.status.json` zeigt, wie weit es ist.
+
 ### Und sonst
 - **10 Sprachen**: English · Deutsch · 日本語 · Español · Français · Português · 한국어 · 简体中文 · Türkçe · Русский
 - **Läuft sofort**: Snipload lädt [yt-dlp](https://github.com/yt-dlp/yt-dlp) und

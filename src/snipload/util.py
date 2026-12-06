@@ -101,6 +101,9 @@ DEFAULTS = {
     "hw_encode": True,
     "platform": "youtube",
     "onboarded": False,
+    # ab Version 4.1: Auto-Clips (Auftraege aus einem Ordner)
+    "autoclips": False,
+    "autoclips_dir": None,
 }
 
 

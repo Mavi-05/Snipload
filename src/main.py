@@ -76,6 +76,27 @@ def selftest(out_path):
         lines.append(f"FEHLER Untertitel: {ex!r}")
         ok = False
     try:
+        # Auto-Clips: Auftrag lesen und Meme-Bereich auf einem kuenstlichen Stream-Bild finden
+        from PIL import Image, ImageDraw
+        from snipload import autoclips
+        order = autoclips.parse_order({"title": "test", "url": "https://www.youtube.com/watch?v=abc",
+                                        "parts": [{"start": "1:00", "end": "1:12"}], "captions": True}, "t")
+        img = Image.new("RGB", (1920, 1080), (0, 0, 0))
+        d = ImageDraw.Draw(img)
+        d.rectangle([660, 0, 1260, 1079], fill=(90, 160, 60))      # Meme mittig
+        d.rectangle([1494, 0, 1919, 239], fill=(200, 150, 120))    # Facecam oben rechts
+        rect, mode = autoclips.content_rect([img, img, img], (0.778, 0.0, 0.222, 0.222))
+        if mode != "meme" or abs(rect[0] - 660 / 1920) > 0.01 or abs(rect[2] - 600 / 1920) > 0.01:
+            raise RuntimeError(f"Meme-Bereich falsch: {rect} {mode}")
+        plan = autoclips.content_plan(rect, 1920, 1080, 1080, 1312)
+        graph, v, a = autoclips.build_graph([{"main": 0, "cam": {"crop": (1494, 0, 426, 240)}, "content": plan,
+                                              "audio": True, "duration": 12}], 608, 60)
+        lines.append(f"Auto-Clips ok: {order['duration']:.0f} s, Meme {tuple(round(x, 3) for x in rect)}, "
+                     f"Filter {len(graph)} Zeichen")
+    except Exception as ex:  # noqa
+        lines.append(f"FEHLER Auto-Clips: {ex!r}")
+        ok = False
+    try:
         from snipload import i18n, locales
         counts = {c: len(locales.load(c)) for c in i18n.CODES if c != "en"}
         lines.append("Sprachen: " + ", ".join(f"{c} {n}" for c, n in counts.items()))

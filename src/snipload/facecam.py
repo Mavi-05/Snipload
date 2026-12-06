@@ -100,8 +100,11 @@ def _median(vals):
     return (v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2) if n else 0.0
 
 
-def analyze(frames, aspect=16 / 9):
-    """frames: Liste (t, PIL-Bild). Gibt ein Ergebnis-dict zurueck (siehe unten)."""
+def analyze(frames, aspect=16 / 9, prefer_corner=False):
+    """frames: Liste (t, PIL-Bild). Gibt ein Ergebnis-dict zurueck (siehe unten).
+
+    prefer_corner: sind mehrere Gesichter dauerhaft zu sehen (z. B. eines im gezeigten Video), das nehmen,
+    das am naechsten an einer Bildecke ist – Facecam-Overlays sitzen fast immer in einer Ecke."""
     import cv2
     import numpy as np
     frames = [(t, im) for t, im in frames if im is not None]
@@ -138,6 +141,11 @@ def analyze(frames, aspect=16 / 9):
         res["message"] = _("No face found in this section.")
         return res
     best = max(clusters, key=lambda c: (len(c[3]), sum(f[4] for f in c[2])))
+    if prefer_corner:
+        steady = [c for c in clusters if len(c[3]) >= max(2, int(len(frames) * 0.6))]
+        if len(steady) > 1:
+            best = min(steady, key=lambda c: min(((c[0] - x) ** 2 + (c[1] - y) ** 2) ** 0.5
+                                                 for x in (0.0, 1.0) for y in (0.0, 1.0)))
     if len(best[3]) < max(2, int(len(frames) * 0.25)):
         res["message"] = _("No face stays in one place – no facecam detected.")
         return res
