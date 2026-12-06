@@ -758,12 +758,8 @@ class Backend:
     def api_suggestions(self):
         """Vorschlaege (beliebte Clips anderer Kanaele mit gefundener Stelle im Stream)."""
         res = suggestions.load(self.cfg)
-        if self.server:
-            try:
-                os.makedirs(res["folder"], exist_ok=True)
-                self.server.allow(res["folder"])
-            except OSError:
-                pass
+        if self.server and os.path.isdir(res["folder"]):
+            self.server.allow(res["folder"])
         return res
 
     def api_suggestion_state(self, id, state=None):

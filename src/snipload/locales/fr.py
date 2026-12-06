@@ -573,4 +573,5 @@ T = {
     570: "Partie {i}",
     571: "Short d’origine",
     572: "Cette suggestion n’existe plus.",
+    573: "Snipload cherche la liste ici : {folder}",
 }

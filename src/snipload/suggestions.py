@@ -1,6 +1,7 @@
 """Vorschlaege: beliebte Clips anderer Kanaele, deren Stelle im Stream schon gefunden ist.
 
-Claude legt die Liste als JSON in <Auto-Clips-Ordner>/_vorschlaege/suggestions.json ab. Snipload zeigt sie auf der
+Claude legt die Liste als JSON in einem Ordner "_vorschlaege" ab. Snipload sucht dort (die neueste Liste gewinnt):
+neben der Snipload.exe, im Auto-Clips-Ordner (wenn eingestellt) und in Videos/Snipload Auto-Clips. Snipload zeigt sie auf der
 Seite "Vorschlaege" an: ansehen, mit einem Klick die Stelle aus dem Stream laden oder ausblenden. Was geladen oder
 ausgeblendet wurde, steht in _vorschlaege/state.json (damit die naechste Liste es weglassen kann).
 
@@ -17,6 +18,7 @@ suggestions.json:
 import json
 import os
 import re
+import sys
 import time
 
 DIR = "_vorschlaege"
@@ -29,13 +31,45 @@ class SuggestionError(Exception):
     pass
 
 
-def folder(cfg):
-    """Ordner mit den Vorschlaegen: im Auto-Clips-Ordner (auch wenn das Beobachten aus ist)."""
+def _exe_dir():
+    """Ordner der Snipload.exe (nur in der gebauten App)."""
+    if getattr(sys, "frozen", False):
+        return os.path.dirname(os.path.abspath(sys.executable))
+    return None
+
+
+def folders(cfg):
+    """Alle Orte, an denen eine Liste liegen darf - der erste ist der Standard, wenn noch keine da ist."""
+    out = []
+    exe = _exe_dir()
+    if exe:
+        out.append(os.path.join(exe, DIR))
     base = cfg.get("autoclips_dir")
-    if not base:
-        vids = os.path.join(os.path.expanduser("~"), "Videos")
-        base = os.path.join(vids if os.path.isdir(vids) else os.path.expanduser("~"), "Snipload Auto-Clips")
-    return os.path.join(base, DIR)
+    if base:
+        out.append(os.path.join(base, DIR))
+    vids = os.path.join(os.path.expanduser("~"), "Videos")
+    out.append(os.path.join(vids if os.path.isdir(vids) else os.path.expanduser("~"), "Snipload Auto-Clips", DIR))
+    seen, res = set(), []
+    for d in out:
+        key = os.path.normcase(os.path.abspath(d))
+        if key not in seen:
+            seen.add(key)
+            res.append(d)
+    return res
+
+
+def folder(cfg):
+    """Ordner mit der neuesten Liste (sonst der Standard-Ort)."""
+    cands = folders(cfg)
+    best, best_t = None, -1.0
+    for d in cands:
+        try:
+            t = os.path.getmtime(os.path.join(d, FILE))
+        except OSError:
+            continue
+        if t > best_t:
+            best, best_t = d, t
+    return best or cands[0]
 
 
 def _read_json(path, default):

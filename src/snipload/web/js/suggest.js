@@ -70,7 +70,8 @@ function paint() {
   list = list.slice().sort((a, b) => (b.views || 0) - (a.views || 0));
   let content;
   if (!V.items.length) {
-    content = Empty(t('No suggestions yet'), t('Claude puts the most popular clips of the channels you follow here. They show up as soon as there are some.'));
+    content = Empty(t('No suggestions yet'), t('Claude puts the most popular clips of the channels you follow here. They show up as soon as there are some.'),
+      V.folder ? h('div.sg-where', t('Snipload looks for the list here: {folder}', { folder: V.folder })) : null);
   } else if (!list.length) {
     content = Empty(V.tab === 'done' ? t('Nothing downloaded or hidden yet') : t('You’ve gone through all of them'),
       V.tab === 'done' ? null : t('New suggestions show up here when Claude finds more.'));

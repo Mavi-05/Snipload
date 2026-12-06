@@ -573,4 +573,5 @@ KEYS = [
     "Part {i}",  # 570
     "Original Short",  # 571
     "This suggestion is gone.",  # 572
+    "Snipload looks for the list here: {folder}",  # 573
 ]

@@ -573,4 +573,5 @@ T = {
     570: "Bölüm {i}",
     571: "Orijinal Short",
     572: "Bu öneri artık yok.",
+    573: "Snipload listeyi burada arar: {folder}",
 }

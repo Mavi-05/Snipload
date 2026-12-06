@@ -76,3 +76,5 @@
 .sg-links { display: flex; gap: 18px; margin-top: 10px; }
 .sg-links a { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 .sg-links svg.i { width: 14px; height: 14px; }
+
+.sg-where { margin-top: 14px; font-size: 12px; color: var(--text-3, #8a90a0); user-select: text; word-break: break-all; max-width: 560px; }
