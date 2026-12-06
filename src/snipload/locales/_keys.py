@@ -574,4 +574,7 @@ KEYS = [
     "Original Short",  # 571
     "This suggestion is gone.",  # 572
     "Snipload looks for the list here: {folder}",  # 573
+    "Short audio",  # 574
+    "Download the Short’s audio",  # 575
+    "Downloading the audio of “{title}”",  # 576
 ]

@@ -799,6 +799,27 @@ class Backend:
         suggestions.set_state(self.cfg, id, "downloaded", {"jobs": res.get("jobs")})
         return res
 
+    def api_suggestion_short_audio(self, id):
+        """Den Ton des Original-Shorts laden - fuer Stellen, an denen im Stream-VOD die Musik stumm ist."""
+        try:
+            it = suggestions.get(self.cfg, id)
+        except suggestions.SuggestionError:
+            raise ApiError(_("This suggestion is gone."))
+        if not it.get("short"):
+            raise ApiError(_("This suggestion is gone."))
+        url = f"https://www.youtube.com/shorts/{it['short']}"
+        try:
+            info = tools.fetch_info(url)
+        except tools.InfoError as ex:
+            raise ApiError(str(ex))
+        vid = str(info.get("id") or it["short"])
+        platform = search.platform_of(info.get("webpage_url") or url)
+        self.infos[vid] = info
+        self.meta[vid] = self._editor_meta(vid, info, url, platform)
+        opts = {"kind": "audio", "quality": "best", "audio_fmt": self.cfg.get("audio_fmt") or "mp3", "aspect": "original",
+                "exact": True, "spec": {}}
+        return self.api_export(vid, [{"start": 0.0, "end": None, "name": safe_filename(it["title"] + " (Short-Audio)")}], opts)
+
     # ================================================================ Auto-Clips
     def api_autoclips(self, on=None, folder=None):
         """Auto-Clips ein/aus und Ordner. Ohne Ordner: Videos/Snipload Auto-Clips."""

@@ -111,12 +111,15 @@ function card(it) {
   else if (it.confidence !== 'sure') tags.push(h('span.tag.tl.sg-unsure', t('Check the moment')));
   const stateLine = it.state === 'downloaded' ? h('div.sg-state.ok', icon('circle-check'), t('Downloaded'))
     : it.state === 'dismissed' ? h('div.sg-state', icon('x'), t('Hidden')) : null;
+  const audioBtn = it.short ? Btn('', { sm: true, kind: 'ghost', icon: 'music', tip: t('Download the Short’s audio'), onclick: e => shortAudio(it, e.currentTarget) }) : null;
   const acts = it.state ? [
     Btn(t('Watch'), { sm: true, kind: 'ghost', icon: 'play', onclick: () => watch(it) }),
-    Btn(t('Show again'), { sm: true, kind: 'ghost', icon: 'undo-2', onclick: () => setState(it, null) }),
+    Btn('', { sm: true, kind: 'ghost', icon: 'undo-2', tip: t('Show again'), onclick: () => setState(it, null) }),
+    audioBtn,
   ] : [
     Btn(t('Download'), { sm: true, kind: 'primary', icon: 'download', onclick: e => download(it, e.currentTarget) }),
     Btn('', { sm: true, kind: 'ghost', icon: 'play', tip: t('Watch'), onclick: () => watch(it) }),
+    audioBtn,
     Btn('', { sm: true, kind: 'ghost', icon: 'x', tip: t('Hide'), onclick: () => setState(it, 'dismissed') }),
   ];
   return h('article.sg-card' + (it.state ? '.gone' : ''), { data: { id: it.id } },
@@ -142,6 +145,17 @@ async function download(it, btn) {
       if (S.page === 'suggestions') paint();
     } catch (e) { toast(e.message, 'error'); }
   });
+}
+
+/** Ton des Original-Shorts laden (wenn im Stream-VOD die Musik stummgeschaltet ist). */
+async function shortAudio(it, btn) {
+  const run = async () => {
+    try {
+      await api('suggestion_short_audio', { id: it.id });
+      toast(t('Downloading the audio of “{title}”', { title: it.title }), 'info', { action: { label: t('Show'), fn: () => go('exports') } });
+    } catch (e) { toast(e.message, 'error'); }
+  };
+  if (btn) await busy(btn, run); else await run();
 }
 
 async function setState(it, state) {
@@ -171,7 +185,9 @@ function watch(it) {
     h('div.sg-links',
       it.short ? h('a', { onclick: () => api('open_url', { url: `https://www.youtube.com/shorts/${it.short}` }) }, icon('external-link'), t('Original Short')) : null,
       h('a', { onclick: () => { m.close(); openVideo(streamUrl(it), { a: p0.start, b: it.parts[it.parts.length - 1].end }); } }, icon('scissors'), t('Open in the editor'))));
-  const foot = it.state ? [Btn(t('Show again'), { kind: 'ghost', icon: 'undo-2', onclick: () => { m.close(); setState(it, null); } })] : [
+  const audio = it.short ? Btn(t('Short audio'), { kind: 'ghost', icon: 'music', tip: t('Download the Short’s audio'), onclick: e => shortAudio(it, e.currentTarget) }) : null;
+  const foot = it.state ? [audio, Btn(t('Show again'), { kind: 'ghost', icon: 'undo-2', onclick: () => { m.close(); setState(it, null); } })] : [
+    audio,
     Btn(t('Hide'), { kind: 'ghost', icon: 'x', onclick: () => { m.close(); setState(it, 'dismissed'); } }),
     Btn(t('Download'), { kind: 'primary', icon: 'download', onclick: e => download(it, e.currentTarget).then(() => { if (it.state) m.close(); }) }),
   ];

@@ -574,4 +574,7 @@ T = {
     571: "Short d’origine",
     572: "Cette suggestion n’existe plus.",
     573: "Snipload cherche la liste ici : {folder}",
+    574: "Son du Short",
+    575: "Télécharger le son du Short d’origine",
+    576: "Téléchargement du son de « {title} »",
 }
