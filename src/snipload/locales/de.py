@@ -577,4 +577,5 @@ T = {
     574: "Short-Audio",
     575: "Ton des Original-Shorts herunterladen",
     576: "Lade den Ton von „{title}“",
+    577: "Clips landen in {folder}",
 }

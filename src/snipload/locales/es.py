@@ -577,4 +577,5 @@ T = {
     574: "Audio del Short",
     575: "Descargar el audio del Short original",
     576: "Descargando el audio de «{title}»",
+    577: "Los clips se guardan en {folder}",
 }

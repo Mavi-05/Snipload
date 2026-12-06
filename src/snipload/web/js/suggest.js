@@ -3,7 +3,7 @@
 import { S, api, t, h, icon, img, clear, go, definePage, toast, modal, Btn, Seg, busy, Empty, compact, clock, fire } from './core.js';
 import { openVideo } from './editor.js';
 
-const V = { items: [], updated: '', folder: '', tab: 'all', loaded: false, req: 0 };
+const V = { items: [], updated: '', folder: '', dl: '', tab: 'all', loaded: false, req: 0 };
 let root;
 
 export function initSuggest() {
@@ -27,7 +27,7 @@ async function load(quiet) {
     return;
   }
   if (req !== V.req) return;
-  Object.assign(V, { items: res.items || [], updated: res.updated || '', folder: res.folder || '', loaded: true });
+  Object.assign(V, { items: res.items || [], updated: res.updated || '', folder: res.folder || '', dl: res.download_folder || '', loaded: true });
   fire('suggestions-count', openCount());
   if (!quiet || S.page === 'suggestions') paint();
 }
@@ -79,7 +79,9 @@ function paint() {
     content = h('div.sg-grid', list.map(card));
   }
   const upd = V.updated ? h('div.sg-upd', t('Updated {when}', { when: when(V.updated) })) : null;
-  clear(root, h('div.wide', head(), tabs, content, upd));
+  const dest = V.dl ? h('div.sg-dest', icon('folder'), h('span', t('Clips are saved to {folder}', { folder: V.dl })),
+    h('a', { onclick: () => api('open_file', { path: V.dl }).catch(e => toast(e.message, 'error')) }, t('Open the folder'))) : null;
+  clear(root, h('div.wide', head(), dest, tabs, content, upd));
 }
 
 function tab(key, label, n) {

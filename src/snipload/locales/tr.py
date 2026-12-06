@@ -577,4 +577,5 @@ T = {
     574: "Short sesi",
     575: "Orijinal Short'un sesini indir",
     576: "“{title}” sesi indiriliyor",
+    577: "Klipler şuraya kaydedilir: {folder}",
 }

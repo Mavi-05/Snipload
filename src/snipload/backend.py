@@ -658,8 +658,9 @@ class Backend:
             ids.append(job.id)
         if self.server:
             self.server.allow(folder)
-        self.cfg["folder"] = folder
-        self.save()
+        if not opts.get("keep_folder"):
+            self.cfg["folder"] = folder
+            self.save()
         return {"jobs": ids}
 
     def _save_thumb(self, vid, url):
@@ -760,6 +761,13 @@ class Backend:
         res = suggestions.load(self.cfg)
         if self.server and os.path.isdir(res["folder"]):
             self.server.allow(res["folder"])
+        if res["download_folder"]:
+            try:
+                os.makedirs(res["download_folder"], exist_ok=True)
+                if self.server:
+                    self.server.allow(res["download_folder"])
+            except OSError:
+                res["download_folder"] = ""
         return res
 
     def api_suggestion_state(self, id, state=None):
@@ -794,7 +802,7 @@ class Backend:
         if not clips:
             raise ApiError(_("This suggestion is gone."))
         opts = {"kind": "video", "quality": self.cfg.get("quality") or "best", "audio_fmt": "mp3", "aspect": "original",
-                "exact": True, "spec": {}}
+                "exact": True, "spec": {}, "folder": suggestions.download_folder(self.cfg), "keep_folder": True}
         res = self.api_export(vid, clips, opts)
         suggestions.set_state(self.cfg, id, "downloaded", {"jobs": res.get("jobs")})
         return res
@@ -817,7 +825,7 @@ class Backend:
         self.infos[vid] = info
         self.meta[vid] = self._editor_meta(vid, info, url, platform)
         opts = {"kind": "audio", "quality": "best", "audio_fmt": self.cfg.get("audio_fmt") or "mp3", "aspect": "original",
-                "exact": True, "spec": {}}
+                "exact": True, "spec": {}, "folder": suggestions.download_folder(self.cfg), "keep_folder": True}
         return self.api_export(vid, [{"start": 0.0, "end": None, "name": safe_filename(it["title"] + " (Short-Audio)")}], opts)
 
     # ================================================================ Auto-Clips

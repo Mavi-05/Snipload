@@ -13,7 +13,7 @@ suggestions.json:
      "stream": "FchG2rPXEsM", "stream_title": "…", "stream_date": "2025-04-23",
      "parts": [{"start": 2179.0, "end": 2207.0}],  Sekunden im Stream (schon mit etwas Luft davor/danach)
      "confidence": "sure" | "likely" | "maybe", "note": "…"}
-  ]}
+  ], "download_folder": "C:/…/Reactions"}   optional: dorthin laedt Snipload die Vorschlaege
 """
 import json
 import os
@@ -143,7 +143,15 @@ def load(cfg):
     for it in items:
         st = state.get(it["id"]) if isinstance(state, dict) else None
         it["state"] = st.get("state") if isinstance(st, dict) and st.get("state") in STATES else None
-    return {"items": items, "updated": (data.get("updated") if isinstance(data, dict) else None) or "", "folder": d}
+    dl = data.get("download_folder") if isinstance(data, dict) else None
+    dl = os.path.expandvars(os.path.expanduser(dl.strip())) if isinstance(dl, str) and dl.strip() else ""
+    return {"items": items, "updated": (data.get("updated") if isinstance(data, dict) else None) or "", "folder": d,
+            "download_folder": dl}
+
+
+def download_folder(cfg):
+    """Ordner fuer geladene Vorschlaege (steht in der Liste als "download_folder") - sonst None."""
+    return load(cfg)["download_folder"] or None
 
 
 def get(cfg, sid):

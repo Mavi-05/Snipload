@@ -577,4 +577,5 @@ KEYS = [
     "Short audio",  # 574
     "Download the Short’s audio",  # 575
     "Downloading the audio of “{title}”",  # 576
+    "Clips are saved to {folder}",  # 577
 ]
