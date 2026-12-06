@@ -789,8 +789,9 @@ def _even(x, y, w, h, src_w, src_h):
     return (x, y, w, h)
 
 
-def content_plan(rect, src_w, src_h, panel_w, panel_h):
-    """Wie der Inhalt (rect normiert) in die Flaeche unten kommt.
+def content_plan(rect, src_w, src_h, panel_w, panel_h, keep_top=False):
+    """Wie der Inhalt (rect normiert) in die Flaeche unten kommt. keep_top: oben nichts abschneiden (das Meme
+    hat oben einen Titelbalken, den Donut vorliest – der muss ganz zu sehen sein).
 
     -> {"crop": (x, y, w, h) Pixel, "size": (w, h), "pos": (x, y), "bg": unscharfer Rand?}"""
     rx, ry, rw, rh = rect[0] * src_w, rect[1] * src_h, rect[2] * src_w, rect[3] * src_h
@@ -807,7 +808,8 @@ def content_plan(rect, src_w, src_h, panel_w, panel_h):
     over = 1 - r / R                             # hoeher als die Flaeche
     if over <= MAX_TALL_CROP:                    # wenig: oben weniger abschneiden als unten (Titel bleibt)
         ch = rw / R
-        return {"crop": _even(rx, ry + (rh - ch) * 0.35, rw, ch, src_w, src_h), "size": (panel_w, panel_h),
+        top = 0.0 if keep_top else (rh - ch) * 0.35
+        return {"crop": _even(rx, ry + top, rw, ch, src_w, src_h), "size": (panel_w, panel_h),
                 "pos": (0, 0), "bg": False}
     crop = _even(rx, ry, rw, rh, src_w, src_h)   # viel: ganz zeigen, links/rechts unscharf
     w = int(round(panel_h * crop[2] / crop[3] / 2)) * 2
@@ -1135,15 +1137,16 @@ class AutoRunner(Runner):
         else:
             rect, mode = lay["content"], "given"
         cam_h = lay["cam_height"]
+        band = title_band([im for _t, im in frames or []][:6], rect) if frames and mode != "full" else 0.0
+        keep = band >= 0.03
         if cam is not None:
             cc = cam_crop(cam, W, H, OUT_W, cam_h)
             cam_plan = {"in": None, "crop": cc, "sharpen": cc[3] < cam_h * 0.75}
-            con = content_plan(rect, W, H, OUT_W, OUT_H - cam_h)
+            con = content_plan(rect, W, H, OUT_W, OUT_H - cam_h, keep)
         else:
             cam_plan = None
-            con = content_plan(rect, W, H, OUT_W, OUT_H)
+            con = content_plan(rect, W, H, OUT_W, OUT_H, keep)
         con["sharpen"] = con["crop"][2] < con["size"][0] * 0.75
-        band = title_band([im for _t, im in frames or []][:6], rect) if frames and mode != "full" else 0.0
         plan = {"cam_box": cam, "cam": cam_plan, "content": con, "mode": mode, "rect": rect, "note": note,
                 "band": band}
         plan["caption_pos"] = caption_pos(plan, rect, band, W, H, cam_h if cam is not None else 0)
