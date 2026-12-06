@@ -194,6 +194,8 @@ class Runner:
         self.encoder = None      # welcher Video-Encoder beim Schnitt benutzt wird
         self.no_hw = not tools.HW_ALLOWED   # Grafikkarten-Encoder abgeschaltet (Einstellung oder nach Fehler)
         self.slow_since = None   # seit wann die Verarbeitung deutlich langsamer als Echtzeit ist
+        self.flags = NO_WINDOW   # Auto-Clips: zusaetzlich niedrige Prioritaet, damit der PC fluessig bleibt
+        self.boost = True        # Windows-Energiesparmodus fuer die Werkzeuge abschalten (volle Geschwindigkeit)
 
     def set(self, progress=None, stage=None, detail=None):
         j = self.job
@@ -425,8 +427,9 @@ class Runner:
         t0 = time.time()
         try:
             j._proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                       stdin=subprocess.DEVNULL, creationflags=NO_WINDOW, env=clean_env())
-            win_no_throttle(getattr(j._proc, '_handle', None))
+                                       stdin=subprocess.DEVNULL, creationflags=self.flags, env=clean_env())
+            if self.boost:
+                win_no_throttle(getattr(j._proc, '_handle', None))
         except OSError as ex:
             self.tail.append(f"ERROR: {ex}")
             return False
@@ -576,8 +579,9 @@ class Runner:
         self.set(self.span * 0.8, label, "")
         try:
             j._proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                       stdin=subprocess.DEVNULL, creationflags=NO_WINDOW, env=clean_env())
-            win_no_throttle(getattr(j._proc, '_handle', None))
+                                       stdin=subprocess.DEVNULL, creationflags=self.flags, env=clean_env())
+            if self.boost:
+                win_no_throttle(getattr(j._proc, '_handle', None))
         except OSError as ex:
             self.tail.append(f"ERROR: {ex}")
             self._cleanup(full)
@@ -613,15 +617,16 @@ class Runner:
         self.set(0.0, _("Connecting to YouTube…"), "")
         try:
             j._proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                       stdin=subprocess.DEVNULL, creationflags=NO_WINDOW, env=env)
-            win_no_throttle(getattr(j._proc, '_handle', None))
+                                       stdin=subprocess.DEVNULL, creationflags=self.flags, env=env)
+            if self.boost:
+                win_no_throttle(getattr(j._proc, '_handle', None))
         except OSError as ex:
             self.tail.append(f"ERROR: {ex}")
             return False, None
         last_tree = 0.0
         for line in _lines(j._proc.stdout):
             self.on_ytdlp_line(line)
-            if IS_WIN and time.time() - last_tree > 3 and j._proc is not None:
+            if IS_WIN and self.boost and time.time() - last_tree > 3 and j._proc is not None:
                 last_tree = time.time()   # auch das ffmpeg, das yt-dlp startet, nicht drosseln lassen
                 win_unthrottle_tree(j._proc.pid)
         rc = j._proc.wait()

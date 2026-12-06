@@ -72,32 +72,52 @@ def status():
     return {"esrgan": bool(esrgan_exe()), "topaz": bool(topaz_ffmpeg())}
 
 
-def _run(cmd, progress_cb=None, total=None, cancel=None, cwd=None, env=None, count_dir=None):
-    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, creationflags=NO_WINDOW,
+def _run(cmd, progress_cb=None, total=None, cancel=None, cwd=None, env=None, count_dir=None, flags=None):
+    """Programm ausfuehren, Fortschritt lesen. Die Ausgabe liest ein eigener Thread, damit Abbrechen auch
+    sofort wirkt, wenn das Programm lange nichts schreibt (z. B. Topaz)."""
+    import queue
+    import threading
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         creationflags=NO_WINDOW if flags is None else flags,
                          env=env or clean_env(), stdin=subprocess.DEVNULL, cwd=cwd)
+    q = queue.Queue()
+
+    def reader():
+        for raw in iter(p.stdout.readline, b""):
+            q.put(raw)
+        q.put(None)
+    threading.Thread(target=reader, daemon=True).start()
     tail = []
     last = 0.0
-    while True:
-        line = p.stdout.readline()
-        if not line:
-            if p.poll() is not None:
-                break
-            continue
-        s = line.decode("utf-8", "replace").strip()
-        tail = (tail + [s])[-6:]
+    done = False
+    while not done:
+        try:
+            line = q.get(timeout=0.5)
+        except queue.Empty:
+            line = b""
+        if line is None:
+            done = True
+            line = b""
         if cancel and cancel():
             p.kill()
             raise UpscaleError("cancelled")
         now = time.time()
+        if line:
+            s = line.decode("utf-8", "replace").strip()
+            tail = (tail + [s])[-6:]
+        else:
+            s = ""
         if progress_cb and now - last > 0.5:
-            last = now
             if count_dir and total:
+                last = now
                 progress_cb(min(1.0, len(os.listdir(count_dir)) / total))
             elif s.startswith("out_time_us=") and total:
+                last = now
                 try:
                     progress_cb(min(1.0, int(s.split("=")[1]) / 1e6 / total))
                 except ValueError:
                     pass
+    p.wait()
     if p.returncode != 0:
         raise UpscaleError(" | ".join(tail[-3:]) or f"exit {p.returncode}")
 
@@ -142,8 +162,10 @@ def esrgan_video(src, dst, factor, info, model="video", progress=None, cancel=No
     return dst
 
 
-def topaz_video(src, dst, factor, info, progress=None, cancel=None, model="prob-4"):
-    """Mit Topaz Video AI hochskalieren (setzt eine aktive Topaz-Lizenz voraus)."""
+def topaz_video(src, dst, factor, info, progress=None, cancel=None, model="prob-4", vram=1.0, flags=None):
+    """Mit Topaz Video AI hochskalieren (setzt eine aktive Topaz-Lizenz voraus).
+
+    vram: Anteil des Grafikspeichers (kleiner = PC bleibt fluessiger); flags: Prozess-Flags (Prioritaet)."""
     tf = topaz_ffmpeg()
     if not tf:
         raise UpscaleError("Topaz Video AI not found")
@@ -157,16 +179,19 @@ def topaz_video(src, dst, factor, info, progress=None, cancel=None, model="prob-
             break
     w, h = info.get("w") or 1920, info.get("h") or 1080
     W, H = int(w * factor) // 2 * 2, int(h * factor) // 2 * 2
-    vf = f"tvai_up=model={model}:scale=0:w={W}:h={H}:device=-2:vram=1:instances=1,scale={W}:{H}:flags=lanczos"
+    vram = max(0.1, min(1.0, float(vram)))
+    vf = (f"tvai_up=model={model}:scale=0:w={W}:h={H}:device=-2:vram={vram:g}:instances=1,"
+          f"scale={W}:{H}:flags=lanczos")
     mid = dst + ".topaz.mov"
     try:
         _run([tf, "-hide_banner", "-y", "-i", src, "-vf", vf, "-c:v", "prores_ks", "-profile:v", "3",
               "-c:a", "copy", "-progress", "pipe:1", "-nostats", mid],
-             lambda f: progress and progress(0.9 * f), info.get("duration"), cancel, cwd=os.path.dirname(tf), env=env)
+             lambda f: progress and progress(0.9 * f), info.get("duration"), cancel, cwd=os.path.dirname(tf), env=env,
+             flags=flags)
         ff = tools.find_tool("ffmpeg")
         _run([ff, "-hide_banner", "-y", "-i", mid, "-c:v", "libx264", "-preset", "veryfast", "-crf", "14",
               "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-progress", "pipe:1", "-nostats", dst],
-             lambda f: progress and progress(0.9 + 0.1 * f), info.get("duration"), cancel)
+             lambda f: progress and progress(0.9 + 0.1 * f), info.get("duration"), cancel, flags=flags)
     finally:
         try:
             os.remove(mid)

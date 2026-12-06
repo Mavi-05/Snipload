@@ -231,8 +231,8 @@ def extract_audio(src, dst_wav, ffmpeg=None, start=None, end=None):
     return dst_wav
 
 
-def transcribe(wav, model="balanced", lang="auto", translate=False, progress=None, cancel=None):
-    """whisper.cpp -> Woerter mit Zeiten (Sekunden ab Anfang der wav)."""
+def transcribe(wav, model="balanced", lang="auto", translate=False, progress=None, cancel=None, flags=None):
+    """whisper.cpp -> Woerter mit Zeiten (Sekunden ab Anfang der wav). flags: Prozess-Flags (Prioritaet)."""
     exe = whisper_exe()
     mp = model_path(model)
     if not exe or not mp:
@@ -243,7 +243,8 @@ def transcribe(wav, model="balanced", lang="auto", translate=False, progress=Non
            "-t", str(threads)]
     if translate:
         cmd.append("-tr")
-    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, creationflags=NO_WINDOW,
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         creationflags=NO_WINDOW if flags is None else flags,
                          env=clean_env(), stdin=subprocess.DEVNULL, cwd=os.path.dirname(exe))
     tail = []
     for raw in iter(p.stdout.readline, b""):

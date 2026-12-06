@@ -39,7 +39,10 @@ import time
 from . import tools
 from .i18n import _
 from .jobs import Job, Runner
-from .util import NO_WINDOW, clean_env, parse_time, safe_filename
+from .util import BELOW_NORMAL, NO_WINDOW, clean_env, parse_time, safe_filename
+
+BG = NO_WINDOW | BELOW_NORMAL      # alles im Hintergrund mit niedriger Prioritaet: der PC bleibt benutzbar
+TOPAZ_VRAM = 0.5                   # Topaz bekommt nur die Haelfte des Grafikspeichers
 
 JOBS_DIR = "_jobs"
 OUT_W, OUT_H = 1080, 1920
@@ -50,7 +53,7 @@ POLL = 2.0
 
 # Wie der Inhalt unten in die Flaeche kommt
 MIN_VISIBLE_WIDTH = 0.42       # breiter Inhalt: mindestens so viel der Breite zeigen (sonst Rand unscharf)
-MAX_TALL_CROP = 0.12           # hoher Inhalt: hoechstens so viel oben/unten abschneiden (sonst Rand unscharf)
+MAX_TALL_CROP = 0.34           # hoher Inhalt (z. B. 9:16-Meme): bis zu so viel oben/unten abschneiden, damit er die Breite fuellt
 
 # Einzelne Woerter in Comic-Schrift direkt unter dem Titelbalken des Memes (wie in @donutclipsz-Shorts).
 # "pos" wird pro Auftrag aus der Lage des Titelbalkens berechnet, wenn der Auftrag keine Position vorgibt.
@@ -207,16 +210,17 @@ def content_rect(frames, cam=None):
 
     Art: "meme" (Inhalt mittig auf schwarzem Grund), "full" (Bild voll, z. B. Gameplay) oder "none"."""
     import numpy as np
-    rects = [r for r in (_frame_rect(f, cam) for f in frames) if r]
-    if not rects:
+    found = [(f, r) for f, r in ((f, _frame_rect(f, cam)) for f in frames) if r]
+    if not found:
         return (0.0, 0.0, 1.0, 1.0), "none"
-    part = [r for r in rects if (r[2] - r[0]) * (r[3] - r[1]) <= 0.86]
-    if len(part) < max(1, len(rects) * 0.4):
+    part = [(f, r) for f, r in found if (r[2] - r[0]) * (r[3] - r[1]) <= 0.86]
+    if len(part) < max(1, len(found) * 0.4):
         return (0.0, 0.0, 1.0, 1.0), "full"
-    a = np.array(part)
+    a = np.array([r for _f, r in part])
     x0, y0 = float(np.percentile(a[:, 0], 15)), float(np.percentile(a[:, 1], 15))
     x1, y1 = float(np.percentile(a[:, 2], 85)), float(np.percentile(a[:, 3], 85))
-    x0, y0, x1, y1 = _refine_edges(frames, (x0, y0, x1, y1), cam)
+    # Raender nur an den Bildern verfeinern, in denen das Meme auch zu sehen ist (nicht an Discord-Ansichten)
+    x0, y0, x1, y1 = _refine_edges([f for f, _r in part], (x0, y0, x1, y1), cam)
     return (x0, y0, x1 - x0, y1 - y0), "meme"
 
 
@@ -325,7 +329,7 @@ def grab_frames(ffmpeg, path, duration, n=12):
         cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-ss", f"{max(0.0, t):.3f}", "-i", path,
                "-frames:v", "1", "-an", "-f", "image2pipe", "-vcodec", "png", "-"]
         try:
-            r = subprocess.run(cmd, capture_output=True, timeout=60, creationflags=NO_WINDOW, env=clean_env(),
+            r = subprocess.run(cmd, capture_output=True, timeout=60, creationflags=BG, env=clean_env(),
                                stdin=subprocess.DEVNULL)
             if r.returncode == 0 and r.stdout:
                 return (t, Image.open(BytesIO(r.stdout)).convert("RGB"))
@@ -608,6 +612,8 @@ class AutoRunner(Runner):
         super().__init__(job, notify)
         self._base = None          # beim Laden: Fortschritt dieses Teils beginnt hier
         job.tail = self.tail       # letzte Ausgaben (zum Nachsehen bei Fehlern)
+        self.flags = BG            # Laden und Rendern mit niedriger Prioritaet
+        self.boost = False
 
     def set(self, progress=None, stage=None, detail=None):
         if progress is not None and self._base is not None:
@@ -823,18 +829,19 @@ class AutoRunner(Runner):
             x, y, w, h = crop
             r = subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", files[k], "-vf",
                                 f"crop={w}:{h}:{x}:{y}", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "10",
-                                "-pix_fmt", "yuv420p", src], capture_output=True, creationflags=NO_WINDOW,
+                                "-pix_fmt", "yuv420p", src], capture_output=True, creationflags=BG,
                                env=clean_env(), stdin=subprocess.DEVNULL)
             if r.returncode != 0:
                 continue
-            factor = min(4, max(2, int(math.ceil(need))))
+            factor = 2           # x2 reicht (danach nur noch wenig skalieren) und ist viel schneller als x3/x4
             dst = os.path.join(j.folder, f"{which}{k + 1}_up.mp4")
             cb = lambda f, idx=idx: self.set(0.5 + 0.22 * (idx + f) / len(todo), label, "")
             info = {"w": w, "h": h, "duration": infos[k].get("duration")}
             ok = False
             for model in dict.fromkeys([o.get("topaz_model") or "iris-3", "prob-4"]):
                 try:
-                    upscale.topaz_video(src, dst, factor, info, cb, lambda: j._cancel, model=model)
+                    upscale.topaz_video(src, dst, factor, info, cb, lambda: j._cancel, model=model,
+                                        vram=TOPAZ_VRAM, flags=BG)
                     ok = os.path.exists(dst)
                     break
                 except Exception as ex:  # noqa
@@ -871,12 +878,12 @@ class AutoRunner(Runner):
                 cmd += ["-filter_complex", "".join(f"[{k}:a]" for k in range(len(files))) +
                         f"concat=n={len(files)}:v=0:a=1[a]", "-map", "[a]"]
             cmd += ["-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", wav]
-            r = subprocess.run(cmd, capture_output=True, creationflags=NO_WINDOW, env=clean_env(),
+            r = subprocess.run(cmd, capture_output=True, creationflags=BG, env=clean_env(),
                                stdin=subprocess.DEVNULL)
             if r.returncode != 0:
                 raise RuntimeError((r.stderr or b"").decode("utf-8", "replace")[-200:])
             res = captions.transcribe(wav, model, cap.get("lang") or "en", False,
-                                      lambda f: self.set(0.73 + 0.02 * f), lambda: j._cancel)
+                                      lambda f: self.set(0.73 + 0.02 * f), lambda: j._cancel, flags=BG)
             words = res["words"]
             if not words:
                 return None, None
@@ -944,9 +951,9 @@ class Watcher:
             if self.bad.get(path) == mtime or time.time() - mtime < 1.0:   # noch im Schreiben?
                 continue
             self.add(path, root, mtime)
-        # Auftragsdatei geloescht, solange er wartet -> abbrechen
+        # Auftragsdatei geloescht -> Auftrag abbrechen (auch wenn er schon laeuft)
         for path, job in list(self.known.items()):
-            if job.status == Job.WAITING and not os.path.exists(path):
+            if job.active and not os.path.exists(path):
                 job.cancel()
 
     def add(self, path, root, mtime=None):

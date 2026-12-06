@@ -12,6 +12,7 @@ from .i18n import _, lang as i18n_lang
 
 IS_WIN = os.name == "nt"
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if IS_WIN else 0
+BELOW_NORMAL = 0x00004000 if IS_WIN else 0     # Prozessprioritaet "niedriger als normal" (Arbeit im Hintergrund)
 
 
 def clean_env(extra=None):
