@@ -28,7 +28,7 @@ def selftest(out_path):
         from snipload.util import web_path
         from snipload.webapp import start_backend
         need = ["index.html", "style.css", "home.css", "editor.css", "pages.css", "js/app.js", "js/core.js", "js/editor.js",
-                "js/inspector.js", "js/home.js", "js/pages.js", "js/player.js", "js/preview.js", "js/timeline.js", "js/icons.js", "js/suggest.js", "js/facecams.js",
+                "js/inspector.js", "js/home.js", "js/pages.js", "js/player.js", "js/preview.js", "js/timeline.js", "js/icons.js", "js/suggest.js", "js/facecams.js", "js/memes.js",
                 "js/vendor/hls.light.min.js", "fonts/Geist.ttf", "fonts/Inter.ttf", "fonts/Montserrat-Black.ttf", "img/logo.png"]
         missing = [f for f in need if not os.path.isfile(web_path(*f.split("/")))]
         if missing:
@@ -95,6 +95,19 @@ def selftest(out_path):
                      f"Filter {len(graph)} Zeichen")
     except Exception as ex:  # noqa
         lines.append(f"FEHLER Auto-Clips: {ex!r}")
+        ok = False
+    try:
+        # Memes: mitgelieferte Sammlungen lesbar, Dateinamen ok
+        from snipload import memes
+        cols = memes.load({})["collections"]
+        n = sum(len(c["items"]) for c in cols)
+        if not cols or n < 10:
+            raise RuntimeError(f"zu wenige Memes: {n}")
+        if not memes.file_name(cols[0], cols[0]["items"][0]).startswith(cols[0]["prefix"]):
+            raise RuntimeError("Dateiname falsch")
+        lines.append(f"Memes ok: {len(cols)} Sammlung(en), {n} Memes")
+    except Exception as ex:  # noqa
+        lines.append(f"FEHLER Memes: {ex!r}")
         ok = False
     try:
         from snipload import i18n, locales

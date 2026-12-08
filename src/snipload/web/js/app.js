@@ -5,6 +5,7 @@ import { initEditor } from './editor.js';
 import { initExports, initLibrary, initSettings } from './pages.js';
 import { initSuggest } from './suggest.js';
 import { initFacecams } from './facecams.js';
+import { initMemes } from './memes.js';
 
 // ------------------------------------------------------------------ Navigation (links)
 const NAV = [
@@ -13,6 +14,7 @@ const NAV = [
   ['exports', 'download', 'Exports'],
   ['library', 'library', 'Library'],
   ['suggestions', 'sparkles', 'Suggestions'],
+  ['memes', 'ghost', 'Memes'],
   ['facecams', 'scan-face', 'Facecams'],
 ];
 let exportsBtn, updateBtn, suggestBtn;
@@ -245,6 +247,7 @@ async function start() {
   initSettings();
   initSuggest();
   initFacecams();
+  initMemes();
   wireInput();
   go('home');
   connectEvents();

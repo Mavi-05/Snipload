@@ -83,6 +83,22 @@
 .sg-dest span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .sg-dest a { color: var(--text-2, inherit); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; flex: none; }
 
+/* Memes: fertige Meme-Vorlagen (TikToks), gleiche Karten wie bei den Vorschlaegen */
+.mm-bar { display: flex; align-items: center; gap: 12px; margin: -4px 0 14px; min-width: 0; }
+.mm-coll { display: flex; align-items: baseline; gap: 10px; min-width: 0; font-size: 13.5px; color: var(--text-3); }
+.mm-coll b { color: var(--pearl); font-weight: 650; }
+.mm-ph { position: absolute; inset: 0; display: grid; place-items: center; border-radius: inherit; color: var(--text-3);
+  background: radial-gradient(120% 70% at 50% 28%, rgba(239, 68, 68, .14), transparent 62%), var(--ink-3); }
+.mm-ph svg.i { width: 34px; height: 34px; opacity: .5; }
+.thumb .tag.mm-at { background: rgba(220, 38, 38, .92); color: #fff; }
+.tag.mm-at svg.i { width: 11px; height: 11px; }
+.sg-state.mm-busy { color: var(--text-2); }
+.mm-modal .modal-body { display: flex; flex-direction: column; }
+.mm-player { position: relative; flex: none; align-self: center; height: min(600px, calc(100vh - 290px)); min-height: 320px; aspect-ratio: 9 / 16;
+  border-radius: var(--r-md); overflow: hidden; background: #000; }
+.mm-player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
+.mm-at-text { color: #f87171; font-weight: 600; }
+
 /* ------------------------------------------------------------------ Facecams (passende Reaktion zum Meme) */
 .ff .note { margin-bottom: 18px; }
 .ff-small { color: var(--text-3); font-size: 12.5px; }

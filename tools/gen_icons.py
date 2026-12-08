@@ -9,7 +9,7 @@ scan-face gauge sun contrast droplet audio-lines image file-video hard-drive lan
 clapperboard arrow-left-to-line arrow-right-to-line skip-back skip-forward square timer palette move-horizontal move-vertical scaling
 circle-check circle-x circle-alert package pencil save circle-arrow-up mouse-pointer-click grip-vertical text-cursor-input
 rectangle-horizontal rectangle-vertical gallery-vertical between-horizontal-start badge-check undo-2 list-plus tv heart
-square-split-vertical panel-top power globe cookie cpu wrench bell file-text files clipboard key-round shield-check aperture
+square-split-vertical panel-top power globe cookie cpu wrench bell file-text files clipboard key-round shield-check aperture ghost
 """.split()
 src, dst = sys.argv[1], sys.argv[2]
 out, missing = {}, []

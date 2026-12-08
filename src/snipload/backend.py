@@ -15,8 +15,8 @@ import time
 import uuid
 import webbrowser
 
-from . import (APP, autoclips, captions, chat, editors, facecam, facefind, finish, i18n, pastshorts, search, suggestions,
-               tools, updater, upscale)
+from . import (APP, autoclips, captions, chat, editors, facecam, facefind, finish, i18n, memes, pastshorts, search,
+               suggestions, tools, updater, upscale)
 from .i18n import _
 from .jobs import Job, JobQueue
 from .server import ApiError
@@ -72,6 +72,7 @@ class Backend:
         tools.HW_ALLOWED = bool(self.cfg.get("hw_encode", True))
         self.infos = {}          # vid -> volle yt-dlp-Infos
         self.meta = {}           # vid -> fuer die Oberflaeche aufbereitet
+        self._meme_infos = {}    # Meme-id -> yt-dlp-Infos (fuer Vorschaubild und Download)
         self.frame_fmt = {}      # (vid, hi) -> Format fuer Standbilder
         self.tasks = {}
         self.queue = JobQueue(on_change=self._job_changed)
@@ -828,6 +829,147 @@ class Backend:
         opts = {"kind": "audio", "quality": "best", "audio_fmt": self.cfg.get("audio_fmt") or "mp3", "aspect": "original",
                 "exact": True, "spec": {}, "folder": suggestions.download_folder(self.cfg), "keep_folder": True}
         return self.api_export(vid, [{"start": 0.0, "end": None, "name": safe_filename(it["title"] + " (Short-Audio)")}], opts)
+
+    # ================================================================ Memes (fertige Meme-Vorlagen, z. B. Clown-Jumpscares)
+    def _meme_jobs(self, res):
+        """Downloads, die inzwischen fertig sind, mit ihrer Datei merken - abgebrochene oder fehlgeschlagene vergessen."""
+        jobs = {j.id: j for j in self.queue.jobs}
+        for c in res["collections"]:
+            for it in c["items"]:
+                for kind, jid in list(it["jobs"].items()):
+                    j = jobs.get(jid)
+                    if j is not None and j.active:
+                        continue
+                    ok = j is not None and j.status == Job.DONE and j.file and os.path.isfile(j.file)
+                    memes.finish_job(it["id"], kind, j.file if ok else None)
+                    it["jobs"].pop(kind, None)
+                    if ok:
+                        it["files"][kind] = j.file
+
+    def api_memes(self):
+        """Alle Meme-Sammlungen mit Zustand (benutzt/ausgeblendet), geladenen Dateien und Vorschaubildern."""
+        res = memes.load(self.cfg)
+        self._meme_jobs(res)
+        for c in res["collections"]:
+            c["download_folder"] = memes.download_folder(self.cfg, c)
+            c["download_folder_exists"] = os.path.isdir(c["download_folder"])
+            for it in c["items"]:
+                p = memes.thumb_path(it["id"])
+                it["thumb"] = self.media(p) if os.path.isfile(p) else None
+        return res
+
+    def _meme_info(self, it):
+        info = self._meme_infos.get(it["id"])
+        if info is None:
+            try:
+                info = tools.fetch_info(it["url"])
+            except tools.InfoError as ex:
+                raise ApiError(str(ex))
+            self._meme_infos[it["id"]] = info
+        return info
+
+    def api_meme_thumb(self, id):
+        """Vorschaubild eines Memes (die Szene kurz vor dem Jumpscare) - einmal holen, dann als JPEG zwischenspeichern.
+        Quelle: die schon geladene Datei, sonst das Video selbst (ueber yt-dlp), sonst das Titelbild."""
+        p = memes.thumb_path(id)
+        if os.path.isfile(p):
+            return {"url": self.media(p)}
+        try:
+            _, it = memes.get(self.cfg, id)
+        except memes.MemeError:
+            return {"url": None}
+        at = it.get("at")
+        t = max(0.3, at - 1.2) if at is not None else 1.0
+
+        def keep(im):
+            try:
+                im = im.convert("RGB")
+                im.thumbnail((480, 854))
+                im.save(p + ".tmp", "JPEG", quality=84)
+                os.replace(p + ".tmp", p)
+                return {"url": self.media(p)}
+            except Exception:  # noqa
+                return None
+
+        local = (it.get("files") or {}).get("video")
+        if local and os.path.isfile(local):
+            im = tools.grab_frame({"url": local}, t, 480)
+            if im is not None:
+                res = keep(im)
+                if res:
+                    return res
+        try:
+            info = self._meme_info(it)
+        except ApiError:
+            return {"url": None}
+        fmts = [f for f in info.get("formats") or [] if f.get("url") and tools.is_video_format(f)
+                and str(f.get("protocol") or "https").startswith("http")]
+        fmts.sort(key=lambda f: abs((f.get("height") or 720) - 540))
+        for f in fmts[:2]:
+            headers = f.get("http_headers") or info.get("http_headers") or {}
+            im = tools.grab_frame({"url": f["url"], "headers": headers}, t, 480)
+            if im is not None:
+                res = keep(im)
+                if res:
+                    return res
+        urls = [info.get("thumbnail")] + [x.get("url") for x in reversed(info.get("thumbnails") or []) if isinstance(x, dict)]
+        for url in [u for u in urls if u]:
+            try:
+                import io
+                import urllib.request
+                from PIL import Image
+                req = urllib.request.Request(url, headers=dict(search.UA, Referer="https://www.tiktok.com/"))
+                with urllib.request.urlopen(req, timeout=15) as r:
+                    data = r.read(8_000_000)
+                im = Image.open(io.BytesIO(data))
+                im.seek(0)
+                res = keep(im)
+                if res:
+                    return res
+            except Exception:  # noqa - naechste Quelle probieren
+                continue
+        return {"url": None}
+
+    def api_meme_download(self, id, kind="video"):
+        """Meme laden: ganzes Video (MP4), nur Ton oder nur den Schrei rund um den Jumpscare (MP3)."""
+        if kind not in memes.KINDS:
+            kind = "video"
+        try:
+            coll, it = memes.get(self.cfg, id)
+        except memes.MemeError:
+            raise ApiError(_("This meme is gone."))
+        info = self._meme_info(it)
+        vid = str(info.get("id") or it["id"])
+        platform = search.platform_of(info.get("webpage_url") or it["url"])
+        self.infos[vid] = info
+        self.meta[vid] = self._editor_meta(vid, info, it["url"], platform)
+        dur = float(info.get("duration") or it.get("duration") or 0)
+        folder = memes.download_folder(self.cfg, coll)
+        try:
+            os.makedirs(folder, exist_ok=True)
+        except OSError as ex:
+            raise ApiError(str(ex))
+        name = memes.file_name(coll, it)
+        opts = {"kind": "video", "quality": self.cfg.get("quality") or "best", "audio_fmt": "mp3", "aspect": "original",
+                "exact": True, "spec": {}, "folder": folder, "keep_folder": True}
+        clip = {"start": 0.0, "end": None, "name": name}
+        if kind == "audio":
+            opts.update(kind="audio", quality="best", audio_fmt=self.cfg.get("audio_fmt") or "mp3")
+        elif kind == "scream":
+            at = it.get("at") or 0.0
+            end = at + 2.6
+            if dur:
+                end = min(dur, end)
+            opts.update(kind="audio", quality="best", audio_fmt=self.cfg.get("audio_fmt") or "mp3")
+            clip = {"start": max(0.0, at - 0.4), "end": end, "name": name + " - " + _("scream")}
+        res = self.api_export(vid, [clip], opts)
+        if res.get("jobs"):
+            memes.set_job(it["id"], kind, res["jobs"][0])
+        return {"jobs": res.get("jobs") or [], "folder": folder}
+
+    def api_meme_state(self, id, state=None):
+        """Als benutzt markieren, ausblenden (dismissed) oder zuruecknehmen (None)."""
+        return {"state": memes.set_state(id, state)}
 
     # ================================================================ Facecams (passende Reaktion zum Meme)
     def _facecam_lib(self):

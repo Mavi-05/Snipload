@@ -676,4 +676,22 @@ KEYS = [
     'Before it, from the start until {time}: “{name}” (he just watches)',  # 673
     'Send both to Premiere',  # 674
     'Copy both files',  # 675
+    'Memes',  # 676
+    'Ready-made memes for your shorts. Watch them, download one with a click and find the matching facecam right away.',  # 677
+    'Most popular',  # 678
+    'Newest',  # 679
+    'Used',  # 680
+    'Jumpscare at {time}',  # 681
+    'Audio only (MP3)',  # 682
+    'Just the scream (MP3)',  # 683
+    'Open in the browser',  # 684
+    'Mark as used',  # 685
+    'Mark as not used',  # 686
+    'Downloading …',  # 687
+    'Downloading the scream of “{title}”',  # 688
+    'Memes are saved to {folder}',  # 689
+    'The memes couldn’t be loaded',  # 690
+    'No memes yet',  # 691
+    'This meme is gone.',  # 692
+    'scream',  # 693
 ]
