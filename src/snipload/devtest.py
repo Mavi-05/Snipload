@@ -143,6 +143,35 @@ def run(out_path):
                 f"Heatmap {len(info.get('heatmap') or [])}, Untertitel {len(captions.sources(info))}")
     step("YouTube-Video ueber yt-dlp", yt_info)
 
+    # ---------------------------------------------------------------- TikTok (Memes-Seite: Vorschaubild und Download)
+    def tt_info():
+        info = tools.fetch_info("https://www.tiktok.com/@itsevantan/video/7507627007669210375")
+        fmts = [f for f in info.get("formats") or [] if f.get("url") and tools.is_video_format(f)]
+        state["tt"] = (info, fmts)
+        return (f"{info.get('title', '')[:40]!r} {info.get('duration')} s, {len(fmts)} Formate "
+                f"{[(f.get('format_id'), f.get('height'), f.get('vcodec')) for f in fmts][:3]}, Titelbild {bool(info.get('thumbnail'))}")
+    step("TikTok-Video ueber yt-dlp", tt_info)
+
+    def tt_frame():
+        info, fmts = state["tt"]
+        fmts = sorted(fmts, key=lambda f: abs((f.get("height") or 720) - 540))
+        for f in fmts[:2]:
+            im = tools.grab_frame({"url": f["url"], "headers": f.get("http_headers") or info.get("http_headers") or {}}, 5.1, 480)
+            if im is not None:
+                return f"Standbild {im.size} aus Format {f.get('format_id')}"
+        raise RuntimeError("kein Standbild")
+    step("TikTok-Standbild (Vorschau der Memes)", tt_frame)
+
+    def tt_download():
+        out = os.path.join(work, "tiktok.mp4")
+        r = subprocess.run(tools.ytdlp_cmd() + tools.cookie_args() + ["-f", "bv*+ba/b", "--no-playlist", "-o", out,
+                           "https://www.tiktok.com/@itsevantan/video/7507627007669210375"],
+                           capture_output=True, timeout=180, creationflags=NO_WINDOW, env=clean_env())
+        if r.returncode != 0 or not os.path.isfile(out):
+            raise RuntimeError(r.stderr.decode("utf-8", "replace")[-300:])
+        return f"{os.path.getsize(out)} Bytes"
+    step("TikTok-Video laden", tt_download)
+
     # ---------------------------------------------------------------- Rendern (Windows-Pfade, Schriften, Chat)
     src = os.path.join(work, "quelle.mp4")
 
