@@ -110,6 +110,9 @@
 .ff-camwrap, .ff-memewrap { position: relative; overflow: hidden; background: var(--ink-0); }
 .ff-camwrap video, .ff-memewrap video { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ff-camwrap video { object-fit: cover; }
+.ff-camwrap .ff-lead { visibility: hidden; }
+.ff-camwrap.leading .ff-lead { visibility: visible; }
+.ff-camwrap.leading .ff-main { visibility: hidden; }
 .ff-memewrap video { object-fit: contain; }
 .ff-bigplay { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; display: grid; place-items: center;
   background: rgba(4, 6, 12, .62); color: #fff; pointer-events: none; transition: opacity .15s var(--ease); }
@@ -121,6 +124,10 @@
 .ff-scrub svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ff-scrub polyline { fill: none; stroke: var(--text-4); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
 .ff-scrub .ff-seg { position: absolute; top: 0; bottom: 0; background: rgba(140, 82, 251, .22); border-left: 2px solid var(--violet); border-radius: 2px; }
+.ff-scrub .ff-seg.ff-seg-lead { background: rgba(200, 205, 230, .10); border-left: 2px solid var(--line-3); }
+.ff-rowlead, .ff-pick-lead { display: flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 12px; margin-top: 3px; }
+.ff-pick-lead { font-size: 13px; margin-top: 8px; }
+.ff-rowlead .i, .ff-pick-lead .i { width: 13px; height: 13px; flex: none; }
 .ff-scrub .ff-bang { position: absolute; top: 3px; bottom: 3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--live); }
 .ff-scrub .ff-head { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--pearl); border-radius: 1px; pointer-events: none; }
 .ff-found { margin-top: 16px; }
@@ -138,6 +145,7 @@
 .ff-thumb, .ff-cthumb { position: relative; aspect-ratio: 16 / 9; border-radius: var(--r-sm); overflow: hidden; background: var(--ink-3); }
 .ff-thumb img, .ff-cthumb img, .ff-cthumb video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .ff-best { background: var(--violet); color: #fff; }
+.ff-best.ff-past { background: var(--play); }
 .ff-rowname { font-weight: 600; font-size: 13.5px; line-height: 1.35; }
 .ff-rowmeta, .ff-cmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 3px; color: var(--text-3); font-size: 12px; }
 .ff-rowdesc { margin-top: 4px; color: var(--text-2); font-size: 12.5px; line-height: 1.45; }

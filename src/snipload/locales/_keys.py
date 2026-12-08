@@ -664,4 +664,16 @@ KEYS = [
     "Couldn't read this video.",  # 661
     'Choosing facecams …',  # 662
     "That's not a video file.",  # 663
+    'Getting to know your shorts … {n}/{total}',  # 664
+    'Comparing with your shorts …',  # 665
+    "Couldn't cut the facecam out of your short.",  # 666
+    'From your short',  # 667
+    'The facecam from your short',  # 668
+    'You already used this meme in “{name}” – same facecam, same timing.',  # 669
+    'From “{name}”',  # 670
+    'The sound comes from your short (meme + his reaction), so the meme sound is muted here.',  # 671
+    'Before it: “{name}”',  # 672
+    'Before it, from the start until {time}: “{name}” (he just watches)',  # 673
+    'Send both to Premiere',  # 674
+    'Copy both files',  # 675
 ]

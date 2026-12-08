@@ -44,12 +44,12 @@ const SOUND = { 'fast nur er': 'Sound: mostly the voice', 'etwas Hintergrund': '
 /** 0:07.4 - Minuten:Sekunden mit Zehnteln (fuer Einsatzzeiten) */
 const tt = sec => { const d = Math.max(0, Math.round((sec || 0) * 10)); const s = Math.floor(d / 10); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}.${d % 10}`; };
 
-const V = { lib: null, meme: null, ranked: [], sug: [], sel: null, tab: 'all', job: null, progress: 0, label: '', premiere: null, mute: { meme: false, cam: false } };
+const V = { lib: null, meme: null, ranked: [], sug: [], past: [], sel: null, tab: 'all', job: null, progress: 0, label: '', premiere: null, mute: { meme: false, cam: false }, autoMuted: false, warmed: false };
 let root, P = null;
 
 export function initFacecams() {
   root = document.getElementById('page-facecams');
-  definePage('facecams', { show: () => loadLib(), hide: () => stop() });
+  definePage('facecams', { show: () => { loadLib(); warm(); }, hide: () => stop() });
   on('meme_drop', d => { if (d && d.path) { go('facecams'); analyze(d.path); } });
   document.addEventListener('keydown', e => {
     if (S.page !== 'facecams' || typing(e) || topModal() || !P) return;
@@ -66,7 +66,14 @@ async function loadLib() {
   paint();
 }
 
-const byId = () => Object.fromEntries((V.lib ? V.lib.items : []).map(it => [it.id, it]));
+const byId = () => Object.fromEntries([...(V.lib ? V.lib.items : []), ...(V.past || [])].map(it => [it.id, it]));
+
+/** Fingerabdruecke deiner fertigen Shorts schon mal vorbereiten (einmal je Start). */
+function warm() {
+  if (V.warmed) return;
+  V.warmed = true;
+  api('pastshorts_warm').catch(() => { V.warmed = false; });
+}
 
 /** Wann die Facecam im Meme beginnt (at) und ab welcher Stelle im Clip (from). */
 function place(item, meme) {
@@ -153,7 +160,7 @@ async function analyze(path) {
       const lab = root.querySelector('.ff-drop.busy .ff-drop-title');
       if (lab) lab.textContent = V.label;
     });
-    V.meme = res.meme; V.ranked = res.ranked || []; V.sug = res.suggestions || [];
+    V.meme = res.meme; V.ranked = res.ranked || []; V.sug = res.suggestions || []; V.past = res.past || [];
     try { V.lib = await api('facecams'); } catch (_) { /* alte Liste behalten */ }
     V.sel = V.sug[0] ? V.sug[0].id : null;
     if (!V.sug.length) toast(t('No matching facecam found – is your collection empty?'), 'warn');
@@ -168,23 +175,25 @@ async function analyze(path) {
 // ------------------------------------------------------------------ Vorschau: Facecam oben, Meme unten (wie ein Short)
 function stageView() {
   const m = V.meme;
-  const cam = h('video.ff-cam', { preload: 'auto', playsInline: true, muted: V.mute.cam });
+  const cam = h('video.ff-cam.ff-main', { preload: 'auto', playsInline: true, muted: V.mute.cam });
+  const lead = h('video.ff-cam.ff-lead', { preload: 'auto', playsInline: true, muted: V.mute.cam });
   const meme = h('video.ff-meme', { src: m.url, preload: 'auto', playsInline: true, muted: V.mute.meme });
-  const frame = h('div.ff-frame', { onclick: () => toggle() }, h('div.ff-camwrap', cam), h('div.ff-memewrap', meme),
+  const frame = h('div.ff-frame', { onclick: () => toggle() }, h('div.ff-camwrap', lead, cam), h('div.ff-memewrap', meme),
     h('div.ff-bigplay', icon('play')));
   const playBtn = Btn('', { icon: 'play', kind: 'ghost', tip: t('Play / pause (space)'), onclick: () => toggle() });
   const time = h('span.ff-time', '0:00 / ' + clock(m.duration));
   const bar = scrubBar(m);
-  const camSnd = Btn(t('Facecam sound'), { sm: true, kind: 'ghost', icon: V.mute.cam ? 'volume-x' : 'volume-2', onclick: e => setMute('cam', e.currentTarget) });
-  const memeSnd = Btn(t('Meme sound'), { sm: true, kind: 'ghost', icon: V.mute.meme ? 'volume-x' : 'volume-2', onclick: e => setMute('meme', e.currentTarget) });
+  const camSnd = Btn(t('Facecam sound'), { sm: true, kind: 'ghost', icon: V.mute.cam ? 'volume-x' : 'volume-2', onclick: () => setMute('cam') });
+  const memeSnd = Btn(t('Meme sound'), { sm: true, kind: 'ghost', icon: V.mute.meme ? 'volume-x' : 'volume-2', onclick: () => setMute('meme') });
   const reasons = (m.reasons || []).map(([k, vars]) => h('li', t(REASONS[k] || k, vars)));
   const top = V.ranked.slice(0, 3).filter(r => r.score > 0.4);
-  P = { meme, cam, frame, playBtn, time, bar, item: null, place: { at: 0, from: 0 }, raf: 0 };
-  meme.addEventListener('ended', () => { P && P.cam.pause(); paintPlay(); });
+  P = { meme, cam, lead, frame, playBtn, time, bar, memeSnd, camSnd, item: null, leadInfo: null, place: { at: 0, from: 0 }, raf: 0 };
+  meme.addEventListener('ended', () => { if (P) { P.cam.pause(); P.lead.pause(); } paintPlay(); });
   meme.addEventListener('pause', () => paintPlay());
   meme.addEventListener('play', () => { paintPlay(); loop(); });
   meme.addEventListener('loadedmetadata', () => syncNow());
   cam.addEventListener('loadeddata', () => syncNow());
+  lead.addEventListener('loadeddata', () => syncNow());
   return h('section.ff-stage',
     h('div.ff-memename', icon('file-video'), h('span', m.name)),
     frame,
@@ -214,11 +223,21 @@ function scrubBar(m) {
   return el;
 }
 
-function setMute(which, btn) {
+function setMute(which) {
   V.mute[which] = !V.mute[which];
-  if (P) P[which].muted = V.mute[which];
-  const ic = btn.querySelector('svg.i');
-  if (ic) ic.replaceWith(icon(V.mute[which] ? 'volume-x' : 'volume-2'));
+  if (which === 'meme') V.autoMuted = false;
+  paintMute();
+}
+
+function paintMute() {
+  if (!P) return;
+  P.lead.muted = V.mute.cam;
+  for (const which of ['meme', 'cam']) {
+    P[which].muted = V.mute[which];
+    const btn = which === 'meme' ? P.memeSnd : P.camSnd;
+    const ic = btn && btn.querySelector('svg.i');
+    if (ic) ic.replaceWith(icon(V.mute[which] ? 'volume-x' : 'volume-2'));
+  }
 }
 
 function toggle() {
@@ -226,7 +245,7 @@ function toggle() {
   if (P.meme.paused) {
     if (P.meme.ended || P.meme.currentTime >= (P.meme.duration || 0) - 0.05) P.meme.currentTime = 0;
     P.meme.play().catch(() => {});
-  } else { P.meme.pause(); P.cam.pause(); }
+  } else { P.meme.pause(); P.cam.pause(); P.lead.pause(); }
 }
 
 function paintPlay() {
@@ -254,19 +273,36 @@ function syncNow() {
   const head = P.bar.querySelector('.ff-head');
   if (head) head.style.left = (tm / dur * 100) + '%';
   if (!P.item || !c.src) return;
+  syncLead(tm);
   const camDur = c.duration || P.item.dur || 0;
   let want, active = tm >= pl.at;
   if (!active) want = pl.from;
   else {
     want = pl.from + (tm - pl.at);
     if (want >= camDur - 0.05) {
-      if (LOOP.has(P.item.cat) && camDur - pl.from > 1) want = pl.from + ((tm - pl.at) % (camDur - pl.from));
+      if (LOOP.has(P.item.cat) && !P.item.past && camDur - pl.from > 1) want = pl.from + ((tm - pl.at) % (camDur - pl.from));
       else { want = Math.max(0, camDur - 0.05); active = false; }
     }
   }
   if (Math.abs((c.currentTime || 0) - want) > 0.25 || !active) { try { if (Math.abs((c.currentTime || 0) - want) > 0.04) c.currentTime = want; } catch (_) { /* noch nicht geladen */ } }
   if (active && !m.paused) { if (c.paused) c.play().catch(() => {}); }
   else if (!c.paused) c.pause();
+}
+
+/** Stilles Zuschauen vor der Reaktion: laeuft von 0 bis "until", so dass es genau vor der Reaktion endet. */
+function syncLead(tm) {
+  const L = P.leadInfo, v = P.lead;
+  const leading = !!L && tm < L.until;
+  const wrap = P.frame.querySelector('.ff-camwrap');
+  if (wrap) wrap.classList.toggle('leading', leading);
+  if (!L) return;
+  if (!leading) { if (!v.paused) v.pause(); return; }
+  const ld = v.duration || L.item.dur || 0;
+  let want = L.from + tm;
+  if (ld > 0.5 && want >= ld - 0.05) want = want % ld;
+  if (Math.abs((v.currentTime || 0) - want) > 0.25) { try { v.currentTime = want; } catch (_) { /* noch nicht geladen */ } }
+  if (!P.meme.paused) { if (v.paused) v.play().catch(() => {}); }
+  else if (!v.paused) v.pause();
 }
 
 function select(id, quiet) {
@@ -278,15 +314,29 @@ function select(id, quiet) {
   P.item = it;
   P.place = fromSug ? { at: fromSug.at, from: fromSug.from } : place(it, V.meme);
   P.cam.src = it.url;
-  P.cam.muted = V.mute.cam;
+  const L = fromSug && fromSug.lead ? byId()[fromSug.lead.id] : null;
+  P.leadInfo = L ? { item: L, from: fromSug.lead.from, until: fromSug.lead.until } : null;
+  if (L) P.lead.src = L.url; else { P.lead.pause(); P.lead.removeAttribute('src'); }
+  // Facecam aus deinem Short bringt den ganzen Ton von damals mit (Meme + Reaktion) - dann das Meme stumm
+  if (it.past && !V.mute.meme) { V.mute.meme = true; V.autoMuted = true; }
+  else if (!it.past && V.autoMuted) { V.mute.meme = false; V.autoMuted = false; }
+  paintMute();
   const seg = P.bar.querySelector('.ff-seg');
   if (seg) {
     const d = V.meme.duration || 1;
-    const len = LOOP.has(it.cat) ? d - P.place.at : Math.max(0.2, it.dur - P.place.from);
+    const len = LOOP.has(it.cat) && !it.past ? d - P.place.at : Math.max(0.2, it.dur - P.place.from);
     seg.style.left = (P.place.at / d * 100) + '%';
     seg.style.width = (Math.min(d - P.place.at, len) / d * 100) + '%';
     seg.dataset.tip = t('Facecam from {time}', { time: tt(P.place.at) });
   }
+  let lseg = P.bar.querySelector('.ff-seg-lead');
+  if (P.leadInfo) {
+    if (!lseg) { lseg = h('i.ff-seg.ff-seg-lead'); P.bar.append(lseg); }
+    const d = V.meme.duration || 1;
+    lseg.style.left = '0%';
+    lseg.style.width = (Math.min(d, P.leadInfo.until) / d * 100) + '%';
+    lseg.dataset.tip = t('Before it: “{name}”', { name: P.leadInfo.item.name });
+  } else if (lseg) lseg.remove();
   for (const row of root.querySelectorAll('.ff-row')) row.classList.toggle('on', row.dataset.id === id);
   for (const card of root.querySelectorAll('.ff-card')) card.classList.toggle('on', card.dataset.id === id);
   paintPick();
@@ -302,12 +352,17 @@ function paintSide() {
   const rows = V.sug.filter(s => all[s.id]).map((s, i) => {
     const it = all[s.id];
     return h('button.ff-row', { type: 'button', data: { id: it.id }, class: it.id === V.sel ? 'on' : '', onclick: () => select(it.id) },
-      h('div.ff-thumb', it.thumb_url ? img(it.thumb_url) : null, h('span.tag.br', it.dur.toFixed(1) + ' s'), i === 0 ? h('span.tag.tl.ff-best', t('Best match')) : null),
+      h('div.ff-thumb', it.thumb_url ? img(it.thumb_url) : null, h('span.tag.br', it.dur.toFixed(1) + ' s'),
+        it.past ? h('span.tag.tl.ff-best.ff-past', t('From your short')) : (i === 0 ? h('span.tag.tl.ff-best', t('Best match')) : null)),
       h('div.ff-rowtext',
-        h('div.ff-rowname', it.name),
-        h('div.ff-rowmeta', h('span.ff-cat', { data: { cat: it.cat } }, t(CAT_LABEL[it.cat] || it.cat)), h('span.ff-stars', '★'.repeat(it.stars || 0)),
-          h('span', s.at > 0.05 ? t('Starts at {time}', { time: tt(s.at) }) : t('Runs from the start'))),
-        it.desc ? h('div.ff-rowdesc', it.desc) : null));
+        h('div.ff-rowname', it.past ? t('The facecam from your short') : it.name),
+        it.past
+          ? h('div.ff-rowmeta', h('span', t('Starts at {time}', { time: tt(s.at) })))
+          : h('div.ff-rowmeta', h('span.ff-cat', { data: { cat: it.cat } }, t(CAT_LABEL[it.cat] || it.cat)), h('span.ff-stars', '★'.repeat(it.stars || 0)),
+            h('span', s.at > 0.05 ? t('Starts at {time}', { time: tt(s.at) }) : t('Runs from the start'))),
+        it.past ? h('div.ff-rowdesc', t('You already used this meme in “{name}” – same facecam, same timing.', { name: it.past.short }))
+          : (it.desc ? h('div.ff-rowdesc', it.desc) : null),
+        s.lead && all[s.lead.id] ? h('div.ff-rowlead', icon('eye'), t('Before it: “{name}”', { name: all[s.lead.id].name })) : null));
   });
   clear(side,
     h('div.ff-side-title', t('Best matches')),
@@ -322,27 +377,31 @@ function paintPick() {
   const it = byId()[V.sel];
   if (!it) { clear(box); return; }
   const pl = P ? P.place : place(it, V.meme);
+  const lead = P && P.leadInfo && V.sel === it.id ? P.leadInfo.item : null;
   clear(box,
-    h('div.ff-pick-name', it.name),
-    h('div.ff-pick-meta', [t(CAT_LABEL[it.cat] || it.cat), t(SOUND[it.sound] || ''), `${it.w}×${it.h}`].filter(Boolean).join(' · ')),
+    h('div.ff-pick-name', it.past ? t('The facecam from your short') : it.name),
+    h('div.ff-pick-meta', (it.past ? [t('From “{name}”', { name: it.past.short }), `${it.w}×${it.h}`]
+      : [t(CAT_LABEL[it.cat] || it.cat), t(SOUND[it.sound] || ''), `${it.w}×${it.h}`]).filter(Boolean).join(' · ')),
+    it.past ? h('div.ff-pick-says', t('The sound comes from your short (meme + his reaction), so the meme sound is muted here.')) : null,
     h('div.ff-pick-when', icon('clock'), pl.at > 0.05
       ? t('Put the facecam in at {time} of the meme', { time: tt(pl.at) }) + (pl.from > 0.05 ? ' · ' + t('start it at {sec} s', { sec: pl.from.toFixed(1) }) : '')
       : (pl.from > 0.05 ? t('Start the facecam at {sec} s, at the same time as the meme', { sec: pl.from.toFixed(1) }) : t('Let the facecam run from the start of the meme'))),
     it.says ? h('div.ff-pick-says', t('He says: “{text}”', { text: it.says })) : null,
+    lead ? h('div.ff-pick-lead', icon('eye'), t('Before it, from the start until {time}: “{name}” (he just watches)', { time: tt(P.leadInfo.until), name: lead.name })) : null,
     h('div.ff-pick-acts',
-      V.premiere ? Btn(t('Send to Premiere'), { sm: true, kind: 'primary', icon: 'send', onclick: e => sendPremiere(it, e.currentTarget) }) : null,
-      Btn(t('Copy file'), { sm: true, kind: V.premiere ? 'ghost' : 'primary', icon: 'copy', tip: t('Then paste it with Ctrl+V in your editor'), onclick: () => copyFile(it) }),
+      V.premiere ? Btn(lead ? t('Send both to Premiere') : t('Send to Premiere'), { sm: true, kind: 'primary', icon: 'send', onclick: e => sendPremiere(it, e.currentTarget, lead) }) : null,
+      Btn(lead ? t('Copy both files') : t('Copy file'), { sm: true, kind: V.premiere ? 'ghost' : 'primary', icon: 'copy', tip: t('Then paste it with Ctrl+V in your editor'), onclick: () => copyFile(it, lead) }),
       Btn('', { sm: true, kind: 'ghost', icon: 'folder-open', tip: t('Show in folder'), onclick: () => api('reveal', { path: it.path }).catch(e => toast(e.message, 'error')) })));
 }
 
-async function sendPremiere(it, btn) {
+async function sendPremiere(it, btn, lead) {
   await busy(btn, async () => {
-    try { await api('send_to_editor', { editor: V.premiere.id, files: [it.path] }); }
+    try { await api('send_to_editor', { editor: V.premiere.id, files: lead ? [lead.path, it.path] : [it.path] }); }
     catch (e) { toast(e.message, 'error'); }
   });
 }
-async function copyFile(it) {
-  try { await api('copy_file', { path: it.path }); toast(t('Copied – paste it with Ctrl+V in your editor.'), 'success'); }
+async function copyFile(it, lead) {
+  try { await api('copy_file', { paths: lead ? [lead.path, it.path] : [it.path] }); toast(t('Copied – paste it with Ctrl+V in your editor.'), 'success'); }
   catch (e) { toast(e.message, 'error'); }
 }
 
@@ -405,5 +464,5 @@ function openItem(it) {
 function stop() {
   if (!P) return;
   cancelAnimationFrame(P.raf);
-  try { P.meme.pause(); P.cam.pause(); } catch (_) { /* egal */ }
+  try { P.meme.pause(); P.cam.pause(); P.lead.pause(); } catch (_) { /* egal */ }
 }

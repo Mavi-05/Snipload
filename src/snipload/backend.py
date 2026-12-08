@@ -15,7 +15,8 @@ import time
 import uuid
 import webbrowser
 
-from . import APP, autoclips, captions, chat, editors, facecam, facefind, finish, i18n, search, suggestions, tools, updater, upscale
+from . import (APP, autoclips, captions, chat, editors, facecam, facefind, finish, i18n, pastshorts, search, suggestions,
+               tools, updater, upscale)
 from .i18n import _
 from .jobs import Job, JobQueue
 from .server import ApiError
@@ -866,12 +867,68 @@ class Backend:
             self.server.allow(os.path.dirname(os.path.abspath(path)))
 
         def work(t):
-            meme = facefind.analyze(path, lambda p, label: t.set(p, label))
+            meme = facefind.analyze(path, lambda p, label: t.set(p * 0.75, label))
             lib = self._facecam_lib()
             ranked, sug = facefind.suggest(lib["items"], meme)
             meme.update({"path": path, "url": self.media(path), "name": os.path.splitext(os.path.basename(path))[0]})
-            return {"meme": meme, "ranked": ranked, "suggestions": sug}
+            past = []
+            try:
+                hits = pastshorts.find_all(self.cfg, path, lambda p, label: t.set(0.75 + p * 0.2, label))
+                for hit in hits[:2]:
+                    item = self._past_facecam(hit, meme, lib, ranked)
+                    if item:
+                        past.append(item)
+            except Exception as ex:  # noqa - die Erkennung ist ein Zusatz, das Meme bleibt nutzbar
+                sys.stderr.write(f"pastshorts: {ex!r}\n")
+            sug = [{"id": it["id"], "cat": it["cat"], "score": 9.9, "past": True, **it.pop("place")} for it in past] + sug
+            return {"meme": meme, "ranked": ranked, "suggestions": sug, "past": past}
         return self.task("meme", work, _("Looking at the meme …"))
+
+    def _past_facecam(self, hit, meme, lib, ranked):
+        """Facecam aus dem fertigen Short, in dem das Meme schon steckt - so lang und so gelegt wie damals."""
+        sh, off = hit["short"], hit["offset"]
+        box = pastshorts.facecam_box(sh["path"], sh["dur"])
+        if not box:
+            return None
+        start = max(0.0, off)
+        end = min(sh["dur"], off + meme["duration"])
+        if end - start < 0.5:
+            return None
+        base = lib["folder"] if lib.get("found") else os.path.join(config_dir(), "pastshorts")
+        name = pastshorts.safe_name(sh["name"])
+        out = os.path.join(base, pastshorts.OUT_FOLDER, name + ".mp4")
+        stamp = os.path.join(config_dir(), "pastshorts", "cut_" + hashlib.sha1(out.lower().encode("utf-8", "replace")).hexdigest()[:16] + ".json")
+        want = {"src": sh["path"], "size": os.path.getsize(sh["path"]), "start": round(start, 2), "end": round(end, 2), "box": list(box)}
+        have = None
+        try:
+            with open(stamp, encoding="utf-8") as f:
+                have = json.load(f)
+        except (OSError, ValueError):
+            pass
+        if have != want or not os.path.isfile(out):
+            pastshorts.cut_facecam(sh["path"], box, start, end - start, out)
+            thumb = os.path.join(config_dir(), "pastshorts", os.path.basename(stamp)[:-5] + ".jpg")
+            pastshorts.thumbnail(out, thumb, (end - start) / 2)
+            with open(stamp, "w", encoding="utf-8") as f:
+                json.dump(want, f)
+        thumb = os.path.join(config_dir(), "pastshorts", os.path.basename(stamp)[:-5] + ".jpg")
+        if self.server:
+            self.server.allow(os.path.dirname(out))
+        cat = ranked[0]["cat"] if ranked else "zuschauen"
+        return {
+            "id": "short:" + name, "path": out, "url": self.media(out),
+            "thumb": thumb if os.path.isfile(thumb) else None,
+            "thumb_url": self.media(thumb) if os.path.isfile(thumb) else None,
+            "cat": cat, "folder": pastshorts.OUT_FOLDER, "name": sh["name"], "desc": "", "says": "", "stars": 3,
+            "dur": round(end - start, 2), "w": box[2], "h": box[3], "peak": None, "sound": "short", "tags": [],
+            "source": sh["name"], "past": {"short": sh["name"], "offset": round(off, 2), "hits": hit["hits"]},
+            "place": {"at": round(start - off, 2), "from": 0.0, "hit": None},
+        }
+
+    def api_pastshorts_warm(self):
+        """Fingerabdruecke der fertigen Shorts schon mal im Hintergrund vorbereiten."""
+        pastshorts.warm(self.cfg)
+        return {"folders": pastshorts.folders(self.cfg)}
 
     def on_files_dropped(self, paths):
         """Datei(en) ins Fenster gezogen (von pywebview mit vollem Pfad)."""
@@ -968,8 +1025,11 @@ class Backend:
         editors.reveal(path)
         return True
 
-    def api_copy_file(self, path):
-        return editors.copy_files_to_clipboard([path])
+    def api_copy_file(self, path=None, paths=None):
+        files = [p for p in (paths or ([path] if path else [])) if p]
+        if not files:
+            raise ApiError(_("File no longer exists"))
+        return editors.copy_files_to_clipboard(files)
 
     # ================================================================ Schnittprogramme
     def _editors(self):

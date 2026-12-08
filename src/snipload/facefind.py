@@ -26,6 +26,8 @@ from .i18n import _
 from .util import NO_WINDOW, clean_env
 
 INDEX = "_index.json"
+CLEANUP = "_aussortiert.json"   # Liste von Clips, die aus der Sammlung raus sollen (werden nach _aussortiert verschoben)
+LEAD_CATS = ("zuschauen", "nachdenklich")  # stilles Zuschauen, das vor eine Reaktion passt
 RATE = 10  # Werte je Sekunde
 MAX_SECONDS = 300
 VIDEO_EXT = (".mp4", ".mov", ".mkv", ".webm", ".m4v", ".avi", ".wmv", ".flv", ".gif", ".ts")
@@ -108,6 +110,7 @@ def load(cfg):
                 raw = json.load(f)
         except (OSError, ValueError):
             continue
+        _cleanup(d)
         items = []
         for e in raw if isinstance(raw, list) else []:
             if not isinstance(e, dict) or not e.get("datei"):
@@ -127,9 +130,57 @@ def load(cfg):
                 "w": int(_num(e.get("breite"), 0)), "h": int(_num(e.get("hoehe"), 0)),
                 "peak": None if peak is None else _num(peak, None), "sound": str(e.get("ton") or ""),
                 "tags": [str(x) for x in e.get("stichworte") or []], "source": str(e.get("quelle") or ""),
+                "still": bool(e.get("still")), "look": _look(e.get("look")),
             })
         return {"found": True, "folder": d, "items": items, "looked": looked}
     return {"found": False, "folder": looked[0] if looked else "", "items": [], "looked": looked}
+
+
+def _look(v):
+    if isinstance(v, list) and len(v) == 36:
+        try:
+            return [float(x) for x in v]
+        except (TypeError, ValueError):
+            return None
+    return None
+
+
+def _inside(folder, path):
+    try:
+        a = os.path.normcase(os.path.abspath(folder))
+        return os.path.commonpath([a, os.path.normcase(os.path.abspath(path))]) == a
+    except ValueError:
+        return False
+
+
+def _cleanup(folder):
+    """Clips, die aus der Sammlung geflogen sind, einmalig nach _aussortiert verschieben (nicht loeschen)."""
+    p = os.path.join(folder, CLEANUP)
+    if not os.path.isfile(p):
+        return
+    try:
+        with open(p, encoding="utf-8-sig") as f:
+            names = json.load(f)
+    except (OSError, ValueError):
+        return
+    dest = os.path.join(folder, "_aussortiert")
+    for rel in names if isinstance(names, list) else []:
+        src = os.path.normpath(os.path.join(folder, str(rel).replace("/", os.sep)))
+        if not _inside(folder, src) or _inside(dest, src) or not os.path.isfile(src):
+            continue
+        dst = os.path.join(dest, os.path.relpath(src, folder))
+        try:
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            if os.path.exists(dst):
+                os.remove(dst)
+            os.replace(src, dst)
+        except OSError:
+            pass
+    try:
+        os.makedirs(dest, exist_ok=True)
+        os.replace(p, os.path.join(dest, "erledigt.json"))
+    except OSError:
+        pass
 
 
 # ------------------------------------------------------------------ Meme untersuchen
@@ -399,13 +450,47 @@ def _item_score(item, cat, meme):
         s += 0.0 if cat in CALM else -0.4
     if cat in CALM:
         s += 0.3 if item["dur"] >= min(meme["duration"], 8) else 0.0
+        s += 0.6 if item.get("still") else 0.0
     elif item.get("peak") is not None:
         s += 0.2
     return s
 
 
+def _look_dist(a, b):
+    """Wie verschieden sehen zwei Clips aus? Farben im 4x3-Raster; das Shirt (unten Mitte) zaehlt am meisten,
+    weil der Raum fast immer derselbe ist."""
+    if not a or not b or len(a) != len(b):
+        return 999.0
+    allv = (sum((x - y) ** 2 for x, y in zip(a, b)) / len(a)) ** 0.5
+    shirt = (sum((a[i] - b[i]) ** 2 for i in range(27, 33)) / 6) ** 0.5
+    return 0.35 * allv + 0.65 * shirt
+
+
+def lead_for(item, at, lib_items):
+    """Stilles Zuschauen fuer die Zeit vor der Reaktion: am liebsten aus derselben Aufnahme, sonst mit
+    gleichem Raum/Shirt (Farben), lang genug. None, wenn nichts passt."""
+    if at < 1.0:
+        return None
+    best, best_s = None, None
+    for x in lib_items:
+        if x["id"] == item["id"] or x["cat"] not in LEAD_CATS or not x.get("still"):
+            continue
+        same = bool(item.get("source")) and x.get("source") == item.get("source")
+        d = _look_dist(x.get("look"), item.get("look"))
+        # gleiche Aufnahme ist am besten - manche Quellen sind aber aus mehreren Streams zusammengeschnitten
+        if d > (18 if same else 11):
+            continue
+        sc = -d + (25 if same else 0) + (0 if x["dur"] >= at else -15) + x.get("stars", 2) * 2
+        if best_s is None or sc > best_s:
+            best, best_s = x, sc
+    if not best:
+        return None
+    return {"id": best["id"], "from": round(max(0.0, best["dur"] - at), 2), "until": round(at, 2)}
+
+
 def suggest(lib_items, meme, n=6):
-    """-> (Gefuehle nach Punkten, Vorschlaege) - je Vorschlag Facecam-id, Gefuehl, Einsatz, Punkte."""
+    """-> (Gefuehle nach Punkten, Vorschlaege) - je Vorschlag Facecam-id, Gefuehl, Einsatz, Punkte
+    und bei spaeter Reaktion ein stiller Clip davor ("lead")."""
     by_cat = {}
     for it in lib_items:
         by_cat.setdefault(it["cat"], []).append(it)
@@ -423,8 +508,23 @@ def suggest(lib_items, meme, n=6):
             if it["source"] in used_src and len(items) > take:
                 continue
             used_src.add(it["source"])
-            out.append({"id": it["id"], "cat": cat, "score": round(score, 2), **place(it, meme)})
+            pl = place(it, meme)
+            sug = {"id": it["id"], "cat": cat, "score": round(score, 2), **pl}
+            if cat in MOMENT:
+                lead = lead_for(it, pl["at"], lib_items)
+                if lead:
+                    sug["lead"] = lead
+            out.append(sug)
             take -= 1
+    # Immer auch einmal einfach nur still zuschauen anbieten (laeuft ueber das ganze Meme)
+    if not any(o["cat"] in CALM for o in out):
+        calm = [it for it in by_cat.get("zuschauen", []) if it.get("still")]
+        calm.sort(key=lambda it: (-(it["dur"] >= meme["duration"]), -it["stars"], -it["dur"]))
+        if calm:
+            it = calm[0]
+            if len(out) >= n:
+                out = out[:n - 1]
+            out.append({"id": it["id"], "cat": "zuschauen", "score": 0.0, "at": 0.0, "from": 0.0, "hit": None})
     return [{"cat": c, "score": s} for c, s in ranked], out
 
 
