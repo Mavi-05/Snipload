@@ -15,7 +15,7 @@ import time
 import uuid
 import webbrowser
 
-from . import APP, autoclips, captions, chat, editors, facecam, finish, i18n, search, suggestions, tools, updater, upscale
+from . import APP, autoclips, captions, chat, editors, facecam, facefind, finish, i18n, search, suggestions, tools, updater, upscale
 from .i18n import _
 from .jobs import Job, JobQueue
 from .server import ApiError
@@ -827,6 +827,57 @@ class Backend:
         opts = {"kind": "audio", "quality": "best", "audio_fmt": self.cfg.get("audio_fmt") or "mp3", "aspect": "original",
                 "exact": True, "spec": {}, "folder": suggestions.download_folder(self.cfg), "keep_folder": True}
         return self.api_export(vid, [{"start": 0.0, "end": None, "name": safe_filename(it["title"] + " (Short-Audio)")}], opts)
+
+    # ================================================================ Facecams (passende Reaktion zum Meme)
+    def _facecam_lib(self):
+        lib = facefind.load(self.cfg)
+        if lib["found"] and self.server:
+            self.server.allow(lib["folder"])
+        return lib
+
+    def api_facecams(self):
+        """Die eigene Facecam-Sammlung (Ordner mit _index.json)."""
+        lib = self._facecam_lib()
+        for it in lib["items"]:
+            it["url"] = self.media(it["path"])
+            it["thumb_url"] = self.media(it["thumb"]) if it.get("thumb") else None
+        return lib
+
+    def api_facecams_folder(self):
+        """Ordner der Sammlung selbst waehlen."""
+        res = self._dialog("folder")
+        if not res:
+            return None
+        self.cfg["facecam_dir"] = res[0]
+        self.save()
+        return self.api_facecams()
+
+    def api_meme_pick(self):
+        files = self._dialog("open", ("Videos (*.mp4;*.mov;*.mkv;*.webm;*.m4v;*.avi;*.gif)", "All files (*.*)"))
+        return files[0] if files else None
+
+    def api_meme_analyze(self, path):
+        """Meme untersuchen und passende Facecams vorschlagen (laeuft als Task)."""
+        if not path or not os.path.isfile(path):
+            raise ApiError(_("File no longer exists"))
+        if not facefind.is_video(path):
+            raise ApiError(_("That's not a video file."))
+        if self.server:
+            self.server.allow(os.path.dirname(os.path.abspath(path)))
+
+        def work(t):
+            meme = facefind.analyze(path, lambda p, label: t.set(p, label))
+            lib = self._facecam_lib()
+            ranked, sug = facefind.suggest(lib["items"], meme)
+            meme.update({"path": path, "url": self.media(path), "name": os.path.splitext(os.path.basename(path))[0]})
+            return {"meme": meme, "ranked": ranked, "suggestions": sug}
+        return self.task("meme", work, _("Looking at the meme …"))
+
+    def on_files_dropped(self, paths):
+        """Datei(en) ins Fenster gezogen (von pywebview mit vollem Pfad)."""
+        vids = [p for p in paths if p and facefind.is_video(p) and os.path.isfile(p)]
+        if vids:
+            self.emit("meme_drop", {"path": vids[0]})
 
     # ================================================================ Auto-Clips
     def api_autoclips(self, on=None, folder=None):

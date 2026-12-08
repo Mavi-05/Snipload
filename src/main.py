@@ -28,7 +28,7 @@ def selftest(out_path):
         from snipload.util import web_path
         from snipload.webapp import start_backend
         need = ["index.html", "style.css", "home.css", "editor.css", "pages.css", "js/app.js", "js/core.js", "js/editor.js",
-                "js/inspector.js", "js/home.js", "js/pages.js", "js/player.js", "js/preview.js", "js/timeline.js", "js/icons.js",
+                "js/inspector.js", "js/home.js", "js/pages.js", "js/player.js", "js/preview.js", "js/timeline.js", "js/icons.js", "js/suggest.js", "js/facecams.js",
                 "js/vendor/hls.light.min.js", "fonts/Geist.ttf", "fonts/Inter.ttf", "fonts/Montserrat-Black.ttf", "img/logo.png"]
         missing = [f for f in need if not os.path.isfile(web_path(*f.split("/")))]
         if missing:

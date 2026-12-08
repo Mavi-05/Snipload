@@ -247,6 +247,25 @@ def main(dev=False):
         finally:
             threading.Timer(0.5, lambda: os._exit(0)).start()
     win.events.closed += on_closed
+    hooked = {"drop": False}
+
+    def hook_drop():
+        """Ins Fenster gezogene Videos (mit vollem Pfad) an den Facecam-Finder geben."""
+        if hooked["drop"]:
+            return
+        try:
+            from webview.dom import DOMEventHandler
+
+            def on_drop(e):
+                files = ((e or {}).get("dataTransfer") or {}).get("files") or []
+                paths = [f.get("pywebviewFullPath") for f in files if isinstance(f, dict) and f.get("pywebviewFullPath")]
+                if paths:
+                    be.on_files_dropped(paths)
+            win.dom.document.events.drop += DOMEventHandler(on_drop, True)
+            hooked["drop"] = True
+        except Exception:
+            pass
+    win.events.loaded += hook_drop
     if os.environ.get("SNIPLOAD_UITEST"):
         win.events.loaded += lambda: _ui_test(win, os.environ["SNIPLOAD_UITEST"])
     storage = os.path.join(config_dir(), "webview")

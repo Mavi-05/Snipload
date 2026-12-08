@@ -4,6 +4,7 @@ import { initHome, openText, focusSearch } from './home.js';
 import { initEditor } from './editor.js';
 import { initExports, initLibrary, initSettings } from './pages.js';
 import { initSuggest } from './suggest.js';
+import { initFacecams } from './facecams.js';
 
 // ------------------------------------------------------------------ Navigation (links)
 const NAV = [
@@ -12,6 +13,7 @@ const NAV = [
   ['exports', 'download', 'Exports'],
   ['library', 'library', 'Library'],
   ['suggestions', 'sparkles', 'Suggestions'],
+  ['facecams', 'scan-face', 'Facecams'],
 ];
 let exportsBtn, updateBtn, suggestBtn;
 
@@ -186,16 +188,27 @@ function wireInput() {
     if (text) { e.preventDefault(); openText(text); }
   });
   let veil = null, depth = 0;
-  const hasLink = e => e.dataTransfer && Array.from(e.dataTransfer.types || []).some(x => x === 'text/uri-list' || x === 'text/plain');
+  const types = e => Array.from((e.dataTransfer && e.dataTransfer.types) || []);
+  const hasFile = e => types(e).includes('Files');
+  const hasLink = e => !hasFile(e) && types(e).some(x => x === 'text/uri-list' || x === 'text/plain');
   addEventListener('dragenter', e => {
-    if (!hasLink(e)) return;
+    if (!hasLink(e) && !hasFile(e)) return;
     depth++;
-    if (!veil) { veil = h('div.drop-veil', t('Drop the link to open it')); document.body.append(veil); }
+    if (!veil) { veil = h('div.drop-veil', hasFile(e) ? t('Drop a meme to find the matching facecam') : t('Drop the link to open it')); document.body.append(veil); }
   });
-  addEventListener('dragover', e => { if (hasLink(e)) e.preventDefault(); });
+  addEventListener('dragover', e => { if (hasLink(e) || hasFile(e)) e.preventDefault(); });
   const endDrag = () => { depth = 0; if (veil) { veil.remove(); veil = null; } };
   addEventListener('dragleave', () => { depth--; if (depth <= 0) endDrag(); });
   addEventListener('drop', e => {
+    if (hasFile(e)) {
+      // Den vollen Pfad liefert das Programm (Ereignis "meme_drop"); kommt keiner, hilft der Knopf "Meme auswaehlen"
+      e.preventDefault();
+      endDrag();
+      let got = false;
+      const off = on('meme_drop', () => { got = true; off(); });
+      setTimeout(() => { off(); if (!got) toast(t('Couldn’t open the dropped file – use “Choose a meme” on the Facecams page.'), 'warn'); }, 2500);
+      return;
+    }
     if (!hasLink(e)) return;
     e.preventDefault();
     endDrag();
@@ -231,6 +244,7 @@ async function start() {
   initLibrary();
   initSettings();
   initSuggest();
+  initFacecams();
   wireInput();
   go('home');
   connectEvents();

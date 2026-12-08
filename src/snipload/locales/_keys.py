@@ -578,4 +578,90 @@ KEYS = [
     "Download the Short’s audio",  # 575
     "Downloading the audio of “{title}”",  # 576
     "Clips are saved to {folder}",  # 577
+    'Facecams',  # 578
+    'Drop in a meme – Snipload picks the matching reaction from your facecam collection and lines it up with the right moment.',  # 579
+    'Choose a meme',  # 580
+    'No facecam collection found yet.',  # 581
+    'Snipload looks for a folder “Facecams” with a file “_index.json” here:',  # 582
+    'Choose folder',  # 583
+    'Drop a meme here',  # 584
+    'Snipload listens for loud bangs and the highlight, looks at the picture and reads the file name – then it suggests the best reactions from your collection.',  # 585
+    'Looking at the meme …',  # 586
+    'No matching facecam found – is your collection empty?',  # 587
+    'Play / pause (space)',  # 588
+    'Facecam sound',  # 589
+    'Meme sound',  # 590
+    'What Snipload noticed',  # 591
+    'Nothing special – a calm reaction fits best.',  # 592
+    'Loud bang at {time}',  # 593
+    'Facecam from {time}',  # 594
+    'Best match',  # 595
+    'Starts at {time}',  # 596
+    'Runs from the start',  # 597
+    'Best matches',  # 598
+    'Put the facecam in at {time} of the meme',  # 599
+    'start it at {sec} s',  # 600
+    'Start the facecam at {sec} s, at the same time as the meme',  # 601
+    'Let the facecam run from the start of the meme',  # 602
+    'He says: “{text}”',  # 603
+    'Send to Premiere',  # 604
+    'Copy file',  # 605
+    'Then paste it with Ctrl+V in your editor',  # 606
+    'Copied – paste it with Ctrl+V in your editor.',  # 607
+    'Your collection',  # 608
+    '{n} reactions',  # 609
+    'Drop a meme to find the matching facecam',  # 610
+    'Couldn’t open the dropped file – use “Choose a meme” on the Facecams page.',  # 611
+    'Scare',  # 612
+    'For jumpscares and horror memes',  # 613
+    'Scream',  # 614
+    'For loud hype moments',  # 615
+    'Shock',  # 616
+    'For “WHAT?!” moments',  # 617
+    'Disbelief',  # 618
+    'For “I can’t believe it”',  # 619
+    'Amazed',  # 620
+    'For crazy builds, tricks and skills',  # 621
+    'Laughing',  # 622
+    'For funny memes',  # 623
+    'Grinning',  # 624
+    'For slightly funny or cheeky ones',  # 625
+    'Cringe',  # 626
+    'For weird or awkward memes',  # 627
+    'Confused',  # 628
+    'For “huh?” moments',  # 629
+    'Nervous',  # 630
+    'For tension right before something happens',  # 631
+    'Sad',  # 632
+    'For sad or emotional clips',  # 633
+    'Aww',  # 634
+    'For cute and wholesome clips',  # 635
+    'Tired',  # 636
+    'For boring memes',  # 637
+    'Thinking',  # 638
+    'For puzzles, tricks, “how does that work?”',  # 639
+    'Watching',  # 640
+    'As a calm face while watching',  # 641
+    'Chilling',  # 642
+    'For relaxed, smug moments',  # 643
+    'Loud bang at {time} after a quiet part – like a jumpscare',  # 644
+    'The picture flashes at {time}',  # 645
+    'It builds up before the bang – a nervous face fits before it',  # 646
+    'Dark picture',  # 647
+    'Steady music – more something to marvel at',  # 648
+    'Lots of fast cuts – more on the funny side',  # 649
+    'Calm and slow – more sad or sweet',  # 650
+    'The meme has no sound',  # 651
+    'No bang – the loudest moment is at {time}',  # 652
+    'The file name says “{word}”',  # 653
+    'Sound: mostly the voice',  # 654
+    'Sound: some background',  # 655
+    'Sound: lots of background',  # 656
+    'No sound',  # 657
+    'ffmpeg is missing – install it in the settings first.',  # 658
+    'Listening to the meme …',  # 659
+    'Looking at the picture …',  # 660
+    "Couldn't read this video.",  # 661
+    'Choosing facecams …',  # 662
+    "That's not a video file.",  # 663
 ]
