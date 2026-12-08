@@ -869,8 +869,8 @@ class Backend:
         return info
 
     def api_meme_thumb(self, id):
-        """Vorschaubild eines Memes (die Szene kurz vor dem Jumpscare) - einmal holen, dann als JPEG zwischenspeichern.
-        Quelle: die schon geladene Datei, sonst das Video selbst (ueber yt-dlp), sonst das Titelbild."""
+        """Vorschaubild eines Memes - einmal holen, dann als JPEG zwischenspeichern. Quelle: die schon geladene Datei
+        (Szene kurz vor dem Jumpscare), sonst das Titelbild ueber yt-dlp, zur Not ein Standbild direkt aus dem Video."""
         p = memes.thumb_path(id)
         if os.path.isfile(p):
             return {"url": self.media(p)}
@@ -894,40 +894,38 @@ class Backend:
         local = (it.get("files") or {}).get("video")
         if local and os.path.isfile(local):
             im = tools.grab_frame({"url": local}, t, 480)
-            if im is not None:
-                res = keep(im)
-                if res:
-                    return res
+            if im is not None and keep(im):
+                return {"url": self.media(p)}
         try:
             info = self._meme_info(it)
         except ApiError:
             return {"url": None}
-        fmts = [f for f in info.get("formats") or [] if f.get("url") and tools.is_video_format(f)
-                and str(f.get("protocol") or "https").startswith("http")]
-        fmts.sort(key=lambda f: abs((f.get("height") or 720) - 540))
-        for f in fmts[:2]:
-            headers = f.get("http_headers") or info.get("http_headers") or {}
-            im = tools.grab_frame({"url": f["url"], "headers": headers}, t, 480)
-            if im is not None:
-                res = keep(im)
-                if res:
-                    return res
+        import io
+        import urllib.request
+        from PIL import Image
         urls = [info.get("thumbnail")] + [x.get("url") for x in reversed(info.get("thumbnails") or []) if isinstance(x, dict)]
-        for url in [u for u in urls if u]:
+        seen = set()
+        for url in urls:
+            if not url or url in seen:
+                continue
+            seen.add(url)
             try:
-                import io
-                import urllib.request
-                from PIL import Image
                 req = urllib.request.Request(url, headers=dict(search.UA, Referer="https://www.tiktok.com/"))
                 with urllib.request.urlopen(req, timeout=15) as r:
                     data = r.read(8_000_000)
                 im = Image.open(io.BytesIO(data))
                 im.seek(0)
-                res = keep(im)
-                if res:
-                    return res
+                if keep(im):
+                    return {"url": self.media(p)}
             except Exception:  # noqa - naechste Quelle probieren
                 continue
+        fmts = [f for f in info.get("formats") or [] if f.get("url") and tools.is_video_format(f)
+                and str(f.get("protocol") or "https").startswith("http")]
+        fmts.sort(key=lambda f: abs((f.get("height") or 720) - 540))
+        for f in fmts[:1]:
+            im = tools.grab_frame({"url": f["url"], "headers": f.get("http_headers") or info.get("http_headers") or {}}, t, 480)
+            if im is not None and keep(im):
+                return {"url": self.media(p)}
         return {"url": None}
 
     def api_meme_download(self, id, kind="video"):

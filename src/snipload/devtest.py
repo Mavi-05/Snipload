@@ -152,15 +152,37 @@ def run(out_path):
                 f"{[(f.get('format_id'), f.get('height'), f.get('vcodec')) for f in fmts][:3]}, Titelbild {bool(info.get('thumbnail'))}")
     step("TikTok-Video ueber yt-dlp", tt_info)
 
-    def tt_frame():
-        info, fmts = state["tt"]
-        fmts = sorted(fmts, key=lambda f: abs((f.get("height") or 720) - 540))
-        for f in fmts[:2]:
-            im = tools.grab_frame({"url": f["url"], "headers": f.get("http_headers") or info.get("http_headers") or {}}, 5.1, 480)
-            if im is not None:
-                return f"Standbild {im.size} aus Format {f.get('format_id')}"
-        raise RuntimeError("kein Standbild")
-    step("TikTok-Standbild (Vorschau der Memes)", tt_frame)
+    def tt_cover():
+        import io
+        import urllib.request
+        from PIL import Image
+        info, _f = state["tt"]
+        urls = [info.get("thumbnail")] + [x.get("url") for x in reversed(info.get("thumbnails") or []) if isinstance(x, dict)]
+        errs = []
+        for url in [u for u in urls if u]:
+            try:
+                req = urllib.request.Request(url, headers=dict(search.UA, Referer="https://www.tiktok.com/"))
+                with urllib.request.urlopen(req, timeout=15) as r:
+                    data = r.read(8_000_000)
+                im = Image.open(io.BytesIO(data))
+                im.seek(0)
+                return f"Titelbild {im.size} {im.format} ({len(data)} Bytes) von {len(urls)} Quellen"
+            except Exception as ex:  # noqa
+                errs.append(repr(ex)[:80])
+        raise RuntimeError("; ".join(errs) or "kein Titelbild")
+    step("TikTok-Titelbild (Vorschau der Memes)", tt_cover)
+
+    def tt_scream():
+        out = os.path.join(work, "schrei")
+        r = subprocess.run(tools.ytdlp_cmd() + tools.cookie_args() + [
+            "--no-playlist", "--download-sections", "*5.9-8.9", "--force-keyframes-at-cuts", "-f", "ba/b", "-x",
+            "--audio-format", "mp3", "--ffmpeg-location", ffmpeg, "-o", out + ".%(ext)s",
+            "https://www.tiktok.com/@itsevantan/video/7507627007669210375"],
+            capture_output=True, timeout=180, creationflags=NO_WINDOW, env=clean_env())
+        if r.returncode != 0 or not os.path.isfile(out + ".mp3"):
+            raise RuntimeError(r.stderr.decode("utf-8", "replace")[-300:])
+        return f"{os.path.getsize(out + '.mp3')} Bytes"
+    step("TikTok-Abschnitt als MP3 (nur der Schrei)", tt_scream)
 
     def tt_download():
         out = os.path.join(work, "tiktok.mp4")
