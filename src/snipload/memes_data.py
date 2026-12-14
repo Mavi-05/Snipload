@@ -1,7 +1,8 @@
 """Mitgelieferte Meme-Sammlungen (Stand 14.12.2026).
 
 Evan Tan (@itsevantan) - alle TikToks mit dem Clown-Jumpscare (blasses Gesicht, orange Haare, rot leuchtende Augen,
-Schrei), seit April 2025; der ganze Kanal bis zum ersten Video (Februar 2024) durchgesehen. "at" = Sekunde, in der
+Schrei), seit Mai 2025; der ganze Kanal bis zum ersten Video (Februar 2024) durchgesehen. Die drei Clown-Videos
+vom April 2025 (anderer Clown im gelb-roten Kostuem, kommt langsam rein) fehlen absichtlich. "at" = Sekunde, in der
 der Clown reinspringt; "text" = TikTok-Text bzw. kurze Notiz.
 Dazu "Andere Jumpscares": dasselbe Format (Monster springt rein, Schnitt auf Evan, "are you okay?"), aber mit Spinne,
 Kobra, Maske, Shrek & Co. - Re-Uploads derselben Aufnahme nur einmal (die meistgesehene). Katzen, Pool-Rettung und
@@ -10,7 +11,7 @@ Volleyball-Witze sind keine Jumpscares und fehlen absichtlich.
 naechste freie Nummer.
 Eine neuere Liste kann als memes.json im Ordner _vorschlaege liegen (siehe memes.py)."""
 
-UPDATED = "2026-12-14T23:00:00"
+UPDATED = "2026-12-14T23:30:00"
 
 _CLOWN = [
     {"id": "7507627007669210375", "nr": 1, "views": 142800000, "date": "2025-05-23", "at": 6.3, "duration": 11.1, "text": "Schneeball fällt von der Brücke ins Wasser"},
@@ -78,9 +79,6 @@ _CLOWN = [
     {"id": "7719097038230523157", "nr": 64, "views": 3800, "date": "2026-12-14", "at": 22.9, "duration": 27.5, "text": "I am speed"},
     {"id": "7719144217498357013", "nr": 65, "views": 2548, "date": "2026-12-14", "at": 4.2, "duration": 8.6, "text": "Ingest stone skip"},
     {"id": "7647528059268107540", "nr": 56, "views": 256100, "date": "2026-06-04", "at": 15.8, "duration": 20.6, "text": "Illusion core"},
-    {"id": "7492391214902234375", "nr": 66, "views": 7900000, "date": "2025-04-12", "at": 21.6, "duration": 26.3, "text": "I saved you – Clown in der Tür"},
-    {"id": "7497940044204789000", "nr": 67, "views": 4200000, "date": "2025-04-27", "at": 8.3, "duration": 12.6, "text": "Clown im Aufzug"},
-    {"id": "7493186817202621704", "nr": 68, "views": 808000, "date": "2025-04-14", "at": 12.8, "duration": 17.2, "text": "Becher-Challenge am Baum"},
 ]
 
 _ANDERE = [
