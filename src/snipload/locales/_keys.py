@@ -694,4 +694,40 @@ KEYS = [
     'No memes yet',  # 691
     'This meme is gone.',  # 692
     'scream',  # 693
+    'Make the video',  # 694
+    'Facecam on top, the meme below, his scream from the original clip – without text',  # 695
+    'Remove from the selection',  # 696
+    'Add to one video with several memes',  # 697
+    'Download the video',  # 698
+    '{n} selected',  # 699
+    'One video, about {time}',  # 700
+    'Pick more memes for one video with several jumpscares',  # 701
+    'Make one video',  # 702
+    'Cutting the video …',  # 703
+    'Alternating',  # 704
+    'Reaction: {name}',  # 705
+    'Which facecam reaction the finished video uses',  # 706
+    'Alternate automatically',  # 707
+    'a different one each time',  # 708
+    'Always this one',  # 709
+    '{time} lead-in',  # 710
+    'No jumpscare reaction yet',  # 711
+    'For the finished video Snipload needs facecam clips where he gets scared – in your facecam collection, folder “Schreck”.',  # 712
+    'Open the facecams',  # 713
+    'Starting …',  # 714
+    'Your video is ready',  # 715
+    'no text – add title and watermark yourself',  # 716
+    'Then paste it into your editing program with Ctrl+V',  # 717
+    'File copied – paste it with Ctrl+V.',  # 718
+    'Couldn’t copy the file.',  # 719
+    'Open in After Effects',  # 720
+    'Pick at least one meme.',  # 721
+    "Your facecam collection wasn't found.",  # 722
+    'Your facecam collection has no jumpscare reaction yet.',  # 723
+    'Downloading {name} …',  # 724
+    "Couldn't download {name}.",  # 725
+    'Finding the jumpscare …',  # 726
+    'No jumpscare found in {name}.',  # 727
+    'Finished videos',  # 728
+    "Couldn't cut the video.",  # 729
 ]

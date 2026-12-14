@@ -4,7 +4,7 @@ Evan Tan (@itsevantan) - alle TikToks mit dem Clown-Jumpscare (blasses Gesicht, 
 Schrei), seit Mai 2025. "at" = Sekunde, in der der Clown reinspringt; "text" = TikTok-Text bzw. kurze Notiz.
 Eine neuere Liste kann als memes.json im Ordner _vorschlaege liegen (siehe memes.py)."""
 
-UPDATED = "2026-12-08T23:30:00"
+UPDATED = "2026-12-14T15:00:00"
 
 _CLOWN = [
     {"id": "7507627007669210375", "views": 142800000, "date": "2025-05-23", "at": 6.3, "duration": 11.1, "text": "Schneeball fällt von der Brücke ins Wasser"},
@@ -69,6 +69,7 @@ _CLOWN = [
     {"id": "7640393802209037589", "views": 69100, "date": "2026-05-16", "at": 12.6, "duration": 17.4, "text": "Where’d he go?"},
     {"id": "7583631687075073301", "views": 60900, "date": "2025-12-14", "at": 9.5, "duration": 14.3, "text": ""},
     {"id": "7675302993398451476", "views": 31200, "date": "2026-08-18", "at": 3.1, "duration": 7.6, "text": "Timber!!"},
+    {"id": "7719097038230523157", "views": 3163, "date": "2026-12-14", "at": 22.9, "duration": 27.5, "text": "I am speed"},
 ]
 
 COLLECTIONS = [

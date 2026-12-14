@@ -1,9 +1,16 @@
 // Snipload – Memes: fertige Meme-Vorlagen fuer Shorts (z. B. alle Clown-Jumpscares von @itsevantan).
-// Ansehen, als Video oder nur den Ton laden und danach direkt die passende Facecam finden.
-import { S, api, on, t, h, icon, img, clear, go, definePage, toast, modal, menu, Btn, Seg, busy, Empty, compact, clock, fire } from './core.js';
+// Ein Klick macht das fertige Video ohne Text: Facecam-Reaktion oben, Meme unten, ab dem Jumpscare sein Schrei aus dem
+// Original-Clip. Mehrere ausgewaehlt: hintereinander in einem Video. Ansehen, nur laden und Facecam finden geht weiter.
+import { S, api, on, runTask, t, h, icon, img, clear, go, definePage, toast, modal, menu, Btn, Seg, busy, Empty, compact, clock, fire } from './core.js';
 import { openVideo } from './editor.js';
 
-const V = { cols: [], coll: null, tab: 'all', sort: 'views', loaded: false, req: 0, thumbs: new Map(), tried: new Set(), queue: [], active: 0, watching: new Set() };
+const V = {
+  cols: [], coll: null, tab: 'all', sort: 'views', loaded: false, req: 0, thumbs: new Map(), tried: new Set(), queue: [], active: 0, watching: new Set(),
+  sel: [],            // fuer ein Video mit mehreren Memes ausgewaehlt (in dieser Reihenfolge)
+  reacts: null,       // {found, reactions: [{id, name, lead}], pick}
+  render: null,       // laufendes fertiges Video: {ids, progress, label, handle}
+  editors: null,      // gefundene Schnittprogramme (After Effects, Premiere)
+};
 let root, seen = null;
 
 export function initMemes() {
@@ -30,6 +37,8 @@ async function load(quiet) {
   if (req !== V.req) return;
   V.cols = res.collections || [];
   V.loaded = true;
+  if (!quiet || !V.reacts) loadReactions();
+  if (V.editors == null) api('editors').then(r => { V.editors = r.editors || []; }).catch(() => { V.editors = []; });
   if (!V.cols.some(c => c.id === V.coll)) V.coll = V.cols[0] ? V.cols[0].id : null;
   for (const c of V.cols) {
     for (const it of c.items) {
@@ -39,6 +48,11 @@ async function load(quiet) {
     }
   }
   if (S.page === 'memes') paint();
+}
+
+async function loadReactions() {
+  try { V.reacts = await api('jumpscare_reactions'); } catch (e) { V.reacts = { found: false, reactions: [], pick: null }; }
+  if (S.page === 'memes' && V.loaded) paint();
 }
 
 function head() {
@@ -89,11 +103,12 @@ function paint() {
   const bar = h('div.mm-bar',
     colls || h('div.mm-coll', h('b', c.title), c.creator ? h('span', c.creator) : null),
     h('div.grow'),
+    reactButton(),
     Seg([['views', t('Most popular')], ['date', t('Newest')]], V.sort, v => { V.sort = v; paint(); }));
   const dest = c.download_folder ? h('div.sg-dest', icon('folder'), h('span', t('Memes are saved to {folder}', { folder: c.download_folder })),
     c.download_folder_exists ? h('a', { onclick: () => api('open_file', { path: c.download_folder }).catch(e => toast(e.message, 'error')) }, t('Open the folder')) : null) : null;
   const content = list.length ? h('div.sg-grid', list.map(it => card(it, c))) : Empty(t('Nothing here yet'), null);
-  clear(root, h('div.wide', head(), bar, dest, tabs, content));
+  clear(root, h('div.wide' + (V.sel.length ? '.mm-has-sel' : ''), head(), bar, dest, tabs, content, selBar()));
   watchThumbs();
 }
 
@@ -108,22 +123,22 @@ function card(it, c) {
   th.append(src ? img(src) : h('span.mm-ph', icon('ghost')), h('span.sg-play', icon('play')));
   if (it.duration) th.append(h('span.tag.br', clock(it.duration)));
   if (it.at != null) th.append(h('span.tag.tl.mm-at', icon('zap'), t('Jumpscare at {time}', { time: secs(it.at) })));
+  const pos = V.sel.indexOf(it.id);
+  if (pos >= 0) th.append(h('span.mm-pos', String(pos + 1)));
   const loading = busyKinds(it).length > 0;
-  const stateLine = loading ? h('div.sg-state.mm-busy', icon('download'), t('Downloading …'))
-    : it.state === 'used' ? h('div.sg-state.ok', icon('circle-check'), t('Used'))
-      : it.state === 'dismissed' ? h('div.sg-state', icon('x'), t('Hidden'))
-        : hasFile(it) ? h('div.sg-state.ok', icon('circle-check'), t('Downloaded')) : null;
+  const mine = V.render && V.render.ids.length === 1 && V.render.ids[0] === it.id;
+  const stateLine = mine ? progressBox()
+    : loading ? h('div.sg-state.mm-busy', icon('download'), t('Downloading …'))
+      : it.state === 'used' ? h('div.sg-state.ok', icon('circle-check'), t('Used'))
+        : it.state === 'dismissed' ? h('div.sg-state', icon('x'), t('Hidden'))
+          : hasFile(it) ? h('div.sg-state.ok', icon('circle-check'), t('Downloaded')) : null;
   const more = Btn('', { sm: true, kind: 'ghost', icon: 'ellipsis', tip: t('More'), onclick: e => moreMenu(it, c, e.currentTarget) });
-  const watchBtn = Btn('', { sm: true, kind: 'ghost', icon: 'play', tip: t('Watch'), onclick: () => watch(it, c) });
-  const acts = it.files && it.files.video ? [
-    Btn(t('Find the facecam'), { sm: true, kind: 'primary', icon: 'scan-face', onclick: () => findFacecam(it) }),
-    Btn('', { sm: true, kind: 'ghost', icon: 'folder-open', tip: t('Show in folder'), onclick: () => reveal(it.files.video) }),
+  const acts = [
+    Btn(t('Make the video'), { sm: true, kind: 'primary', icon: 'clapperboard', disabled: !!V.render, tip: t('Facecam on top, the meme below, his scream from the original clip – without text'), onclick: () => makeVideo([it.id]) }),
+    Btn('', { sm: true, kind: 'ghost', icon: pos >= 0 ? 'check' : 'list-plus', class: pos >= 0 ? 'mm-picked' : '', tip: pos >= 0 ? t('Remove from the selection') : t('Add to one video with several memes'), onclick: () => toggleSel(it) }),
     more,
-  ] : [
-    Btn(t('Download'), { sm: true, kind: 'primary', icon: 'download', disabled: !!(it.jobs || {}).video, onclick: e => download(it, c, 'video', e.currentTarget) }),
-    watchBtn, more,
   ];
-  return h('article.sg-card' + (it.state ? '.gone' : ''), { data: { id: it.id } },
+  return h('article.sg-card' + (it.state ? '.gone' : '') + (pos >= 0 ? '.mm-in' : ''), { data: { id: it.id } },
     th,
     h('div.sg-title', label(it, c)),
     h('div.vcard-meta', [it.views ? h('span', t('{n} views', { n: compact(it.views) })) : null, it.date ? h('span', day(it.date)) : null]),
@@ -132,7 +147,12 @@ function card(it, c) {
 }
 
 function moreMenu(it, c, anchor) {
+  const file = (it.files || {}).video;
   menu(anchor, [
+    { label: t('Watch'), icon: 'play', onClick: () => watch(it, c) },
+    file ? { label: t('Show in folder'), icon: 'folder-open', onClick: () => reveal(file) }
+      : { label: t('Download the video'), icon: 'download', disabled: !!(it.jobs || {}).video, onClick: () => download(it, c, 'video') },
+    file ? { label: t('Find the facecam'), icon: 'scan-face', onClick: () => findFacecam(it) } : null,
     { label: t('Audio only (MP3)'), icon: 'music', onClick: () => download(it, c, 'audio') },
     it.at != null ? { label: t('Just the scream (MP3)'), icon: 'audio-lines', onClick: () => download(it, c, 'scream') } : null,
     { label: t('Open in the editor'), icon: 'scissors', onClick: () => edit(it) },
@@ -206,14 +226,147 @@ function watch(it, c) {
       h('a', { onclick: () => api('open_url', { url: it.url }) }, icon('external-link'), t('Open in the browser')),
       h('a', { onclick: () => copy(it.url) }, icon('link'), t('Copy link')),
       h('a', { onclick: () => { m.close(); edit(it); } }, icon('scissors'), t('Open in the editor'))));
-  const foot = it.files && it.files.video ? [
-    Btn(t('Show in folder'), { kind: 'ghost', icon: 'folder-open', onclick: () => reveal(it.files.video) }),
-    Btn(t('Find the facecam'), { kind: 'primary', icon: 'scan-face', onclick: () => { m.close(); findFacecam(it); } }),
-  ] : [
-    Btn(t('Audio only (MP3)'), { kind: 'ghost', icon: 'music', onclick: e => download(it, c, 'audio', e.currentTarget) }),
-    Btn(t('Download'), { kind: 'primary', icon: 'download', disabled: !!(it.jobs || {}).video, onclick: e => download(it, c, 'video', e.currentTarget).then(() => m.close()) }),
+  const foot = [
+    it.files && it.files.video ? Btn(t('Find the facecam'), { kind: 'ghost', icon: 'scan-face', onclick: () => { m.close(); findFacecam(it); } })
+      : Btn(t('Download'), { kind: 'ghost', icon: 'download', disabled: !!(it.jobs || {}).video, onclick: e => download(it, c, 'video', e.currentTarget).then(() => m.close()) }),
+    Btn(t('Make the video'), { kind: 'primary', icon: 'clapperboard', disabled: !!V.render, onclick: () => { m.close(); makeVideo([it.id]); } }),
   ];
   const m = modal({ title: label(it, c), cls: 'sg-modal mm-modal', body: [player, info], foot });
+}
+
+// ------------------------------------------------------------------ Fertiges Video
+function findItem(id) {
+  for (const c of V.cols) { const it = c.items.find(x => x.id === id); if (it) return [it, c]; }
+  return null;
+}
+
+function toggleSel(it) {
+  const i = V.sel.indexOf(it.id);
+  if (i >= 0) V.sel.splice(i, 1); else V.sel.push(it.id);
+  paint();
+}
+
+/** Ungefaehre Laenge: jedes Meme bis zum Jumpscare plus gut eine Sekunde Reaktion. */
+function guessSeconds(ids) {
+  return ids.reduce((sum, id) => {
+    const f = findItem(id);
+    if (!f) return sum;
+    const [it] = f;
+    return sum + (it.at != null ? it.at + 1.4 : (it.duration || 0));
+  }, 0);
+}
+
+function selBar() {
+  if (!V.sel.length) return null;
+  const ids = V.sel.filter(id => findItem(id));
+  const mine = V.render && V.render.ids.length > 1;
+  return h('div.mm-selbar',
+    h('div.mm-selinfo',
+      h('b', t('{n} selected', { n: ids.length })),
+      h('span', ids.length > 1 ? t('One video, about {time}', { time: clock(guessSeconds(ids)) }) : t('Pick more memes for one video with several jumpscares'))),
+    mine ? progressBox() : h('div.grow'),
+    mine ? null : Btn(t('Clear'), { kind: 'ghost', sm: true, onclick: () => { V.sel = []; paint(); } }),
+    mine ? null : Btn(ids.length > 1 ? t('Make one video') : t('Make the video'), { kind: 'primary', sm: true, icon: 'clapperboard', disabled: !!V.render || !ids.length, onclick: () => makeVideo(ids) }));
+}
+
+function progressBox() {
+  const r = V.render;
+  const pct = Math.round((r ? r.progress : 0) * 100);
+  return h('div.mm-prog',
+    h('div.mm-prog-bar', h('div.mm-prog-fill', { style: { width: pct + '%' } })),
+    h('div.mm-prog-row', h('span.mm-prog-label', (r && r.label) || t('Cutting the video …')), h('span.mm-prog-pct', pct + ' %'),
+      h('a', { onclick: () => r && r.handle.cancel && r.handle.cancel() }, t('Cancel'))));
+}
+
+function paintProgress() {
+  if (!root || !V.render) return;
+  const pct = Math.round(V.render.progress * 100);
+  for (const el of root.querySelectorAll('.mm-prog-fill')) el.style.width = pct + '%';
+  for (const el of root.querySelectorAll('.mm-prog-pct')) el.textContent = pct + ' %';
+  for (const el of root.querySelectorAll('.mm-prog-label')) el.textContent = V.render.label || '';
+}
+
+function pickName() {
+  const rs = (V.reacts && V.reacts.reactions) || [];
+  const p = V.reacts && V.reacts.pick && rs.find(r => r.id === V.reacts.pick);
+  return p ? p.name.replace(/^Jumpscare\s*-\s*/, '') : t('Alternating');
+}
+
+function reactButton() {
+  if (!V.reacts || !V.reacts.reactions.length) return null;
+  return Btn(t('Reaction: {name}', { name: pickName() }), { sm: true, kind: 'ghost', icon: 'scan-face', after: 'chevron-down', class: 'mm-react',
+    tip: t('Which facecam reaction the finished video uses'), onclick: e => reactMenu(e.currentTarget) });
+}
+
+function reactMenu(anchor) {
+  const rs = V.reacts.reactions;
+  const set = async id => {
+    try { const r = await api('jumpscare_pick', { id }); V.reacts.pick = r.pick; paint(); } catch (e) { toast(e.message, 'error'); }
+  };
+  menu(anchor, [
+    { label: t('Alternate automatically'), icon: 'repeat', checked: !V.reacts.pick, hint: t('a different one each time'), onClick: () => set(null) },
+    '-',
+    { heading: t('Always this one') },
+    ...rs.map(r => ({ label: r.name.replace(/^Jumpscare\s*-\s*/, ''), icon: 'scan-face', checked: V.reacts.pick === r.id,
+      hint: t('{time} lead-in', { time: clock(r.lead) }), onClick: () => set(r.id) })),
+  ], { right: true });
+}
+
+function noReactions() {
+  const folder = V.reacts && V.reacts.folder;
+  modal({ title: t('No jumpscare reaction yet'), body: [
+    h('p', t('For the finished video Snipload needs facecam clips where he gets scared – in your facecam collection, folder “Schreck”.')),
+    folder ? h('p.sg-where', folder) : null,
+  ], foot: [Btn(t('Open the facecams'), { kind: 'primary', icon: 'scan-face', onclick: () => go('facecams') })] });
+}
+
+async function makeVideo(ids) {
+  if (V.render || !ids.length) return;
+  if (V.reacts && !V.reacts.reactions.length) { noReactions(); return; }
+  const handle = {};
+  V.render = { ids: ids.slice(), progress: 0, label: t('Starting …'), handle };
+  paint();
+  try {
+    const res = await runTask('meme_render', { ids }, d => {
+      if (!V.render) return;
+      V.render.progress = d.progress || 0;
+      if (d.label) V.render.label = d.label;
+      paintProgress();
+    }, handle);
+    V.render = null;
+    if (ids.length > 1 || V.sel.includes(ids[0])) V.sel = V.sel.filter(id => !ids.includes(id));
+    await load(true);
+    if (S.page !== 'memes') paint();
+    showResult(res);
+  } catch (e) {
+    V.render = null;
+    paint();
+    if (!e.cancelled) toast(e.message, 'error');
+  }
+}
+
+function showResult(res) {
+  const video = h('video', { src: res.url, controls: true, autoplay: true, playsInline: true, preload: 'auto' });
+  const parts = res.parts || [];
+  const list = parts.length > 1
+    ? h('ol.mm-parts', parts.map(p => h('li', h('b', p.label), h('span', p.reaction.replace(/^Jumpscare\s*-\s*/, '')))))
+    : parts.length ? h('div.mm-parts-one', t('Reaction: {name}', { name: parts[0].reaction.replace(/^Jumpscare\s*-\s*/, '') })) : null;
+  const ae = (V.editors || []).find(e => e.kind === 'aftereffects');
+  const pr = (V.editors || []).find(e => e.kind === 'premiere');
+  const send = ed => api('send_to_editor', { editor: ed.id, files: [res.file] }).catch(e => toast(e.message, 'error'));
+  const m = modal({ title: t('Your video is ready'), cls: 'sg-modal mm-modal mm-result', body: [
+    h('div.mm-player', video),
+    h('div.sg-info',
+      h('div.vcard-meta', [h('span', res.name), h('span', clock(res.duration)), h('span', t('no text – add title and watermark yourself'))]),
+      list),
+  ], foot: [
+    Btn(t('Show in folder'), { kind: 'ghost', icon: 'folder-open', onclick: () => reveal(res.file) }),
+    Btn(t('Copy file'), { kind: 'ghost', icon: 'copy', tip: t('Then paste it into your editing program with Ctrl+V'), onclick: () => api('copy_file', { path: res.file }).then(ok => toast(ok ? t('File copied – paste it with Ctrl+V.') : t('Couldn’t copy the file.'), ok ? 'success' : 'error')).catch(e => toast(e.message, 'error')) }),
+    ae ? Btn(t('Open in After Effects'), { kind: 'primary', icon: 'send', onclick: () => { send(ae); m.close(); } })
+      : pr ? Btn(t('Send to Premiere'), { kind: 'primary', icon: 'send', onclick: () => { send(pr); m.close(); } })
+        : Btn(t('Play'), { kind: 'primary', icon: 'play', onclick: () => api('open_file', { path: res.file }).catch(e => toast(e.message, 'error')) }),
+  ] });
+  return m;
 }
 
 // ------------------------------------------------------------------ Vorschaubilder: nur fuer sichtbare Karten, je 2 gleichzeitig

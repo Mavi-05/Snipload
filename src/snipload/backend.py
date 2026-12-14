@@ -15,8 +15,8 @@ import time
 import uuid
 import webbrowser
 
-from . import (APP, autoclips, captions, chat, editors, facecam, facefind, finish, i18n, memes, pastshorts, search,
-               suggestions, tools, updater, upscale)
+from . import (APP, autoclips, captions, chat, editors, facecam, facefind, finish, i18n, jumpscare, memes, pastshorts,
+               search, suggestions, tools, updater, upscale)
 from .i18n import _
 from .jobs import Job, JobQueue
 from .server import ApiError
@@ -968,6 +968,128 @@ class Backend:
     def api_meme_state(self, id, state=None):
         """Als benutzt markieren, ausblenden (dismissed) oder zuruecknehmen (None)."""
         return {"state": memes.set_state(id, state)}
+
+    # ---------------------------------------------------------------- Fertiges Jumpscare-Video
+    def _jumpscare_reactions(self):
+        lib = self._facecam_lib()
+        return lib, jumpscare.reactions(lib["items"] if lib.get("found") else [])
+
+    def api_jumpscare_reactions(self):
+        """Welche Facecam-Reaktionen das fertige Video nutzen kann (fuer die Auswahl auf der Memes-Seite)."""
+        lib, reacts = self._jumpscare_reactions()
+        out = []
+        for r in reacts:
+            out.append({"id": r["id"], "name": r["name"], "lead": round(r["lead"], 1), "guessed": r["guessed"],
+                        "thumb_url": self.media(r["thumb"]) if r.get("thumb") else None})
+        return {"found": bool(lib.get("found")), "folder": lib.get("folder") or "", "reactions": out,
+                "pick": self.cfg.get("jumpscare_pick") or None}
+
+    def api_jumpscare_pick(self, id=None):
+        """Feste Reaktion fuer alle Videos - None: automatisch abwechseln."""
+        self.cfg["jumpscare_pick"] = id or None
+        self.save()
+        return {"pick": self.cfg["jumpscare_pick"]}
+
+    def _meme_video(self, coll, it):
+        """Schon geladenes Meme-Video (aus dem Zustand oder am erwarteten Platz) - sonst None."""
+        p = (it.get("files") or {}).get("video")
+        if p and os.path.isfile(p):
+            return p
+        folder = memes.download_folder(self.cfg, coll)
+        base = memes.file_name(coll, it)
+        for ext in (".mp4", ".webm", ".mkv", ".mov"):
+            p = os.path.join(folder, base + ext)
+            if os.path.isfile(p):
+                return p
+        return None
+
+    def _meme_fetch(self, coll, it, t, share):
+        """Meme-Video laden (ueber die normale Warteschlange) und warten, bis es da ist."""
+        jid = (it.get("jobs") or {}).get("video")
+        job = next((j for j in self.queue.jobs if j.id == jid), None) if jid is not None else None
+        if job is None or not job.active:
+            res = self.api_meme_download(it["id"], "video")
+            jid = (res.get("jobs") or [None])[0]
+            job = next((j for j in self.queue.jobs if j.id == jid), None)
+        if job is None:
+            raise ApiError(_("Couldn't download {name}.").format(name=memes.file_name(coll, it)))
+        while job.active:
+            if t.cancelled:
+                raise ApiError(_("Cancelled"))
+            t.set(share[0] + (share[1] - share[0]) * (job.progress or 0.0))
+            time.sleep(0.25)
+        if job.status != Job.DONE or not job.file or not os.path.isfile(job.file):
+            memes.finish_job(it["id"], "video", None)
+            raise ApiError(_("Couldn't download {name}.").format(name=memes.file_name(coll, it)) +
+                           (" " + job.error if job.error else ""))
+        memes.finish_job(it["id"], "video", job.file)
+        return job.file
+
+    def api_meme_render(self, ids, reaction=None):
+        """Fertiges Video ohne Text: Facecam-Reaktion oben, Meme unten, ab kurz vor dem Jumpscare der Original-Ton der
+        Reaktion (sein Schrei). Mehrere Memes: hintereinander in einem Video, jedes mit einer anderen Reaktion."""
+        ids = [str(i) for i in (ids or []) if i]
+        if not ids:
+            raise ApiError(_("Pick at least one meme."))
+        items = []
+        for iid in ids:
+            try:
+                items.append(memes.get(self.cfg, iid))
+            except memes.MemeError:
+                raise ApiError(_("This meme is gone."))
+        lib, reacts = self._jumpscare_reactions()
+        if not lib.get("found"):
+            raise ApiError(_("Your facecam collection wasn't found."))
+        if not reacts:
+            raise ApiError(_("Your facecam collection has no jumpscare reaction yet."))
+        pick = reaction if reaction is not None else self.cfg.get("jumpscare_pick")
+        if pick and not any(r["id"] == pick for r in reacts):
+            pick = None
+
+        def work(t):
+            n = len(items)
+            mlist = []
+            for k, (coll, it) in enumerate(items):
+                name = memes.file_name(coll, it)
+                path = self._meme_video(coll, it)
+                if not path:
+                    t.set(0.3 * k / n, _("Downloading {name} …").format(name=name))
+                    path = self._meme_fetch(coll, it, t, (0.3 * k / n, 0.3 * (k + 1) / n))
+                if t.cancelled:
+                    raise ApiError(_("Cancelled"))
+                t.set(0.3 + 0.12 * k / n, _("Finding the jumpscare …"))
+                try:
+                    mo = jumpscare.moment(path, it.get("at"), it.get("duration"))
+                except jumpscare.JumpscareError as ex:
+                    raise ApiError(_("No jumpscare found in {name}.").format(name=name) + f" ({ex})")
+                mlist.append({"id": it["id"], "path": path, "cut": mo["cut"], "how": mo["how"],
+                              "label": f"{coll.get('prefix') or 'Meme'} {int(it.get('rank') or 0):02d}"})
+            segs, nxt = jumpscare.plan(mlist, reacts, pick=pick, start=int(self.cfg.get("jumpscare_next") or 0))
+            base = os.path.dirname(memes.download_folder(self.cfg, items[0][0]))
+            folder = os.path.join(base, _("Finished videos"))
+            os.makedirs(folder, exist_ok=True)
+            out = jumpscare.unique_path(folder, jumpscare.out_name(mlist))
+            t.set(0.43, _("Cutting the video …"))
+            try:
+                res = jumpscare.render(segs, out, lambda p, label=None: t.set(0.43 + 0.57 * p),
+                                       lambda: t.cancelled, tools.HW_ALLOWED)
+            except jumpscare.JumpscareError as ex:
+                if t.cancelled:
+                    raise ApiError(_("Cancelled"))
+                raise ApiError(_("Couldn't cut the video.") + f" ({ex})")
+            if not pick:
+                self.cfg["jumpscare_next"] = nxt
+                self.save()
+            for coll, it in items:
+                memes.set_state(it["id"], "used")
+            if self.server:
+                self.server.allow(folder)
+            return {"file": out, "url": self.media(out), "folder": folder, "duration": res["duration"],
+                    "name": os.path.basename(out),
+                    "parts": [{"id": s["meme"]["id"], "label": s["meme"]["label"], "cut": s["meme"]["cut"],
+                               "how": s["meme"]["how"], "reaction": s["react"]["name"], "seconds": s["d"],
+                               "filler": s["filler"]} for s in segs]}
+        return self.task("meme_render", work, _("Cutting the video …"))
 
     # ================================================================ Facecams (passende Reaktion zum Meme)
     def _facecam_lib(self):

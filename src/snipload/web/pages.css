@@ -201,3 +201,29 @@
 .ff-modal-vid { width: 100%; max-height: 60vh; border-radius: var(--r-md); background: #000; display: block; margin-bottom: 10px; }
 @media (max-width: 1100px) { .ff-work { grid-template-columns: minmax(230px, 270px) minmax(0, 1fr); gap: 20px; } }
 @media (prefers-reduced-motion: reduce) { .ff-drop, .ff-bar i, .ff-bigplay { transition: none; } }
+
+/* Memes: fertiges Video (Facecam oben, Meme unten) - Auswahl fuer mehrere, Fortschritt, Ergebnis */
+.mm-pos { position: absolute; top: 8px; right: 8px; min-width: 26px; height: 26px; padding: 0 8px; border-radius: 13px; display: grid; place-items: center;
+  background: var(--play); color: #fff; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; box-shadow: 0 4px 14px rgba(140, 82, 251, .45); }
+.sg-card.mm-in .sg-thumb::after { opacity: 1; inset: -7px; --m: var(--orchid); }
+.btn.mm-picked { color: var(--orchid); }
+.btn.mm-react { color: var(--text-2); }
+.btn.mm-react span { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mm-selbar { position: sticky; bottom: 16px; z-index: 5; display: flex; align-items: center; gap: 12px; margin-top: 30px; padding: 12px 14px 12px 18px;
+  border-radius: var(--r-lg); border: 1px solid var(--line-3); background: rgba(13, 16, 25, .94); box-shadow: 0 14px 44px rgba(0, 0, 0, .55);
+  backdrop-filter: blur(14px); }
+.mm-selinfo { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 12.5px; color: var(--text-3); }
+.mm-selinfo b { color: var(--pearl); font-size: 13.5px; font-weight: 650; }
+.mm-prog { min-width: 0; margin-top: 8px; }
+.mm-selbar .mm-prog { flex: 1; margin: 0 0 0 12px; }
+.mm-prog-bar { height: 5px; border-radius: 3px; background: var(--ink-5); overflow: hidden; }
+.mm-prog-fill { height: 100%; border-radius: inherit; background: var(--play); transition: width .25s var(--ease); }
+.mm-prog-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; color: var(--text-2); }
+.mm-prog-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mm-prog-pct { color: var(--text-3); font-variant-numeric: tabular-nums; }
+.mm-prog-row a { color: var(--text-3); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.mm-result .mm-player video { position: absolute; inset: 0; width: 100%; height: 100%; background: #000; }
+.mm-parts { margin: 8px 0 0; padding-left: 20px; font-size: 13px; color: var(--text-2); }
+.mm-parts li { margin: 3px 0; }
+.mm-parts b { margin-right: 8px; color: var(--pearl); font-weight: 600; }
+.mm-parts-one { margin-top: 6px; font-size: 13px; color: var(--text-2); }

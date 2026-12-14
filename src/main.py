@@ -110,6 +110,22 @@ def selftest(out_path):
         lines.append(f"FEHLER Memes: {ex!r}")
         ok = False
     try:
+        # Fertiges Jumpscare-Video: Vorlagen lesbar, Plan rechnet (Schrei 0,4 s vor dem Evan-Bild, Ping-Pong-Vorlauf)
+        from snipload import jumpscare
+        ev = jumpscare._template("evan")
+        if abs(float(ev @ ev) - 1.0) > 1e-3 or float(ev @ jumpscare._template("close")) > 0.9:
+            raise RuntimeError("Vorlagen kaputt")
+        r = {"id": "a", "name": "A", "path": "x", "w": 1280, "h": 720, "dur": 10.0, "schrei": 8.0, "ton_ab": 7.9,
+             "zucken": 8.2, "ab": 0.0, "ende": 9.3, "calm_end": 6.0, "lead": 8.0, "guessed": False, "stars": 3}
+        segs, _n = jumpscare.plan([{"path": "m", "cut": 12.4}], [r])
+        s = segs[0]
+        if abs(s["scream_at"] - 12.0) > 1e-6 or abs(s["filler"] - 4.0) > 1e-6 or abs(s["d"] - 13.3) > 1e-6:
+            raise RuntimeError(f"Plan falsch: {s}")
+        lines.append(f"Jumpscare ok: {len(jumpscare._TMPL)} Vorlagen, Abschnitt {s['d']} s, Vorlauf {s['filler']} s")
+    except Exception as ex:  # noqa
+        lines.append(f"FEHLER Jumpscare: {ex!r}")
+        ok = False
+    try:
         from snipload import i18n, locales
         counts = {c: len(locales.load(c)) for c in i18n.CODES if c != "en"}
         lines.append("Sprachen: " + ", ".join(f"{c} {n}" for c, n in counts.items()))

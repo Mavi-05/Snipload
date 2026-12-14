@@ -131,6 +131,7 @@ def load(cfg):
                 "peak": None if peak is None else _num(peak, None), "sound": str(e.get("ton") or ""),
                 "tags": [str(x) for x in e.get("stichworte") or []], "source": str(e.get("quelle") or ""),
                 "still": bool(e.get("still")), "look": _look(e.get("look")),
+                "jumpscare": e.get("jumpscare") if isinstance(e.get("jumpscare"), dict) else None,
             })
         return {"found": True, "folder": d, "items": items, "looked": looked}
     return {"found": False, "folder": looked[0] if looked else "", "items": [], "looked": looked}

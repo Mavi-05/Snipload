@@ -234,6 +234,37 @@ def run(out_path):
         return f"{p['w']}x{p['h']} {p['duration']:.2f} s mit {name}, Chat-Datei {os.path.getsize(alpha) // 1024} KB"
     step("9:16 mit Untertiteln und Chat rendern", render)
 
+    # ---------------------------------------------------------------- Fertiges Jumpscare-Video (Memes-Seite)
+    def jumpscare_render():
+        from . import jumpscare
+        meme = os.path.join(work, "tiktok.mp4")
+        if not os.path.isfile(meme):
+            raise RuntimeError("TikTok fehlt")
+        mo = jumpscare.moment(meme, 6.3)
+        # Reaktionen zum Testen: Testbild mit Ton, "Schrei" (lauter Ton) bei 7,9 s bzw. 3,0 s
+        reacts = []
+        for k, (dur, scream) in enumerate([(9.4, 7.9), (4.6, 3.0)]):
+            p = os.path.join(work, f"reaktion {k}.mp4")
+            r = subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+                                f"testsrc2=s=1280x720:r=60:d={dur}", "-f", "lavfi", "-i",
+                                f"sine=f=330:d={dur},volume='if(gte(t,{scream}),1,0.05)':eval=frame",
+                                "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", p],
+                               capture_output=True, creationflags=NO_WINDOW, env=clean_env())
+            if r.returncode != 0:
+                raise RuntimeError(r.stderr.decode("utf-8", "replace")[-300:])
+            it = {"id": f"r{k}", "path": p, "name": f"R{k}", "dur": dur, "w": 1280, "h": 720, "stars": 3}
+            reacts.append(jumpscare._reaction(it, {"schrei": scream, "ton_ab": scream - 0.05, "ab": 0.0,
+                                                   "ende": dur - 0.05, "ruhig": [0.0, scream - 0.5]}))
+        segs, _n = jumpscare.plan([{"path": meme, "cut": mo["cut"]}, {"path": meme, "cut": mo["cut"]}], reacts)
+        out = os.path.join(work, "jumpscare fertig.mp4")
+        res = jumpscare.render(segs, out)
+        p = finish.probe(out)
+        if (p["w"], p["h"]) != (1080, 1920) or abs((p["duration"] or 0) - res["duration"]) > 0.25:
+            raise RuntimeError(f"falsches Ergebnis: {p}")
+        return (f"Jumpscare bei {mo['cut']} s ({mo['how']}), {p['w']}x{p['h']} {p['duration']:.2f} s mit "
+                f"{res['encoder']}, Ping-Pong {max(s['filler'] for s in segs):.1f} s")
+    step("Fertiges Jumpscare-Video schneiden", jumpscare_render)
+
     # ---------------------------------------------------------------- KI-Untertitel (whisper.cpp)
     def whisper():
         captions.install_whisper()
