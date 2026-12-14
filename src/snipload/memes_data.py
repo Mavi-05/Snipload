@@ -69,8 +69,9 @@ _CLOWN = [
     {"id": "7640393802209037589", "views": 69100, "date": "2026-05-16", "at": 12.6, "duration": 17.4, "text": "Where’d he go?"},
     {"id": "7583631687075073301", "views": 60900, "date": "2025-12-14", "at": 9.5, "duration": 14.3, "text": ""},
     {"id": "7675302993398451476", "views": 31200, "date": "2026-08-18", "at": 3.1, "duration": 7.6, "text": "Timber!!"},
-    {"id": "7719097038230523157", "views": 3163, "date": "2026-12-14", "at": 22.9, "duration": 27.5, "text": "I am speed"},
-    {"id": "7719144217498357013", "views": 225, "date": "2026-12-14", "at": 4.2, "duration": 8.6, "text": "Ingest stone skip"},
+    {"id": "7719097038230523157", "views": 3800, "date": "2026-12-14", "at": 22.9, "duration": 27.5, "text": "I am speed"},
+    {"id": "7719144217498357013", "views": 2548, "date": "2026-12-14", "at": 4.2, "duration": 8.6, "text": "Ingest stone skip"},
+    {"id": "7647528059268107540", "views": 256100, "date": "2026-06-04", "at": 15.8, "duration": 20.6, "text": "Illusion core"},
 ]
 
 COLLECTIONS = [
