@@ -289,7 +289,9 @@ def _end_shot(vecs, at=None, fps=30):
         return None
     if at is not None and not (at - 1.0 <= cut <= at + 2.0):
         return None
-    return cut, ref
+    tail = sorted(float(v @ ref) for v in vecs[j:n - 4])
+    typical = tail[len(tail) // 2] if tail else 0.8
+    return cut, ref, typical
 
 
 def moment(path, at=None, duration=None):
@@ -321,12 +323,16 @@ def moment(path, at=None, duration=None):
     # Ende: der Schnitt ist der Anfang dieser letzten Einstellung.
     hit = _end_shot(vecs, at)
     if hit is not None:
-        coarse, ref = hit
-        fine = _thumbs(ff, path, max(0.0, coarse - 0.15), 0.35, 60)
+        coarse, ref, typical = hit
+        base = max(0.0, coarse - 0.2)
+        c = [float(_vec(f) @ ref) for f in _thumbs(ff, path, base, 0.5, 60)]
         cut = coarse
-        for k, f in enumerate(fine):
-            if float(_vec(f) @ ref) >= 0.5:
-                cut = max(0.0, coarse - 0.15) + k / 60
+        # das erste Bild der letzten Einstellung: drei Bilder in Folge so aehnlich wie die Einstellung sonst
+        # (das allererste ist oft noch ein Uebergangsbild)
+        for th in (min(0.7, 0.85 * typical), 0.5):
+            k = next((i for i in range(len(c) - 2) if min(c[i:i + 3]) >= th), None)
+            if k is not None:
+                cut = base + k / 60
                 break
         return {"cut": round(cut, 3), "how": "end"}
     cc = np.array([float(v @ cl) for v in vecs])

@@ -269,7 +269,7 @@ def run(out_path):
         # zwei Clown-Videos, die nicht mit dem Evan-Bild enden (Gaho-Collab, anderer Clown) - Jumpscare bei ~4,3 / ~12,4 s
         from . import jumpscare
         out = []
-        for vid, at, want in (("7626371837861301525", 4.0, 4.3), ("7544325927728139528", 11.8, 12.4)):
+        for vid, at, want in (("7626371837861301525", 4.0, 4.27), ("7544325927728139528", 11.8, 12.37)):
             p = os.path.join(work, f"clown_{vid}.mp4")
             r = subprocess.run(tools.ytdlp_cmd() + tools.cookie_args() + ["-f", "b", "--no-playlist", "-o", p,
                                f"https://www.tiktok.com/@itsevantan/video/{vid}"],
@@ -278,7 +278,7 @@ def run(out_path):
                 raise RuntimeError(r.stderr.decode("utf-8", "replace")[-300:])
             mo = jumpscare.moment(p, at)
             out.append(f"{vid[-4:]}: {mo['cut']} s ({mo['how']})")
-            if abs(mo["cut"] - want) > 0.25:
+            if abs(mo["cut"] - want) > 0.12:
                 raise RuntimeError("falsche Stelle: " + ", ".join(out))
         return ", ".join(out)
     step("Jumpscare in Clown-Videos mit anderem Ende finden", jumpscare_variants)
