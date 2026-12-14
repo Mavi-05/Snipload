@@ -265,6 +265,24 @@ def run(out_path):
                 f"{res['encoder']}, Ping-Pong {max(s['filler'] for s in segs):.1f} s")
     step("Fertiges Jumpscare-Video schneiden", jumpscare_render)
 
+    def jumpscare_variants():
+        # zwei Clown-Videos, die nicht mit dem Evan-Bild enden (Gaho-Collab, anderer Clown) - Jumpscare bei ~4,3 / ~12,4 s
+        from . import jumpscare
+        out = []
+        for vid, at, want in (("7626371837861301525", 4.0, 4.3), ("7544325927728139528", 11.8, 12.4)):
+            p = os.path.join(work, f"clown_{vid}.mp4")
+            r = subprocess.run(tools.ytdlp_cmd() + tools.cookie_args() + ["-f", "b", "--no-playlist", "-o", p,
+                               f"https://www.tiktok.com/@itsevantan/video/{vid}"],
+                               capture_output=True, timeout=180, creationflags=NO_WINDOW, env=clean_env())
+            if r.returncode != 0 or not os.path.isfile(p):
+                raise RuntimeError(r.stderr.decode("utf-8", "replace")[-300:])
+            mo = jumpscare.moment(p, at)
+            out.append(f"{vid[-4:]}: {mo['cut']} s ({mo['how']})")
+            if abs(mo["cut"] - want) > 0.25:
+                raise RuntimeError("falsche Stelle: " + ", ".join(out))
+        return ", ".join(out)
+    step("Jumpscare in Clown-Videos mit anderem Ende finden", jumpscare_variants)
+
     # ---------------------------------------------------------------- KI-Untertitel (whisper.cpp)
     def whisper():
         captions.install_whisper()

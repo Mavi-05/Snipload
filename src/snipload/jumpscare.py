@@ -268,8 +268,32 @@ def _runs(vals, thr, min_len):
     return out
 
 
+def _end_shot(vecs, at=None, fps=30):
+    """Anfang der letzten Einstellung (-> Sekunde, Vergleichsbild), wenn sie nach einem Jumpscare aussieht:
+    0,6 bis 8 s lang und - wenn bekannt - nahe der gemerkten Stelle. Sonst None."""
+    n = len(vecs)
+    if n < fps:
+        return None
+    ref = vecs[max(0, n - 4)]                 # kurz vor Schluss - das allerletzte Bild ist manchmal schwarz
+    j, miss = n - 1, 0
+    for i in range(n - 1, -1, -1):
+        if float(vecs[i] @ ref) >= 0.5:
+            j, miss = i, 0
+        else:
+            miss += 1
+            if miss > 3:                      # kurze Wackler (Evan bewegt sich) zaehlen nicht als Schnitt
+                break
+    seg = (n - j) / fps
+    cut = j / fps
+    if j == 0 or seg < 0.6 or seg > 8.0:
+        return None
+    if at is not None and not (at - 1.0 <= cut <= at + 2.0):
+        return None
+    return cut, ref
+
+
 def moment(path, at=None, duration=None):
-    """Wann ist der Jumpscare? -> {"cut": Sekunde, "how": "evan"|"close"|"red"|"guess"}.
+    """Wann ist der Jumpscare? -> {"cut": Sekunde, "how": "evan"|"end"|"close"|"red"|"guess"}.
     cut = Schnitt aufs Evan-Bild: der Clown war gerade voll im Bild, gleich kommt "are you okay?"."""
     ff = tools.find_tool("ffmpeg")
     if not ff:
@@ -293,6 +317,18 @@ def moment(path, at=None, duration=None):
                 cut = max(0.0, coarse - 0.15) + k / 60
                 break
         return {"cut": round(cut, 3), "how": "evan"}
+    # Manche Clown-Videos enden mit einem anderen Bild (zwei Leute, ein anderer Clown) - das steht aber auch bis zum
+    # Ende: der Schnitt ist der Anfang dieser letzten Einstellung.
+    hit = _end_shot(vecs, at)
+    if hit is not None:
+        coarse, ref = hit
+        fine = _thumbs(ff, path, max(0.0, coarse - 0.15), 0.35, 60)
+        cut = coarse
+        for k, f in enumerate(fine):
+            if float(_vec(f) @ ref) >= 0.5:
+                cut = max(0.0, coarse - 0.15) + k / 60
+                break
+        return {"cut": round(cut, 3), "how": "end"}
     cc = np.array([float(v @ cl) for v in vecs])
     lo = 0 if at is None else max(0, int((at - 2.0) * 30))
     hi = len(cc) if at is None else min(len(cc), int((at + 2.0) * 30) + 1)
