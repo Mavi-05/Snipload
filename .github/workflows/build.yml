@@ -44,11 +44,17 @@ jobs:
               || echo "FEHLER $u"
           done
           ls -la dl
-      - uses: actions/upload-artifact@v4
+      # als Entwurf (nur fuer Leute mit Schreibrechten sichtbar) - Artefakte kommen in der Arbeitsumgebung nicht an
+      - name: Als privaten Entwurf ablegen
+        uses: softprops/action-gh-release@v2
         with:
-          name: geladen
-          path: dl
-          retention-days: 1
+          tag_name: ci-dl-${{ github.run_number }}
+          name: Geladene Test-Videos ${{ github.run_number }} (privat, nur zum Testen)
+          draft: true
+          prerelease: true
+          make_latest: false
+          body: Nur zum Testen neuer Jumpscare-Ideen - nicht veroeffentlichen.
+          files: dl/*
 
   build:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.fetch == '' }}
