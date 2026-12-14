@@ -1,10 +1,14 @@
-"""Mitgelieferte Meme-Sammlungen (Stand 08.12.2026).
+"""Mitgelieferte Meme-Sammlungen (Stand 14.12.2026).
 
 Evan Tan (@itsevantan) - alle TikToks mit dem Clown-Jumpscare (blasses Gesicht, orange Haare, rot leuchtende Augen,
-Schrei), seit Mai 2025. "at" = Sekunde, in der der Clown reinspringt; "text" = TikTok-Text bzw. kurze Notiz.
+Schrei), seit April 2025; der ganze Kanal bis zum ersten Video (Februar 2024) durchgesehen. "at" = Sekunde, in der
+der Clown reinspringt; "text" = TikTok-Text bzw. kurze Notiz.
+Dazu "Andere Jumpscares": dasselbe Format (Monster springt rein, Schnitt auf Evan, "are you okay?"), aber mit Spinne,
+Kobra, Maske, Shrek & Co. - Re-Uploads derselben Aufnahme nur einmal (die meistgesehene). Katzen, Pool-Rettung und
+Volleyball-Witze sind keine Jumpscares und fehlen absichtlich.
 Eine neuere Liste kann als memes.json im Ordner _vorschlaege liegen (siehe memes.py)."""
 
-UPDATED = "2026-12-14T15:00:00"
+UPDATED = "2026-12-14T21:00:00"
 
 _CLOWN = [
     {"id": "7507627007669210375", "views": 142800000, "date": "2025-05-23", "at": 6.3, "duration": 11.1, "text": "Schneeball fällt von der Brücke ins Wasser"},
@@ -72,9 +76,66 @@ _CLOWN = [
     {"id": "7719097038230523157", "views": 3800, "date": "2026-12-14", "at": 22.9, "duration": 27.5, "text": "I am speed"},
     {"id": "7719144217498357013", "views": 2548, "date": "2026-12-14", "at": 4.2, "duration": 8.6, "text": "Ingest stone skip"},
     {"id": "7647528059268107540", "views": 256100, "date": "2026-06-04", "at": 15.8, "duration": 20.6, "text": "Illusion core"},
+    {"id": "7492391214902234375", "views": 7900000, "date": "2025-04-12", "at": 21.6, "duration": 26.3, "text": "I saved you – Clown in der Tür"},
+    {"id": "7497940044204789000", "views": 4200000, "date": "2025-04-27", "at": 8.3, "duration": 12.6, "text": "Clown im Aufzug"},
+    {"id": "7493186817202621704", "views": 808000, "date": "2025-04-14", "at": 12.8, "duration": 17.2, "text": "Becher-Challenge am Baum"},
+]
+
+_ANDERE = [
+    {"id": "7500195510695824647", "views": 67300000, "date": "2025-05-03", "at": 4.5, "duration": 8.9, "text": "Kobra-Statue"},
+    {"id": "7610763466894363924", "views": 52600000, "date": "2026-02-25", "at": 10.4, "duration": 15.1, "text": "Spinne am Fenster – Bro had one job"},
+    {"id": "7465714429401877778", "views": 46300000, "date": "2025-01-30", "at": 5.7, "duration": 10.1, "text": "Spinne im Erdloch"},
+    {"id": "7538391192795385095", "views": 41100000, "date": "2025-08-14", "at": 8.2, "duration": 12.7, "text": "Frosch-Spielzeug"},
+    {"id": "7504254789442702600", "views": 36600000, "date": "2025-05-14", "at": 13.2, "duration": 17.7, "text": "Zug"},
+    {"id": "7514182291623546130", "views": 33600000, "date": "2025-06-10", "at": 5.0, "duration": 9.5, "text": "Kröte in der Box"},
+    {"id": "7459743424762121480", "views": 26200000, "date": "2025-01-14", "at": 9.2, "duration": 13.6, "text": "Serbian dancing lady – Basketballplatz"},
+    {"id": "7461590544733506824", "views": 18200000, "date": "2025-01-19", "at": 13.1, "duration": 17.4, "text": "Spinne aus dem Riss"},
+    {"id": "7436365791580163336", "views": 18000000, "date": "2024-11-12", "at": 5.5, "duration": 10.4, "text": "Fisch springt aus dem See"},
+    {"id": "7457532807749963015", "views": 15800000, "date": "2025-01-08", "at": 11.1, "duration": 15.6, "text": "Spinne – Bouncing egg"},
+    {"id": "7473109852727004424", "views": 12900000, "date": "2025-02-19", "at": 23.8, "duration": 28.1, "text": "Sensenmann – The edit"},
+    {"id": "7443435739334872327", "views": 11400000, "date": "2024-12-01", "at": 4.1, "duration": 8.6, "text": "Spinne aus dem Loch"},
+    {"id": "7462350712199040263", "views": 9300000, "date": "2025-01-21", "at": 7.3, "duration": 11.7, "text": "Vogelspinne im Flugzeug – What is that"},
+    {"id": "7455653826805255432", "views": 9200000, "date": "2025-01-03", "at": 7.5, "duration": 11.9, "text": "Vogelspinne am Pool"},
+    {"id": "7401108621905464593", "views": 8900000, "date": "2024-08-09", "at": 5.7, "duration": 10.3, "text": "Frosch am Korbstuhl"},
+    {"id": "7575194787008040212", "views": 8500000, "date": "2025-11-21", "at": 11.4, "duration": 16.1, "text": "Spinne auf Lila"},
+    {"id": "7466822095566114066", "views": 7800000, "date": "2025-02-02", "at": 6.3, "duration": 10.4, "text": "Krabbe am Strand – How'd you get here"},
+    {"id": "7470900193135725831", "views": 7700000, "date": "2025-02-13", "at": 8.3, "duration": 13.3, "text": "Shrek im Park"},
+    {"id": "7404438499820162321", "views": 7300000, "date": "2024-08-18", "at": 6.8, "duration": 11.7, "text": "Biene im Glas"},
+    {"id": "7643421800377978132", "views": 6600000, "date": "2026-05-24", "at": 14.8, "duration": 19.4, "text": "Spinne im Zimmer – Bro had one job"},
+    {"id": "7479050276184378632", "views": 6600000, "date": "2025-03-07", "at": 12.3, "duration": 17, "text": "Kakerlake am Herd"},
+    {"id": "7490193751629892871", "views": 5800000, "date": "2025-04-06", "at": 15.8, "duration": 20.3, "text": "Shrek im Zimmer"},
+    {"id": "7451933530650725639", "views": 4400000, "date": "2024-12-24", "at": 7.8, "duration": 12.7, "text": "Maskenmann – Merry Christmas"},
+    {"id": "7467924571576929544", "views": 4400000, "date": "2025-02-05", "at": 8.9, "duration": 13.2, "text": "Spinne im Sandloch"},
+    {"id": "7411505604612640017", "views": 4200000, "date": "2024-09-06", "at": 6.5, "duration": 10.9, "text": "Riesenfisch in der Küche"},
+    {"id": "7475320821255376136", "views": 4100000, "date": "2025-02-25", "at": 14.9, "duration": 19.2, "text": "Spinne auf den Keksen"},
+    {"id": "7500174133544701191", "views": 4000000, "date": "2025-05-03", "at": 10.9, "duration": 15.3, "text": "Spinne – Waterproof material"},
+    {"id": "7514994746243304722", "views": 3500000, "date": "2025-06-12", "at": 20.0, "duration": 24.6, "text": "Spinne am Schneebesen"},
+    {"id": "7450818248603438343", "views": 3500000, "date": "2024-12-21", "at": 5.0, "duration": 9.5, "text": "Spinne im Kochtopf"},
+    {"id": "7523620669750349064", "views": 3200000, "date": "2025-07-05", "at": 11.8, "duration": 16.3, "text": "Weiße Maske"},
+    {"id": "7625951612078443796", "views": 3100000, "date": "2026-04-07", "at": 8.8, "duration": 13.4, "text": "Spinne beim Kürbis"},
+    {"id": "7496488148059376904", "views": 3100000, "date": "2025-04-23", "at": 7.3, "duration": 11.6, "text": "Kakerlake fliegt – The way it flew"},
+    {"id": "7472357271633136904", "views": 2300000, "date": "2025-02-17", "at": 4.3, "duration": 8.6, "text": "Spinne im Brötchen"},
+    {"id": "7551767486107028754", "views": 1900000, "date": "2025-09-19", "at": 5.3, "duration": 9.4, "text": "Serbian dancing lady – Feld"},
+    {"id": "7407037725116812560", "views": 1500000, "date": "2024-08-25", "at": 4.1, "duration": 8.5, "text": "Spinne auf dem Kuchen"},
+    {"id": "7491673947931462930", "views": 1400000, "date": "2025-04-10", "at": 9.7, "duration": 14.2, "text": "Spinne im Sand – satisfying melt"},
+    {"id": "7467535412127337736", "views": 1100000, "date": "2025-02-04", "at": 4.5, "duration": 9.1, "text": "Kakerlake in der Chipstüte"},
+    {"id": "7534708539579780359", "views": 913200, "date": "2025-08-04", "at": 7.1, "duration": 11.4, "text": "Gecko am Kragen"},
+    {"id": "7650162175369153813", "views": 871800, "date": "2026-06-11", "at": 11.6, "duration": 16.2, "text": "Spinne aus der Wand – What's for dinner"},
+    {"id": "7692002094991101190", "views": 759600, "date": "2026-10-02", "at": 7.1, "duration": 11.7, "text": "Gruselpuppe – Would you live here"},
+    {"id": "7526931909952179474", "views": 724200, "date": "2025-07-14", "at": 12.6, "duration": 17.3, "text": "Spinne – New fear unlocked"},
+    {"id": "7532111244413848850", "views": 562000, "date": "2025-07-28", "at": 9.3, "duration": 13.6, "text": "Geist im Flur – Look behind you"},
+    {"id": "7671318958368181525", "views": 479000, "date": "2026-08-07", "at": 8.2, "duration": 12.6, "text": "Grinsende Maske im Auto"},
+    {"id": "7624409676813323540", "views": 378600, "date": "2026-04-03", "at": 7.1, "duration": 11.6, "text": "Aal im Wasser"},
+    {"id": "7566996815422164245", "views": 366100, "date": "2025-10-30", "at": 8.5, "duration": 12.9, "text": "Spinne im Schokoriegel – Halloween candy"},
+    {"id": "7608897767741705493", "views": 360900, "date": "2026-02-20", "at": 11.4, "duration": 16.1, "text": "Spinne auf dem Boot"},
+    {"id": "7410006270847110401", "views": 338000, "date": "2024-09-02", "at": 9.6, "duration": 13.9, "text": "Spinne in der Baumwolle"},
+    {"id": "7630812954954419476", "views": 322000, "date": "2026-04-20", "at": 8.3, "duration": 12.8, "text": "Spinne im Honigglas"},
+    {"id": "7486498472447757576", "views": 228500, "date": "2025-03-27", "at": 8.9, "duration": 13.7, "text": "Krabbelnder Mann"},
 ]
 
 COLLECTIONS = [
     {"id": "evantan-clown", "title": "Clown-Jumpscares", "creator": "@itsevantan", "platform": "tiktok", "prefix": "Clown",
      "url": "https://www.tiktok.com/@itsevantan/video/{id}", "items": _CLOWN},
+    {"id": "evantan-andere", "title": "Andere Jumpscares", "creator": "@itsevantan", "platform": "tiktok", "prefix": "Jumpscare",
+     "url": "https://www.tiktok.com/@itsevantan/video/{id}", "items": _ANDERE},
 ]

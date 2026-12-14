@@ -266,7 +266,8 @@ def run(out_path):
     step("Fertiges Jumpscare-Video schneiden", jumpscare_render)
 
     def jumpscare_variants():
-        # zwei Clown-Videos, die nicht mit dem Evan-Bild enden (Gaho-Collab, anderer Clown) - im Browser bildgenau gemessen
+        # zwei Clown-Videos, die nicht mit dem Evan-Bild enden (Gaho-Collab, anderer Clown) - im Browser bildgenau gemessen;
+        # die geladene Datei liegt bei TikTok manchmal ~0,15 s frueher als der Web-Player, daher 0,2 s Spielraum
         from . import jumpscare
         out = []
         for vid, at, want in (("7626371837861301525", 4.0, 4.317), ("7544325927728139528", 11.8, 12.333)):
@@ -278,10 +279,36 @@ def run(out_path):
                 raise RuntimeError(r.stderr.decode("utf-8", "replace")[-300:])
             mo = jumpscare.moment(p, at)
             out.append(f"{vid[-4:]}: {mo['cut']} s ({mo['how']})")
-            if abs(mo["cut"] - want) > 0.1:
+            if abs(mo["cut"] - want) > 0.2:
                 raise RuntimeError("falsche Stelle: " + ", ".join(out))
         return ", ".join(out)
     step("Jumpscare in Clown-Videos mit anderem Ende finden", jumpscare_variants)
+
+    def jumpscare_others():
+        # "Andere Jumpscares" (Kobra, Serbian dancing lady, Zug), ein frueher Clown aus dem April 2025 (Clown klein in
+        # der Tuer) und eine Spinne, die TikTok als "sensibler Inhalt" markiert (laedt sie yt-dlp trotzdem?) - Schnitt
+        # im Browser gemessen, gleicher Spielraum wie oben plus ein Bild
+        from . import jumpscare
+        out, bad = [], []
+        for vid, at, want in (("7500195510695824647", 4.5, 4.70), ("7551767486107028754", 5.3, 5.54),
+                              ("7504254789442702600", 13.2, 13.44), ("7492391214902234375", 21.6, 21.78),
+                              ("7396639186305977617", 13.15, 13.35)):
+            p = os.path.join(work, f"andere_{vid}.mp4")
+            r = subprocess.run(tools.ytdlp_cmd() + tools.cookie_args() + ["-f", "bv*+ba/b", "--no-playlist", "-o", p,
+                               f"https://www.tiktok.com/@itsevantan/video/{vid}"],
+                               capture_output=True, timeout=180, creationflags=NO_WINDOW, env=clean_env())
+            if r.returncode != 0 or not os.path.isfile(p):
+                out.append(f"{vid[-4:]}: Download fehlgeschlagen ({r.stderr.decode('utf-8', 'replace').strip()[-160:]})")
+                bad.append(vid)
+                continue
+            mo = jumpscare.moment(p, at)
+            out.append(f"{vid[-4:]}: {mo['cut']} s ({mo['how']}, erwartet {want})")
+            if abs(mo["cut"] - want) > 0.25:
+                bad.append(vid)
+        if bad:
+            raise RuntimeError("; ".join(out))
+        return "; ".join(out)
+    step("Jumpscare in anderen Monster-Videos finden", jumpscare_others)
 
     # ---------------------------------------------------------------- KI-Untertitel (whisper.cpp)
     def whisper():
