@@ -70,6 +70,7 @@ _CLOWN = [
     {"id": "7583631687075073301", "views": 60900, "date": "2025-12-14", "at": 9.5, "duration": 14.3, "text": ""},
     {"id": "7675302993398451476", "views": 31200, "date": "2026-08-18", "at": 3.1, "duration": 7.6, "text": "Timber!!"},
     {"id": "7719097038230523157", "views": 3163, "date": "2026-12-14", "at": 22.9, "duration": 27.5, "text": "I am speed"},
+    {"id": "7719144217498357013", "views": 225, "date": "2026-12-14", "at": 4.2, "duration": 8.6, "text": "Ingest stone skip"},
 ]
 
 COLLECTIONS = [
