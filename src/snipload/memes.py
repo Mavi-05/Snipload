@@ -11,7 +11,8 @@ memes.json:
      "folder": "C:/…/Memes/Clown-Jumpscares",                      optional: dorthin laedt Snipload
      "items": [{"id": "7507627007669210375", "views": 142800000, "date": "2025-05-23",
                 "at": 6.3,                                         Sekunde, in der es knallt (Jumpscare)
-                "duration": 11.1, "text": "…"}]}]}
+                "duration": 11.1, "text": "…",
+                "nr": 1}]}]}                                      feste Nummer im Dateinamen (fehlt sie: nach Aufrufen)
 """
 import json
 import os
@@ -70,9 +71,10 @@ def _clean_item(raw, url_tpl):
     if not re.match(r"^https?://", url):
         return None
     at = _num(raw.get("at"))
+    nr = _num(raw.get("nr"))
     return {"id": iid, "url": url, "views": int(_num(raw.get("views"), 0) or 0), "date": str(raw.get("date") or "")[:10],
             "at": max(0.0, at) if at is not None else None, "duration": _num(raw.get("duration"), 0) or 0,
-            "text": str(raw.get("text") or "").strip()[:200]}
+            "text": str(raw.get("text") or "").strip()[:200], "nr": int(nr) if nr is not None and 1 <= nr < 10000 else None}
 
 
 def _clean_collection(raw):
@@ -90,9 +92,20 @@ def _clean_collection(raw):
             items.append(it)
     if not items:
         return None
-    # Rang nach Aufrufen (1 = beliebtestes) - fuer Dateinamen
-    for k, it in enumerate(sorted(items, key=lambda x: -x["views"]), 1):
-        it["rank"] = k
+    # Nummer fuer Dateinamen ("Clown 07 ..."): fest aus der Liste ("nr"), damit sich die Nummern nicht verschieben, wenn
+    # neue Memes dazukommen - Eintraege ohne Nummer bekommen die naechsten freien, nach Aufrufen (1 = beliebtestes)
+    taken = set()
+    for it in items:
+        if it.get("nr") and it["nr"] not in taken:
+            taken.add(it["nr"])
+            it["rank"] = it["nr"]
+    nxt = max(taken, default=0)
+    for it in sorted(items, key=lambda x: -x["views"]):
+        if "rank" not in it:
+            nxt += 1
+            it["rank"] = nxt
+    for it in items:
+        it.pop("nr", None)
     folder = raw.get("folder")
     folder = os.path.expandvars(os.path.expanduser(folder.strip())) if isinstance(folder, str) and folder.strip() else ""
     return {"id": cid, "title": str(raw.get("title") or cid)[:80], "creator": str(raw.get("creator") or "")[:60],

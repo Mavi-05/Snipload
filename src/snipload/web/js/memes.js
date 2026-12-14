@@ -86,7 +86,7 @@ function paint() {
   if (!c) { clear(root, h('div.wide', head(), Empty(t('No memes yet'), null))); return; }
   const groups = {
     all: c.items.filter(it => !it.state),
-    downloaded: c.items.filter(it => it.state !== 'dismissed' && hasFile(it)),
+    downloaded: c.items.filter(it => !it.state && hasFile(it)),      // geladen, aber noch nicht benutzt
     used: c.items.filter(it => it.state === 'used'),
     hidden: c.items.filter(it => it.state === 'dismissed'),
   };

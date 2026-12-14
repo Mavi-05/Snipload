@@ -412,8 +412,10 @@ def reactions(lib_items):
 # ------------------------------------------------------------------ Plan: welche Reaktion, wo geschnitten
 def plan(memes_in, reacts, pick=None, start=0):
     """memes_in: [{"path", "cut", ...}] -> (Abschnitte, naechster Start fuers Abwechseln).
-    Jedes Meme bekommt eine Reaktion: die gewaehlte, sonst die guenstigste - moeglichst ohne Ping-Pong-Vorlauf,
-    die besten Reaktionen zuerst, reihum, und in einem Video keine doppelt. Die Reihenfolge der Memes bleibt."""
+    Jedes Meme bekommt eine Reaktion: die gewaehlte, sonst die guenstigste - moeglichst ohne Ping-Pong-Vorlauf (und wenn,
+    dann mit einem langen ruhigen Stueck statt einem kurzen, das oft hin und her laeuft), die besten Reaktionen zuerst,
+    reihum, und in einem Video moeglichst keine doppelt. Die Reihenfolge der Memes bleibt.
+    Gewartet wird nur im ruhigen Stueck ab..calm_end ("ruhig" in der Facecam-Sammlung) - dort redet er nicht."""
     if not reacts:
         raise JumpscareError("keine Reaktion")
     top = max(x["stars"] for x in reacts)
@@ -431,8 +433,11 @@ def plan(memes_in, reacts, pick=None, start=0):
             continue
 
         def cost(x, need=needs[i]):
-            return (0.5 * max(0.0, need - x["lead"]) + 3.0 * (top - x["stars"]) + 1.5 * rank[x["id"]]
-                    + (100.0 if x["id"] in used else 0.0))
+            fill = max(0.0, need - x["lead"])
+            turns = fill / max(0.5, x["calm_end"] - x["ab"])      # wie oft das ruhige Stueck hin und her laeuft
+            # doppelt in einem Video ist besser als ein kurzes Stueck zwanzigmal hin und her
+            return (0.5 * fill + 0.6 * max(0.0, turns - 1.0) + 3.0 * (top - x["stars"]) + 1.5 * rank[x["id"]]
+                    + (12.0 if x["id"] in used else 0.0))
         r = min(order, key=cost)
         used.add(r["id"])
         assign[i] = r
