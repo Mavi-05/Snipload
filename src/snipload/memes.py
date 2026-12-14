@@ -13,6 +13,8 @@ memes.json:
                 "at": 6.3,                                         Sekunde, in der es knallt (Jumpscare)
                 "duration": 11.1, "text": "…",
                 "nr": 1}]}]}                                      feste Nummer im Dateinamen (fehlt sie: nach Aufrufen)
+Ein Eintrag mit "eigen" ist eine Szene aus einem anderen Video, in die Snipload den Clown selbst einbaut
+(eigenclown.py) - "url" ist dann die Szene, "at"/"duration" gelten fuer das fertig gebaute Video.
 """
 import json
 import os
@@ -20,7 +22,7 @@ import re
 import threading
 import time
 
-from . import facefind, memes_data, suggestions
+from . import eigenclown, facefind, memes_data, suggestions
 from .util import config_dir, default_folder, safe_filename
 
 FILE = "memes.json"
@@ -72,9 +74,15 @@ def _clean_item(raw, url_tpl):
         return None
     at = _num(raw.get("at"))
     nr = _num(raw.get("nr"))
-    return {"id": iid, "url": url, "views": int(_num(raw.get("views"), 0) or 0), "date": str(raw.get("date") or "")[:10],
-            "at": max(0.0, at) if at is not None else None, "duration": _num(raw.get("duration"), 0) or 0,
-            "text": str(raw.get("text") or "").strip()[:200], "nr": int(nr) if nr is not None and 1 <= nr < 10000 else None}
+    out = {"id": iid, "url": url, "views": int(_num(raw.get("views"), 0) or 0), "date": str(raw.get("date") or "")[:10],
+           "at": max(0.0, at) if at is not None else None, "duration": _num(raw.get("duration"), 0) or 0,
+           "text": str(raw.get("text") or "").strip()[:200], "nr": int(nr) if nr is not None and 1 <= nr < 10000 else None}
+    if raw.get("eigen") is not None:
+        eigen = eigenclown.clean_scene(raw.get("eigen"))
+        if not eigen:
+            return None
+        out["eigen"] = eigen
+    return out
 
 
 def _clean_collection(raw):

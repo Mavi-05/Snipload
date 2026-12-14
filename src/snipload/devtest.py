@@ -265,6 +265,55 @@ def run(out_path):
                 f"{res['encoder']}, Ping-Pong {max(s['filler'] for s in segs):.1f} s")
     step("Fertiges Jumpscare-Video schneiden", jumpscare_render)
 
+    def eigen_clown():
+        # Eigener Clown mit Testbildern (die echten Bausteine liegen nur beim Nutzer): Szene 1280x720 -> 1080x1920,
+        # 11 Clown-Bilder mit Alpha, Nachbild und Ton - prueft cv2/numpy und die ffmpeg-Rohrleitungen in der exe
+        import json as _json
+        import cv2
+        import numpy as np
+        from . import eigenclown
+        d = os.path.join(work, "clown")
+        os.makedirs(d, exist_ok=True)
+        frames = []
+        for k in range(11):
+            h = 140 + k * 150
+            w = int(h * 0.7)
+            im = np.zeros((h, w, 4), np.uint8)
+            cv2.ellipse(im, (w // 2, h // 2), (w // 2 - 2, h // 2 - 2), 0, 0, 360, (40, 60, 230, 255), -1)
+            cv2.circle(im, (w // 3, h // 3), max(3, h // 20), (60, 60, 255, 255), -1)
+            fn = f"c{k:02d}.png"
+            cv2.imwrite(os.path.join(d, fn), im)
+            x, y = 540 - w // 2, 1700 - h
+            frames.append({"file": fn, "x": x, "y": y, "anchor": [540.0, 1700.0], "h": float(h)})
+        for args, name in ((["-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=30:d=2", "-c:v", "libx264", "-preset", "veryfast",
+                             "-pix_fmt", "yuv420p"], "nachbild.mp4"),
+                           (["-f", "lavfi", "-i", "sine=f=440:d=2.5", "-ac", "2", "-ar", "48000"], "ton.wav"),
+                           (["-f", "lavfi", "-i", "testsrc2=s=1280x720:r=25:d=5", "-f", "lavfi", "-i", "sine=f=220:d=5",
+                             "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest"],
+                            "szene.mp4")):
+            r = subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y"] + args + [os.path.join(d, name)],
+                               capture_output=True, creationflags=NO_WINDOW, env=clean_env())
+            if r.returncode != 0:
+                raise RuntimeError(r.stderr.decode("utf-8", "replace")[-300:])
+        with open(os.path.join(d, "clown.json"), "w", encoding="utf-8") as f:
+            _json.dump({"fps": 30, "frames": frames, "after": "nachbild.mp4", "audio": "ton.wav", "audio_lead": 0.45,
+                        "scream_lead": 0.40}, f)
+        old = eigenclown.folder
+        eigenclown.folder = lambda: d
+        try:
+            scene = eigenclown.clean_scene({"t_start": 1.0, "t_end": 3.5, "anchor": [400, 900], "s0": 0.8, "g_far": 0.6,
+                                            "g_near": 0.9, "sat_far": 0.8})
+            out = os.path.join(work, "eigener clown.mp4")
+            res = eigenclown.build(os.path.join(d, "szene.mp4"), scene, out)
+        finally:
+            eigenclown.folder = old
+        p = finish.probe(out)
+        want = (round(2.5 * 30) + 1 + 11 + 60) / 30
+        if (p["w"], p["h"]) != (1080, 1920) or abs((p["duration"] or 0) - want) > 0.2 or not p.get("audio"):
+            raise RuntimeError(f"falsches Ergebnis: {p} (erwartet {want:.2f} s)")
+        return f"{p['w']}x{p['h']} {p['duration']:.2f} s, Evan bei {res['cut']} s, Clown ab {res['clown_at']} s"
+    step("Eigenen Clown einbauen (Testbilder)", eigen_clown)
+
     def jumpscare_variants():
         # zwei Clown-Videos, die nicht mit dem Evan-Bild enden (Gaho-Collab, anderer Clown) - im Browser bildgenau gemessen;
         # die geladene Datei liegt bei TikTok manchmal ~0,15 s frueher als der Web-Player, daher 0,2 s Spielraum

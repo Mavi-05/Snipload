@@ -15,8 +15,8 @@ import time
 import uuid
 import webbrowser
 
-from . import (APP, autoclips, captions, chat, editors, facecam, facefind, finish, i18n, jumpscare, memes, pastshorts,
-               search, suggestions, tools, updater, upscale)
+from . import (APP, autoclips, captions, chat, editors, eigenclown, facecam, facefind, finish, i18n, jumpscare, memes,
+               pastshorts, search, suggestions, tools, updater, upscale)
 from .i18n import _
 from .jobs import Job, JobQueue
 from .server import ApiError
@@ -850,12 +850,23 @@ class Backend:
         """Alle Meme-Sammlungen mit Zustand (benutzt/ausgeblendet), geladenen Dateien und Vorschaubildern."""
         res = memes.load(self.cfg)
         self._meme_jobs(res)
+        clown_ok = None
         for c in res["collections"]:
             c["download_folder"] = memes.download_folder(self.cfg, c)
             c["download_folder_exists"] = os.path.isdir(c["download_folder"])
             for it in c["items"]:
                 p = memes.thumb_path(it["id"])
                 it["thumb"] = self.media(p) if os.path.isfile(p) else None
+                if it.get("eigen"):
+                    if clown_ok is None:
+                        clown_ok = bool(eigenclown.assets())
+                    it["clown_ok"] = clown_ok
+                    f = self._meme_video(c, it)
+                    if f:
+                        it["files"]["video"] = f
+                        if self.server:
+                            self.server.allow(os.path.dirname(f))
+                        it["file_url"] = self.media(f)
         return res
 
     def _meme_info(self, it):
@@ -875,11 +886,13 @@ class Backend:
         if os.path.isfile(p):
             return {"url": self.media(p)}
         try:
-            _, it = memes.get(self.cfg, id)
+            coll, it = memes.get(self.cfg, id)
         except memes.MemeError:
             return {"url": None}
         at = it.get("at")
         t = max(0.3, at - 1.2) if at is not None else 1.0
+        if it.get("eigen"):
+            t = max(0.3, at - 0.2) if at is not None else 1.0
 
         def keep(im):
             try:
@@ -892,10 +905,14 @@ class Backend:
                 return None
 
         local = (it.get("files") or {}).get("video")
+        if it.get("eigen"):
+            local = self._meme_video(coll, it)
         if local and os.path.isfile(local):
             im = tools.grab_frame({"url": local}, t, 480)
             if im is not None and keep(im):
                 return {"url": self.media(p)}
+        if it.get("eigen"):
+            return {"url": None}             # das Titelbild zeigt das Original-Monster
         try:
             info = self._meme_info(it)
         except ApiError:
@@ -936,6 +953,8 @@ class Backend:
             coll, it = memes.get(self.cfg, id)
         except memes.MemeError:
             raise ApiError(_("This meme is gone."))
+        if it.get("eigen"):
+            raise ApiError(_("Snipload builds this video itself – click “Make the video”."))
         info = self._meme_info(it)
         vid = str(info.get("id") or it["id"])
         platform = search.platform_of(info.get("webpage_url") or it["url"])
@@ -1025,6 +1044,80 @@ class Backend:
         memes.finish_job(it["id"], "video", job.file)
         return job.file
 
+    def _eigen_scene(self, it, t, share):
+        """Szene fuer einen eigenen Clown laden (Einstellungsordner/clown/szenen) und warten, bis sie da ist."""
+        folder = eigenclown.scene_folder()
+        os.makedirs(folder, exist_ok=True)
+        base = re.sub(r"\D", "", it["id"]) or it["id"]
+        for ext in (".mp4", ".webm", ".mkv", ".mov"):
+            p = os.path.join(folder, base + ext)
+            if os.path.isfile(p):
+                return p
+        info = self._meme_info(it)
+        vid = str(info.get("id") or base)
+        platform = search.platform_of(info.get("webpage_url") or it["url"])
+        self.infos[vid] = info
+        self.meta[vid] = self._editor_meta(vid, info, it["url"], platform)
+        opts = {"kind": "video", "quality": self.cfg.get("quality") or "best", "audio_fmt": "mp3", "aspect": "original",
+                "exact": True, "spec": {}, "folder": folder, "keep_folder": True}
+        res = self.api_export(vid, [{"start": 0.0, "end": None, "name": base}], opts)
+        jid = (res.get("jobs") or [None])[0]
+        job = next((j for j in self.queue.jobs if j.id == jid), None)
+        name = it.get("text") or base
+        if job is None:
+            raise ApiError(_("Couldn't download {name}.").format(name=name))
+        while job.active:
+            if t.cancelled:
+                raise ApiError(_("Cancelled"))
+            t.set(share[0] + (share[1] - share[0]) * (job.progress or 0.0))
+            time.sleep(0.25)
+        if job.status != Job.DONE or not job.file or not os.path.isfile(job.file):
+            raise ApiError(_("Couldn't download {name}.").format(name=name) + (" " + job.error if job.error else ""))
+        return job.file
+
+    def _eigen_build(self, coll, it, t, share=(0.0, 1.0)):
+        """Eigenen Clown-Jumpscare bauen: Szene laden, Clown einbauen -> Datei im Ordner der Sammlung."""
+        if not eigenclown.assets():
+            raise ApiError(_("The clown parts are missing on this PC (settings folder, “clown”)."))
+        a, b = share
+        t.set(a, _("Downloading the scene …"))
+        src = self._eigen_scene(it, t, (a, a + (b - a) * 0.4))
+        if t.cancelled:
+            raise ApiError(_("Cancelled"))
+        folder = memes.download_folder(self.cfg, coll)
+        try:
+            os.makedirs(folder, exist_ok=True)
+        except OSError as ex:
+            raise ApiError(str(ex))
+        out = os.path.join(folder, memes.file_name(coll, it) + ".mp4")
+        t.set(a + (b - a) * 0.4, _("Building in the clown …"))
+        try:
+            eigenclown.build(src, it["eigen"], out, lambda p: t.set(a + (b - a) * (0.4 + 0.6 * p)), lambda: t.cancelled)
+        except eigenclown.ClownError as ex:
+            if t.cancelled:
+                raise ApiError(_("Cancelled"))
+            raise ApiError(_("Couldn't build in the clown.") + f" ({ex})")
+        memes.finish_job(it["id"], "video", out)
+        if self.server:
+            self.server.allow(folder)
+        return out
+
+    def api_meme_eigen(self, id):
+        """Eigenen Clown-Jumpscare nur bauen (ohne Facecam) - zum Anschauen oder fuer den eigenen Schnitt."""
+        try:
+            coll, it = memes.get(self.cfg, str(id))
+        except memes.MemeError:
+            raise ApiError(_("This meme is gone."))
+        if not it.get("eigen"):
+            raise ApiError(_("This meme is gone."))
+
+        def work(t):
+            out = self._meme_video(coll, it) or self._eigen_build(coll, it, t)
+            if self.server:
+                self.server.allow(os.path.dirname(out))
+            return {"file": out, "url": self.media(out), "name": os.path.basename(out)}
+        return self.task("meme_eigen", work, _("Building in the clown …"))
+
     def api_meme_render(self, ids, reaction=None):
         """Fertiges Video ohne Text: Facecam-Reaktion oben, Meme unten, ab kurz vor dem Jumpscare der Original-Ton der
         Reaktion (sein Schrei). Mehrere Memes: hintereinander in einem Video, jedes mit einer anderen Reaktion."""
@@ -1052,7 +1145,9 @@ class Backend:
             for k, (coll, it) in enumerate(items):
                 name = memes.file_name(coll, it)
                 path = self._meme_video(coll, it)
-                if not path:
+                if not path and it.get("eigen"):
+                    path = self._eigen_build(coll, it, t, (0.3 * k / n, 0.3 * (k + 1) / n))
+                elif not path:
                     t.set(0.3 * k / n, _("Downloading {name} …").format(name=name))
                     path = self._meme_fetch(coll, it, t, (0.3 * k / n, 0.3 * (k + 1) / n))
                 if t.cancelled:

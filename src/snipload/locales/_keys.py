@@ -730,4 +730,15 @@ KEYS = [
     'No jumpscare found in {name}.',  # 727
     'Finished videos',  # 728
     "Couldn't cut the video.",  # 729
+    'Snipload builds this video itself – click “Make the video”.',  # 730
+    'The clown parts are missing on this PC (settings folder, “clown”).',  # 731
+    'Downloading the scene …',  # 732
+    'Building in the clown …',  # 733
+    "Couldn't build in the clown.",  # 734
+    'Build the clown video',  # 735
+    'Own clown',  # 736
+    'Not built yet – Snipload puts the clown in when you make the video.',  # 737
+    'Original scene in the browser',  # 738
+    'The scene comes from another jumpscare video – Snipload puts the clown in itself.',  # 739
+    'The clown video is ready',  # 740
 ]

@@ -123,6 +123,7 @@ function card(it, c) {
   th.append(src ? img(src) : h('span.mm-ph', icon('ghost')), h('span.sg-play', icon('play')));
   if (it.duration) th.append(h('span.tag.br', clock(it.duration)));
   if (it.at != null) th.append(h('span.tag.tl.mm-at', icon('zap'), t('Jumpscare at {time}', { time: secs(it.at) })));
+  if (it.eigen) th.append(h('span.tag.bl.mm-own', icon('wand-sparkles'), t('Own clown')));
   const pos = V.sel.indexOf(it.id);
   if (pos >= 0) th.append(h('span.mm-pos', String(pos + 1)));
   const loading = busyKinds(it).length > 0;
@@ -147,6 +148,7 @@ function card(it, c) {
 }
 
 function moreMenu(it, c, anchor) {
+  if (it.eigen) { ownMenu(it, c, anchor); return; }
   const file = (it.files || {}).video;
   menu(anchor, [
     { label: t('Watch'), icon: 'play', onClick: () => watch(it, c) },
@@ -165,6 +167,65 @@ function moreMenu(it, c, anchor) {
     it.state === 'dismissed' ? { label: t('Show again'), icon: 'undo-2', onClick: () => setState(it, null) }
       : { label: t('Hide'), icon: 'x', onClick: () => setState(it, 'dismissed') },
   ], { right: true });
+}
+
+/** Eigener Clown: nichts zu laden - Snipload baut das Video selbst (Szene + Clown + Nachbild). */
+function ownMenu(it, c, anchor) {
+  const file = (it.files || {}).video;
+  menu(anchor, [
+    { label: t('Watch'), icon: 'play', onClick: () => watch(it, c) },
+    file ? { label: t('Show in folder'), icon: 'folder-open', onClick: () => reveal(file) }
+      : { label: t('Build the clown video'), icon: 'wand-sparkles', disabled: !!V.render || it.clown_ok === false, onClick: () => buildClown(it) },
+    { label: t('Original scene in the browser'), icon: 'external-link', onClick: () => api('open_url', { url: it.url }) },
+    '-',
+    it.state === 'used' ? { label: t('Mark as not used'), icon: 'undo-2', onClick: () => setState(it, null) }
+      : { label: t('Mark as used'), icon: 'circle-check', onClick: () => setState(it, 'used') },
+    it.state === 'dismissed' ? { label: t('Show again'), icon: 'undo-2', onClick: () => setState(it, null) }
+      : { label: t('Hide'), icon: 'x', onClick: () => setState(it, 'dismissed') },
+  ], { right: true });
+}
+
+function watchOwn(it, c) {
+  const missing = it.clown_ok === false;
+  const player = it.file_url
+    ? h('div.mm-player', h('video', { src: it.file_url, controls: true, autoplay: true, playsInline: true, preload: 'auto' }))
+    : h('div.mm-player.mm-empty', h('span.mm-ph', icon('wand-sparkles')),
+      h('p', missing ? t('The clown parts are missing on this PC (settings folder, “clown”).') : t('Not built yet – Snipload puts the clown in when you make the video.')));
+  const info = h('div.sg-info',
+    h('div.vcard-meta', [h('span', t('Own clown')), it.at != null ? h('span.mm-at-text', t('Jumpscare at {time}', { time: secs(it.at) })) : null]),
+    h('div.ff-small', t('The scene comes from another jumpscare video – Snipload puts the clown in itself.')),
+    h('div.sg-links', h('a', { onclick: () => api('open_url', { url: it.url }) }, icon('external-link'), t('Original scene in the browser'))));
+  const foot = [
+    it.file_url ? Btn(t('Show in folder'), { kind: 'ghost', icon: 'folder-open', onclick: () => reveal(it.files.video) })
+      : Btn(t('Build the clown video'), { kind: 'ghost', icon: 'wand-sparkles', disabled: !!V.render || missing, onclick: () => { m.close(); buildClown(it); } }),
+    Btn(t('Make the video'), { kind: 'primary', icon: 'clapperboard', disabled: !!V.render || missing, onclick: () => { m.close(); makeVideo([it.id]); } }),
+  ];
+  const m = modal({ title: label(it, c), cls: 'sg-modal mm-modal mm-result', body: [player, info], foot });
+}
+
+/** Nur den eigenen Clown-Jumpscare bauen (ohne Facecam) - danach gleich anschauen. */
+async function buildClown(it) {
+  if (V.render) return;
+  const handle = {};
+  V.render = { ids: [it.id], progress: 0, label: t('Building in the clown …'), handle };
+  paint();
+  try {
+    await runTask('meme_eigen', { id: it.id }, d => {
+      if (!V.render) return;
+      V.render.progress = d.progress || 0;
+      if (d.label) V.render.label = d.label;
+      paintProgress();
+    }, handle);
+    V.render = null;
+    await load(true);
+    if (S.page !== 'memes') paint();
+    const f = findItem(it.id);
+    if (f) watchOwn(f[0], f[1]);
+  } catch (e) {
+    V.render = null;
+    paint();
+    if (!e.cancelled) toast(e.message, 'error');
+  }
 }
 
 async function download(it, c, kind, btn) {
@@ -214,6 +275,7 @@ async function setState(it, state) {
 }
 
 function watch(it, c) {
+  if (it.eigen) { watchOwn(it, c); return; }
   const tiktok = /tiktok\.com\//.test(it.url);
   const player = tiktok ? h('div.mm-player', h('iframe', {
     src: `https://www.tiktok.com/embed/v2/${encodeURIComponent(it.id)}`, allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture',

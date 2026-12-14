@@ -9,9 +9,12 @@ Kobra, Maske, Shrek & Co. - Re-Uploads derselben Aufnahme nur einmal (die meistg
 Volleyball-Witze sind keine Jumpscares und fehlen absichtlich.
 "nr" = feste Nummer im Dateinamen ("Clown 07 ..."): bleibt, auch wenn neue Memes dazukommen - neue bekommen die
 naechste freie Nummer.
+"Eigene Clown-Jumpscares": Szenen aus anderen Jumpscare-Videos, in die Snipload den Clown selbst einbaut
+(eigenclown.py) - "eigen" sagt, welcher Ausschnitt, wo der Clown auftaucht und wie hell er dort ist; "at"/"duration"
+gelten fuer das fertig gebaute Video. Die Clown-Bausteine liegen nur auf dem eigenen PC (Einstellungsordner/clown).
 Eine neuere Liste kann als memes.json im Ordner _vorschlaege liegen (siehe memes.py)."""
 
-UPDATED = "2026-12-14T23:30:00"
+UPDATED = "2026-12-15T00:30:00"
 
 _CLOWN = [
     {"id": "7507627007669210375", "nr": 1, "views": 142800000, "date": "2025-05-23", "at": 6.3, "duration": 11.1, "text": "Schneeball fällt von der Brücke ins Wasser"},
@@ -133,9 +136,28 @@ _ANDERE = [
     {"id": "7486498472447757576", "nr": 49, "views": 228500, "date": "2025-03-27", "at": 8.9, "duration": 13.7, "text": "Krabbelnder Mann"},
 ]
 
+# Szene bis kurz bevor im Original etwas auftaucht, dann rennt der Clown aus "anchor" heran (Bild 1080x1920).
+_EV = "https://www.tiktok.com/@itsevantan/video/"
+_EIGEN = [
+    {"id": "eigen-7459743424762121480", "nr": 1, "url": _EV + "7459743424762121480", "views": 26200000, "date": "2025-01-14",
+     "at": 4.5, "duration": 9.2, "text": "Basketballplatz bei Nacht",
+     "eigen": {"t_start": 5.0, "t_end": 9.05, "anchor": [520, 870], "s0": 0.8, "g_far": 0.5, "g_near": 0.85, "sat_far": 0.7}},
+    {"id": "eigen-7504254789442702600", "nr": 2, "url": _EV + "7504254789442702600", "views": 36600000, "date": "2025-05-14",
+     "at": 4.4, "duration": 9.1, "text": "Bahnübergang",
+     "eigen": {"t_start": 8.0, "t_end": 12.0, "anchor": [600, 990], "s0": 1.0, "g_far": 0.92, "g_near": 1.0, "sat_far": 0.9}},
+    {"id": "eigen-7462350712199040263", "nr": 3, "url": _EV + "7462350712199040263", "views": 9300000, "date": "2025-01-21",
+     "at": 3.4, "duration": 8.0, "text": "Flugzeug-Gang",
+     "eigen": {"t_start": 1.2, "t_end": 4.117, "anchor": [380, 540], "s0": 1.0, "g_far": 0.8, "g_near": 0.95, "sat_far": 0.9}},
+    {"id": "eigen-7451933530650725639", "nr": 4, "url": _EV + "7451933530650725639", "views": 4400000, "date": "2024-12-24",
+     "at": 7.9, "duration": 12.6, "text": "Fenster an Weihnachten",
+     "eigen": {"t_start": 0.0, "t_end": 7.5, "anchor": [580, 1150], "s0": 1.0, "g_far": 0.85, "g_near": 0.95, "sat_far": 0.95}},
+]
+
 COLLECTIONS = [
     {"id": "evantan-clown", "title": "Clown-Jumpscares", "creator": "@itsevantan", "platform": "tiktok", "prefix": "Clown",
      "url": "https://www.tiktok.com/@itsevantan/video/{id}", "items": _CLOWN},
     {"id": "evantan-andere", "title": "Andere Jumpscares", "creator": "@itsevantan", "platform": "tiktok", "prefix": "Jumpscare",
      "url": "https://www.tiktok.com/@itsevantan/video/{id}", "items": _ANDERE},
+    {"id": "eigener-clown", "title": "Eigene Clown-Jumpscares", "creator": "Snipload", "platform": "tiktok", "prefix": "Eigener Clown",
+     "url": "", "items": _EIGEN},
 ]
