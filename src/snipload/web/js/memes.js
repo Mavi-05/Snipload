@@ -416,17 +416,65 @@ function showResult(res) {
   const ae = (V.editors || []).find(e => e.kind === 'aftereffects');
   const pr = (V.editors || []).find(e => e.kind === 'premiere');
   const send = ed => api('send_to_editor', { editor: ed.id, files: [res.file] }).catch(e => toast(e.message, 'error'));
-  const m = modal({ title: t('Your video is ready'), cls: 'sg-modal mm-modal mm-result', body: [
+  const titles = res.titles || [];
+  const canFinish = !!((res.ae || ae) && titles.length);
+  let cur = res.file;                       // was "Im Ordner zeigen" markiert (nach After Effects: der fertige Short)
+  let m = null;
+  let finishRow = null, finishBtn = null;
+  if (canFinish) {
+    let idx = 0;
+    const dl = h('datalist#mm-title-list', titles.map(x => h('option', { value: x })));
+    const titleIn = h('input.field.mm-title', { value: titles[0], spellcheck: false, maxLength: 80, list: 'mm-title-list',
+      'aria-label': t('Title'), onkeydown: e => { if (e.key === 'Enter') finish(); } });
+    const status = h('div.mm-ae-status');
+    const next = Btn('', { icon: 'refresh-cw', kind: 'ghost', sm: true, tip: t('Other title'),
+      onclick: () => { idx = (idx + 1) % titles.length; titleIn.value = titles[idx]; } });
+    finishRow = h('div.mm-ae',
+      h('div.mm-ae-row', h('label.mm-ae-label', t('Title')), titleIn, next, dl),
+      h('div.mm-ae-hint', t('Puts the video into your After Effects template, sets this title and renders.')),
+      status);
+    const finish = async () => {
+      const title = titleIn.value.trim();
+      if (!title) { toast(t('Enter a title first.'), 'error'); titleIn.focus(); return; }
+      if (finishBtn.classList.contains('disabled')) return;
+      finishBtn.classList.add('disabled');
+      titleIn.disabled = true;
+      status.classList.remove('ok');
+      status.textContent = t('Sending to After Effects …');
+      try {
+        const r = await runTask('meme_ae', { file: res.file, title }, d => { if (d.label) status.textContent = d.label; });
+        cur = r.file;
+        status.classList.add('ok');
+        status.textContent = t('Done in After Effects: {name}', { name: r.name });
+        video.src = r.url;
+        video.play().catch(() => {});
+        if (m && !m.closed) { const ti = m.el.querySelector('.modal-title'); if (ti) ti.textContent = t('Your short is ready'); }
+        toast(t('Done in After Effects: {name}', { name: r.name }), 'success');
+      } catch (e) {
+        status.textContent = '';
+        if (!e.cancelled) toast(e.message, 'error');
+      } finally {
+        finishBtn.classList.remove('disabled');
+        titleIn.disabled = false;
+      }
+    };
+    finishBtn = Btn(t('Finish in After Effects'), { kind: 'primary', icon: 'send', onclick: finish });
+  }
+  m = modal({ title: t('Your video is ready'), cls: 'sg-modal mm-modal mm-result', body: [
     h('div.mm-player', video),
     h('div.sg-info',
-      h('div.vcard-meta', [h('span', res.name), h('span', clock(res.duration)), h('span', t('no text – add title and watermark yourself'))]),
+      h('div.vcard-meta', [h('span', res.name), h('span', clock(res.duration)),
+        canFinish ? null : h('span', t('no text – add title and watermark yourself'))]),
       list),
+    finishRow,
   ], foot: [
-    Btn(t('Show in folder'), { kind: 'ghost', icon: 'folder-open', onclick: () => reveal(res.file) }),
-    Btn(t('Copy file'), { kind: 'ghost', icon: 'copy', tip: t('Then paste it into your editing program with Ctrl+V'), onclick: () => api('copy_file', { path: res.file }).then(ok => toast(ok ? t('File copied – paste it with Ctrl+V.') : t('Couldn’t copy the file.'), ok ? 'success' : 'error')).catch(e => toast(e.message, 'error')) }),
-    ae ? Btn(t('Open in After Effects'), { kind: 'primary', icon: 'send', onclick: () => { send(ae); m.close(); } })
-      : pr ? Btn(t('Send to Premiere'), { kind: 'primary', icon: 'send', onclick: () => { send(pr); m.close(); } })
-        : Btn(t('Play'), { kind: 'primary', icon: 'play', onclick: () => api('open_file', { path: res.file }).catch(e => toast(e.message, 'error')) }),
+    Btn(t('Show in folder'), { kind: 'ghost', icon: 'folder-open', onclick: () => reveal(cur) }),
+    Btn(t('Copy file'), { kind: 'ghost', icon: 'copy', tip: t('Then paste it into your editing program with Ctrl+V'), onclick: () => api('copy_file', { path: cur }).then(ok => toast(ok ? t('File copied – paste it with Ctrl+V.') : t('Couldn’t copy the file.'), ok ? 'success' : 'error')).catch(e => toast(e.message, 'error')) }),
+    canFinish ? (ae ? Btn(t('Only import'), { kind: 'ghost', icon: 'download', tip: t('Open in After Effects'), onclick: () => { send(ae); m.close(); } }) : null) : null,
+    canFinish ? finishBtn
+      : ae ? Btn(t('Open in After Effects'), { kind: 'primary', icon: 'send', onclick: () => { send(ae); m.close(); } })
+        : pr ? Btn(t('Send to Premiere'), { kind: 'primary', icon: 'send', onclick: () => { send(pr); m.close(); } })
+          : Btn(t('Play'), { kind: 'primary', icon: 'play', onclick: () => api('open_file', { path: res.file }).catch(e => toast(e.message, 'error')) }),
   ] });
   return m;
 }

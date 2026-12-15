@@ -253,16 +253,23 @@ def run(out_path):
             if r.returncode != 0:
                 raise RuntimeError(r.stderr.decode("utf-8", "replace")[-300:])
             it = {"id": f"r{k}", "path": p, "name": f"R{k}", "dur": dur, "w": 1280, "h": 720, "stars": 3}
-            reacts.append(jumpscare._reaction(it, {"schrei": scream, "ton_ab": scream - 0.05, "ab": 0.0,
-                                                   "ende": dur - 0.05, "ruhig": [0.0, scream - 0.5]}))
-        segs, _n = jumpscare.plan([{"path": meme, "cut": mo["cut"]}, {"path": meme, "cut": mo["cut"]}], reacts)
+            ab = 4.0 if k == 0 else 0.0                       # die erste muss warten (ruhiges Stueck vor und zurueck)
+            reacts.append(jumpscare._reaction(it, {"schrei": scream, "ton_ab": scream - 0.05, "ab": ab,
+                                                   "ende": dur - 0.05, "ruhig": [ab, scream - 0.5]}))
+        reacts[1]["clown_ton"] = True                     # die zweite "hoert man den Clown" - nicht unter Spinnen
+        segs, _n = jumpscare.plan([{"path": meme, "cut": mo["cut"], "clown": True},
+                                   {"path": meme, "cut": mo["cut"], "clown": False}], reacts)
+        if segs[1]["react"]["id"] != "r0":
+            raise RuntimeError("Reaktion mit Clown-Ton unter einem Meme ohne Clown")
+        if max(s["filler"] for s in segs) < 0.5:
+            raise RuntimeError("Test ohne Warten - pruefe die Zeiten")
         out = os.path.join(work, "jumpscare fertig.mp4")
         res = jumpscare.render(segs, out)
         p = finish.probe(out)
         if (p["w"], p["h"]) != (1080, 1920) or abs((p["duration"] or 0) - res["duration"]) > 0.25:
             raise RuntimeError(f"falsches Ergebnis: {p}")
         return (f"Jumpscare bei {mo['cut']} s ({mo['how']}), {p['w']}x{p['h']} {p['duration']:.2f} s mit "
-                f"{res['encoder']}, Ping-Pong {max(s['filler'] for s in segs):.1f} s")
+                f"{res['encoder']}, Warten {max(s['filler'] for s in segs):.1f} s")
     step("Fertiges Jumpscare-Video schneiden", jumpscare_render)
 
     def eigen_clown():
@@ -302,7 +309,7 @@ def run(out_path):
         eigenclown.folder = lambda: d
         try:
             scene = eigenclown.clean_scene({"t_start": 1.0, "t_end": 3.5, "anchor": [400, 900], "s0": 0.8, "g_far": 0.6,
-                                            "g_near": 0.9, "sat_far": 0.8})
+                                            "g_near": 0.9, "sat_far": 0.8, "halten": True})
             out = os.path.join(work, "eigener clown.mp4")
             res = eigenclown.build(os.path.join(d, "szene.mp4"), scene, out)
         finally:
@@ -434,6 +441,42 @@ def run(out_path):
         from . import editors
         return [e["name"] for e in editors.detect([])]
     step("Schnittprogramme", editors_found)
+
+    def ae_fertig():
+        # Titel in seinem Stil + Auftrag an After Effects (hier ohne After Effects: Start nur vorgetaeuscht)
+        from . import aefertig
+        v = aefertig.vorschlaege(["Vogelspinne am Pool"], False, ["bro im not scared of spiders..."])
+        if v[0].lower() == "bro im not scared of spiders..." or "bro im not scared of spiders..." not in v:
+            raise RuntimeError("Titel: " + ", ".join(v[:4]))
+        if aefertig.vorschlaege(["Kobra-Statue"], False)[0] != "bro im not scared of snakes...":
+            raise RuntimeError("Tier nicht erkannt")
+        if aefertig.dateiname("Does that make sense?") != "Does that make sense":
+            raise RuntimeError("Dateiname: " + aefertig.dateiname("Does that make sense?"))
+        vid = os.path.join(work, "ae_test.mp4")
+        with open(vid, "wb") as f:
+            f.write(b"x")
+        exe = os.path.join(work, "AfterFX.exe")
+        with open(exe, "wb") as f:
+            f.write(b"x")
+        seen = []
+        job = aefertig.auftrag(vid, "Bro had \"no\" clue...", exe, start=lambda e, a: seen.append(a))
+        src = open(job["skript"], encoding="utf-8").read()
+        if job["weg"] != "afterfx" or not seen or seen[0][0] != "-r" or "//CLAUDE_END" not in src or "renderAsync" not in src:
+            raise RuntimeError(f"Auftrag: {job}")
+        if aefertig.ergebnis(job) is not None:
+            raise RuntimeError("Ergebnis ohne Datei")
+        with open(job["ergebnis"], "w", encoding="utf-8") as f:
+            f.write("LAEUFT\nfile=C:/x/Bro had no clue.mp4")
+        r1 = aefertig.ergebnis(job)
+        with open(job["ergebnis"], "w", encoding="utf-8") as f:
+            f.write("OK\nfile=C:/x/Bro had no clue.mp4\nsize=10")
+        r2 = aefertig.ergebnis(job)
+        if not (r1 and r1["laeuft"] and not r1["ok"]) or not (r2 and r2["ok"] and r2["file"].endswith("clue.mp4")):
+            raise RuntimeError(f"Ergebnis: {r1} / {r2}")
+        for p in (job["skript"], job["ergebnis"]):
+            os.remove(p)
+        return f"{v[0]} | {len(src)} Zeichen Skript"
+    step("After Effects: Titel und Auftrag", ae_fertig)
 
     log("ENDE")
     return 0

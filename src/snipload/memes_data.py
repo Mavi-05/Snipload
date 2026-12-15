@@ -14,7 +14,7 @@ naechste freie Nummer.
 gelten fuer das fertig gebaute Video. Die Clown-Bausteine liegen nur auf dem eigenen PC (Einstellungsordner/clown).
 Eine neuere Liste kann als memes.json im Ordner _vorschlaege liegen (siehe memes.py)."""
 
-UPDATED = "2026-12-15T00:30:00"
+UPDATED = "2026-12-15T12:30:00"
 
 _CLOWN = [
     {"id": "7507627007669210375", "nr": 1, "views": 142800000, "date": "2025-05-23", "at": 6.3, "duration": 11.1, "text": "Schneeball fällt von der Brücke ins Wasser"},
@@ -151,6 +151,14 @@ _EIGEN = [
     {"id": "eigen-7451933530650725639", "nr": 4, "url": _EV + "7451933530650725639", "views": 4400000, "date": "2024-12-24",
      "at": 7.9, "duration": 12.6, "text": "Fenster an Weihnachten",
      "eigen": {"t_start": 0.0, "t_end": 7.5, "anchor": [580, 1150], "s0": 1.0, "g_far": 0.85, "g_near": 0.95, "sat_far": 0.95}},
+    {"id": "eigen-7532111244413848850", "nr": 5, "url": _EV + "7532111244413848850", "views": 562000, "date": "2025-07-28",
+     "at": 7.5, "duration": 12.2, "text": "Langer Flur mit Laptop",
+     "eigen": {"t_start": 2.0, "t_end": 9.1, "anchor": [800, 1285], "s0": 0.8, "g_far": 0.9, "g_near": 1.0, "sat_far": 0.9,
+               "halten": True}},
+    {"id": "eigen-7473109852727004424", "nr": 6, "url": _EV + "7473109852727004424", "views": 12900000, "date": "2025-02-19",
+     "at": 3.1, "duration": 7.8, "text": "Landstraße nach dem Lkw",
+     "eigen": {"t_start": 19.9, "t_end": 22.6, "anchor": [470, 1105], "s0": 0.8, "g_far": 0.75, "g_near": 0.95, "sat_far": 0.75,
+               "halten": True}},
 ]
 
 COLLECTIONS = [

@@ -10,10 +10,15 @@
 Reaktionen kommen aus der Facecam-Sammlung (facefind): Clips mit
   "jumpscare": {"schrei": 7.92, "ton_ab": 7.74, "zucken": 8.15, "ab": 0.0, "ende": 9.37, "ruhig": [0.1, 7.0]}
 (Sekunden im Clip): Schrei-Einsatz, ab wann sein Ton laeuft, Zucken, erster brauchbarer Moment, Ende, ruhiger Teil.
-Reicht der Vorlauf eines Clips fuer ein langes Meme nicht, laeuft der ruhige Anfang vorher hin und zurueck (Ping-Pong).
+Reicht der Vorlauf eines Clips fuer ein langes Meme nicht, wartet er im ruhigen Stueck ab "ab": das laeuft vor und
+zurueck, aber nicht stur hin und her, sondern mit wechselnden Laengen und kurzen Haltepunkten an den Wenden - so faellt
+das Loopen nicht auf ("so unauffaellig wie moeglich").
+"clown_ton": true = im Ton der Reaktion hoert man den Clown aus dem Stream - die kommt nur unter Clown-Memes
+(meme "clown": true), unter Spinnen & Co. nimmt der Plan eine Reaktion ohne Clown-Ton.
 """
 import base64
 import os
+import random
 import shutil
 import subprocess
 import tempfile
@@ -380,14 +385,15 @@ def _reaction(it, js, guessed=False):
     ende = min(dur, _f(js.get("ende"), schrei + TAIL_MAX))
     ruhig = js.get("ruhig") if isinstance(js.get("ruhig"), (list, tuple)) and len(js.get("ruhig")) == 2 else None
     calm_end = _f(ruhig[1], ab + 3.0) if ruhig else ab + 6.0
-    calm_end = min(calm_end, schrei - 0.3)
+    calm_end = min(calm_end, schrei - 0.15)
     if calm_end - ab < 0.5:
         calm_end = min(schrei - 0.1, ab + 0.5)
     return {"id": it["id"], "path": path, "name": it.get("name") or os.path.splitext(os.path.basename(path))[0],
             "thumb": it.get("thumb"), "w": w, "h": h, "dur": dur, "schrei": schrei,
             "ton_ab": min(schrei, max(ab, _f(js.get("ton_ab"), schrei - 0.05))),
             "zucken": _f(js.get("zucken"), schrei + 0.25), "ab": ab, "ende": max(schrei + 0.4, ende),
-            "calm_end": calm_end, "lead": schrei - ab, "guessed": guessed, "stars": int(_f(it.get("stars"), 2))}
+            "calm_end": calm_end, "lead": schrei - ab, "guessed": guessed, "stars": int(_f(it.get("stars"), 2)),
+            "clown_ton": bool(js.get("clown_ton"))}
 
 
 def reactions(lib_items):
@@ -431,14 +437,17 @@ def plan(memes_in, reacts, pick=None, start=0):
         if chosen:
             assign[i] = chosen
             continue
+        pool = order
+        if memes_in[i].get("clown") is False:                     # Spinne & Co.: kein Clown im Ton der Reaktion
+            pool = [x for x in order if not x.get("clown_ton")] or order
 
         def cost(x, need=needs[i]):
             fill = max(0.0, need - x["lead"])
-            turns = fill / max(0.5, x["calm_end"] - x["ab"])      # wie oft das ruhige Stueck hin und her laeuft
+            turns = fill / max(0.5, x["calm_end"] - x["ab"])      # wie oft das ruhige Stueck durchlaufen wird
             # doppelt in einem Video ist besser als ein kurzes Stueck zwanzigmal hin und her
-            return (0.5 * fill + 0.6 * max(0.0, turns - 1.0) + 3.0 * (top - x["stars"]) + 1.5 * rank[x["id"]]
+            return (0.5 * fill + 0.3 * max(0.0, turns - 1.0) + 3.0 * (top - x["stars"]) + 1.5 * rank[x["id"]]
                     + (12.0 if x["id"] in used else 0.0))
-        r = min(order, key=cost)
+        r = min(pool, key=cost)
         used.add(r["id"])
         assign[i] = r
     segs = []
@@ -493,35 +502,73 @@ def _ff(ff, args, timeout=600):
     return r
 
 
+WALK_MAX = 2.5        # so viel vom ruhigen Stueck nimmt das Warten hoechstens (der Rest liegt meist weit weg)
+WALK_MIN_RUN = 0.35   # so lange laeuft er mindestens in eine Richtung
+WALK_HOLD = 2         # Bilder Stillstand an einer Wende (wirkt wie ein natuerliches Innehalten)
+
+
+def _walk(n_frames, n_src, seed):
+    """Bildfolge (Indizes 0..n_src-1) fuer n_frames Bilder Warten, die mit ..., 2, 1 endet - danach laeuft der Clip ab
+    Bild 0 vorwaerts weiter. Vor und zurueck mit wechselnden Laengen und kurzen Haltepunkten statt fester Schleife."""
+    rnd = random.Random(seed)
+    if n_src < 3:
+        return [0] * n_frames
+    out, cur, step, run = [0] * WALK_HOLD, 1, 1, 0   # rueckwaerts gebaut: Halt bei Bild 0, dann weg - am Ende umgedreht
+    min_run = max(2, int(WALK_MIN_RUN * FPS))
+    while len(out) < n_frames:
+        out.append(cur)
+        run += 1
+        nxt = cur + step
+        at_edge = nxt < 0 or nxt >= n_src
+        # Wende: am Rand immer, sonst mit wachsender Wahrscheinlichkeit, je laenger er schon in eine Richtung laeuft
+        turn = at_edge or (run >= min_run and rnd.random() < 0.012 * (run - min_run + 1))
+        if turn:
+            for _ in range(WALK_HOLD):
+                if len(out) < n_frames:
+                    out.append(cur)
+            step, run = -step, 0
+            nxt = cur + step
+            if nxt < 0 or nxt >= n_src:
+                nxt = cur
+        cur = nxt
+    return out[:n_frames][::-1]
+
+
 def _filler(ff, r, need, tmp, tag):
-    """need Sekunden vor dem Clip-Start r["ab"]: der ruhige Anfang hin und zurueck, endet genau im Bild bei ab."""
+    """need Sekunden vor dem Clip-Start r["ab"]: er wartet im ruhigen Stueck ab ab (vor und zurueck mit wechselnden
+    Laengen und kurzen Haltepunkten) und kommt genau bei ab an - dann laeuft der Clip vorwaerts weiter."""
     a = r["ab"]
-    L = max(0.5, r["calm_end"] - a)
+    L = max(0.5, min(r["calm_end"] - a, WALK_MAX))
     vf = ",".join(_cam_filter(r["w"], r["h"]) + [f"fps={FPS}", "setsar=1", "format=yuv420p"])
-    fwd = os.path.join(tmp, f"{tag}_fwd.mkv")
-    _ff(ff, ["-ss", f"{a:.3f}", "-t", f"{L:.3f}", "-i", r["path"], "-an", "-vf", vf, *INTER, fwd])
-    L = finish.probe(fwd).get("duration") or L
-    # rueckwaerts in Stuecken zu einer Sekunde - sonst haelt ffmpeg alle Bilder im Speicher
-    parts, k = [], 0
-    while k < L - 1e-3:
-        p = os.path.join(tmp, f"{tag}_r{k:03d}.mkv")
-        _ff(ff, ["-ss", f"{k:.3f}", "-t", f"{min(1.0, L - k):.3f}", "-i", fwd, "-an", "-vf", "reverse", *INTER, p])
-        parts.append(p)
-        k += 1
-    rev = parts[::-1]                    # zusammen: vom Ende des ruhigen Teils zurueck bis ab
-    seq, total, back = [], 0.0, True     # ... vor, zurueck | Clip ab a
-    while total < need + 0.05:
-        seq = (rev if back else [fwd]) + seq
-        total += L
-        back = not back
-    lst = os.path.join(tmp, f"{tag}_list.txt")
-    with open(lst, "w", encoding="utf-8") as f:
-        for p in seq:
-            f.write("file '" + p.replace("\\", "/").replace("'", "'\\''") + "'\n")
-    joined = os.path.join(tmp, f"{tag}_joined.mkv")
-    _ff(ff, ["-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", joined])
+    src = os.path.join(tmp, f"{tag}_calm.mkv")
+    _ff(ff, ["-ss", f"{a:.3f}", "-t", f"{L:.3f}", "-i", r["path"], "-an", "-vf", vf, *INTER, src])
+    n_frames = max(1, int(round(need * FPS)))
+    # das ruhige Stueck als Bilder (in Haeppchen gepackt, damit es nicht zu viel Speicher braucht)
+    r_dec = subprocess.run([ff, "-hide_banner", "-v", "error", "-i", src, "-f", "rawvideo", "-pix_fmt", "yuv420p", "-"],
+                           capture_output=True, creationflags=NO_WINDOW, env=clean_env(), timeout=300)
+    fsize = W * CAM_H * 3 // 2
+    raw = r_dec.stdout
+    n_src = len(raw) // fsize
+    if r_dec.returncode != 0 or n_src < 1:
+        raise JumpscareError("ruhiges Stueck nicht lesbar")
+    seed = int(round(need * 1000)) * 31 + sum(ord(c) for c in str(r.get("id")))
+    seq = _walk(n_frames, n_src, seed)
     out = os.path.join(tmp, f"{tag}_filler.mkv")
-    _ff(ff, ["-ss", f"{max(0.0, total - need):.3f}", "-i", joined, "-t", f"{need:.3f}", "-an", *INTER, out])
+    proc = subprocess.Popen([ff, "-hide_banner", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "yuv420p",
+                             "-s", f"{W}x{CAM_H}", "-r", str(FPS), "-i", "-", "-an", *INTER, out],
+                            stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW, env=clean_env())
+    try:
+        mv = memoryview(raw)
+        for k in seq:
+            proc.stdin.write(mv[k * fsize:(k + 1) * fsize])
+    finally:
+        try:
+            proc.stdin.close()
+        except OSError:
+            pass
+        proc.wait()
+    if proc.returncode != 0 or not os.path.isfile(out):
+        raise JumpscareError("Warten konnte nicht geschrieben werden")
     return out
 
 

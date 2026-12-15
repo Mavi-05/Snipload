@@ -741,4 +741,20 @@ KEYS = [
     'Original scene in the browser',  # 738
     'The scene comes from another jumpscare video – Snipload puts the clown in itself.',  # 739
     'The clown video is ready',  # 740
+    'Sending to After Effects …',  # 741
+    'After Effects is rendering …',  # 742
+    'Waiting for After Effects …',  # 743
+    "Couldn't send it to After Effects.",  # 744
+    'After Effects: {error}',  # 745
+    "After Effects didn't take the job – is it open, with your project?",  # 746
+    'After Effects took too long.',  # 747
+    'Enter a title first.',  # 748
+    'Title',  # 749
+    'Finish in After Effects',  # 750
+    'Puts the video into your After Effects template, sets this title and renders.',  # 751
+    'Done in After Effects: {name}',  # 752
+    'Your short is ready',  # 753
+    'Only import',  # 754
+    "After Effects wasn't found on this PC.",  # 755
+    'Other title',  # 756
 ]

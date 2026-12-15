@@ -13,7 +13,9 @@ Die Szene steht in der Meme-Liste ("eigen"):
    "anchor": [520, 870],                da taucht der Clown auf (Mitte unten, im 1080x1920-Bild)
    "s0": 0.8,                           Groesse ganz am Anfang (1 = wie im Clown-Video)
    "g_far": 0.5, "g_near": 0.85,        Helligkeit hinten / vorne (dunkle Szenen: kleiner)
-   "sat_far": 0.7}                      Farbe hinten (1 = unveraendert)
+   "sat_far": 0.7,                      Farbe hinten (1 = unveraendert)
+   "halten": true}                      liegt der Horizont der Szene viel tiefer als im Clown-Video (langer Flur, Strasse):
+                                        den Versatz halten, bis der Clown gross ist - sonst "fliegt" er beim Naeherkommen hoch
 Waehrend der Clown rennt, steht die Szene still (sonst taucht das Original-Monster auf).
 """
 import json
@@ -61,7 +63,7 @@ def clean_scene(raw):
         return None
     return {"t_start": t0, "t_end": t1, "anchor": [ax, ay], "s0": _num(raw.get("s0"), 0.2, 3.0, 1.0),
             "g_far": _num(raw.get("g_far"), 0.2, 1.5, 1.0), "g_near": _num(raw.get("g_near"), 0.2, 1.5, 1.0),
-            "sat_far": _num(raw.get("sat_far"), 0.0, 1.5, 1.0)}
+            "sat_far": _num(raw.get("sat_far"), 0.0, 1.5, 1.0), "halten": bool(raw.get("halten"))}
 
 
 def assets():
@@ -151,6 +153,14 @@ def _composite(bg, spr, M, grade, sat):
     return np.clip(out, 0, 255).astype(np.uint8)
 
 
+HALTEN_BIS, HALTEN_WEG = 540.0, 1250.0      # Clown-Hoehe (px): bis hier voller Versatz, ab hier wie im Clown-Video
+
+
+def _halten(h):
+    """Anteil des Versatzes bei Clown-Hoehe h (nur mit "halten"): erst ganz, dann schnell weg."""
+    return min(1.0, max(0.0, (HALTEN_WEG - h) / (HALTEN_WEG - HALTEN_BIS)))
+
+
 def build(scene_path, scene, out_path, progress=None, cancelled=None):
     """Szene + Clown + Nachbild -> out_path (1080x1920, 30 fps, H.264/AAC). -> {"cut": Sekunde, in der Evan kommt,
     "duration": Laenge}. scene: geprueft (clean_scene)."""
@@ -203,7 +213,7 @@ def build(scene_path, scene, out_path, progress=None, cancelled=None):
             for im, x, y, anc, h in sprites:
                 w = h0 / h                              # 1 = weit weg, gegen 0 = ganz nah
                 s = 1.0 + (scene["s0"] - 1.0) * w
-                o = o0 * w
+                o = o0 * (_halten(h) if scene.get("halten") else w)
                 M = np.array([[s, 0, s * x + (1 - s) * anc[0] + o[0]],
                               [0, s, s * y + (1 - s) * anc[1] + o[1]]], np.float32)
                 grade = scene["g_near"] + (scene["g_far"] - scene["g_near"]) * w

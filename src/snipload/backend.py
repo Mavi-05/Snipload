@@ -15,8 +15,8 @@ import time
 import uuid
 import webbrowser
 
-from . import (APP, autoclips, captions, chat, editors, eigenclown, facecam, facefind, finish, i18n, jumpscare, memes,
-               pastshorts, search, suggestions, tools, updater, upscale)
+from . import (APP, aefertig, autoclips, captions, chat, editors, eigenclown, facecam, facefind, finish, i18n, jumpscare,
+               memes, pastshorts, search, suggestions, tools, updater, upscale)
 from .i18n import _
 from .jobs import Job, JobQueue
 from .server import ApiError
@@ -1157,7 +1157,9 @@ class Backend:
                     mo = jumpscare.moment(path, it.get("at"), it.get("duration"))
                 except jumpscare.JumpscareError as ex:
                     raise ApiError(_("No jumpscare found in {name}.").format(name=name) + f" ({ex})")
-                mlist.append({"id": it["id"], "path": path, "cut": mo["cut"], "how": mo["how"],
+                # Clown-Memes (Evans Clown, eigene Clowns): da darf man im Ton der Reaktion auch den Clown hoeren
+                is_clown = coll.get("id") in ("evantan-clown", "eigener-clown") or "clown" in str(coll.get("title") or "").lower()
+                mlist.append({"id": it["id"], "path": path, "cut": mo["cut"], "how": mo["how"], "clown": is_clown,
                               "label": f"{coll.get('prefix') or 'Meme'} {int(it.get('rank') or 0):02d}"})
             segs, nxt = jumpscare.plan(mlist, reacts, pick=pick, start=int(self.cfg.get("jumpscare_next") or 0))
             base = os.path.dirname(memes.download_folder(self.cfg, items[0][0]))
@@ -1179,12 +1181,83 @@ class Backend:
                 memes.set_state(it["id"], "used")
             if self.server:
                 self.server.allow(folder)
+            texts = [it.get("text") or "" for _c, it in items]
+            titles = aefertig.vorschlaege(texts, any(m["clown"] for m in mlist), self.cfg.get("ae_titles") or [])
             return {"file": out, "url": self.media(out), "folder": folder, "duration": res["duration"],
-                    "name": os.path.basename(out),
+                    "name": os.path.basename(out), "titles": titles[:12], "ae": self._ae_ready(),
                     "parts": [{"id": s["meme"]["id"], "label": s["meme"]["label"], "cut": s["meme"]["cut"],
                                "how": s["meme"]["how"], "reaction": s["react"]["name"], "seconds": s["d"],
                                "filler": s["filler"]} for s in segs]}
         return self.task("meme_render", work, _("Cutting the video …"))
+
+    # ---------------------------------------------------------------- In After Effects fertig machen (Titel + Rendern)
+    def _ae_exe(self):
+        ed = next((e for e in self._editors() if e["kind"] == "aftereffects"), None)
+        return ed["path"] if ed else None
+
+    def _ae_ready(self):
+        return bool(aefertig.bridge_aktiv() or self._ae_exe())
+
+    def api_meme_ae(self, file, title):
+        """Fertiges Video in deiner After-Effects-Vorlage fertig machen: Video tauschen, Titel setzen, rendern."""
+        if not file or not os.path.isfile(file):
+            raise ApiError(_("File no longer exists"))
+        title = re.sub(r"\s+", " ", str(title or "")).strip()
+        if not title:
+            raise ApiError(_("Enter a title first."))
+        exe = self._ae_exe()
+        if not exe and not aefertig.bridge_aktiv():
+            raise ApiError(_("After Effects wasn't found on this PC."))
+
+        def work(t):
+            aefertig.aufraeumen()
+            t.set(0.03, _("Sending to After Effects …"))
+            try:
+                job = aefertig.auftrag(file, title, exe, self.cfg.get("ae_template"), self.cfg.get("ae_template_comp"))
+            except (aefertig.AeError, OSError) as ex:
+                raise ApiError(_("Couldn't send it to After Effects.") + f" ({ex})")
+            t0 = time.time()
+            took = None                         # seit wann After Effects den Auftrag hat
+            wait = 45.0 if job["weg"] == "bridge" else 180.0
+            while True:
+                res = aefertig.ergebnis(job)
+                if res and not res.get("laeuft"):
+                    break
+                now = time.time()
+                if res and took is None:
+                    took = now
+                if t.cancelled or (took is None and now - t0 > wait):
+                    if took is None and job["weg"] == "bridge":
+                        try:
+                            os.remove(job["skript"])        # noch nicht angenommen: nicht spaeter doch noch rendern
+                        except OSError:
+                            pass
+                    if t.cancelled:
+                        raise ApiError(_("Cancelled"))
+                    raise ApiError(_("After Effects didn't take the job – is it open, with your project?"))
+                if took is not None and now - took > 1800:
+                    raise ApiError(_("After Effects took too long."))
+                if took is None:
+                    t.set(0.03 + 0.1 * min(1.0, (now - t0) / wait), _("Waiting for After Effects …"))
+                else:
+                    t.set(min(0.95, 0.15 + 0.8 * (1 - 1 / (1 + (now - took) / 20.0))), _("After Effects is rendering …"))
+                time.sleep(0.4)
+            if not res.get("ok"):
+                raise ApiError(_("After Effects: {error}").format(error=res.get("fehler") or "?"))
+            out = res.get("file") or ""
+            if not os.path.isfile(out):
+                raise ApiError(_("After Effects: {error}").format(error=out or "?"))
+            aefertig.merken(self.cfg, title)
+            if res.get("vorlage_datei"):
+                self.cfg["ae_template"] = res["vorlage_datei"]
+            if res.get("vorlage_komp"):
+                self.cfg["ae_template_comp"] = res["vorlage_komp"]
+            self.save()
+            if self.server:
+                self.server.allow(os.path.dirname(out))
+            return {"file": out, "url": self.media(out), "name": os.path.basename(out), "folder": os.path.dirname(out),
+                    "title": title}
+        return self.task("meme_ae", work, _("Sending to After Effects …"))
 
     # ================================================================ Facecams (passende Reaktion zum Meme)
     def _facecam_lib(self):

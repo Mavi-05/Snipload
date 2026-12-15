@@ -1,0 +1,364 @@
+"""Fertiges Video in After Effects fertig machen - wie von Hand: in deiner Vorlage (Komp mit dem @donutclipsz-
+Wasserzeichen, einer Titel-Textebene und einer Videoebene) das Video tauschen, den Titel setzen und rendern.
+
+Weg zu After Effects:
+  1. Laeuft dort die Datei-Bridge (Dokumente\\Claude-AE, Lebenszeichen outbox\\heartbeat.txt), kommt der Auftrag in
+     deren inbox - das ist erprobt und braucht nichts weiter.
+  2. Sonst per AfterFX.exe -r (nutzt das offene After Effects, startet es zur Not - dann wird die zuletzt benutzte
+     Vorlage geoeffnet, falls kein Projekt offen ist).
+Das Skript schreibt sein Ergebnis selbst nach %APPDATA%\\Snipload\\ae\\<auftrag>.txt.
+
+Die Vorlage bleibt unangetastet: Snipload macht eine Kopie der Komp (Projektordner "Snipload Shorts"), speichert das
+Projekt nicht und rendert dorthin, wohin du zuletzt aus After Effects gerendert hast (sonst neben das Video).
+Dateiname = Titel.
+
+Titel: deine eigenen von @donutclipsz (mit Aufrufen, Stand 15.12.2026); kuerzlich benutzte kommen nach hinten.
+"""
+import json
+import os
+import re
+import time
+import uuid
+
+from .util import config_dir
+
+# Deine Jumpscare-Titel, beste zuerst (Aufrufe auf YouTube)
+TITEL = [
+    ("bro was clueless...", 15_000_000),
+    ("Bro had no idea...", 13_000_000),
+    ("Bro had no clue...", 9_900_000),
+    ("Bro was so clueless...", 8_200_000),
+    ("That was unexpected...", 2_000_000),
+    ("Bro had zero clue...", 1_400_000),
+    ("He was so clueless...", 699_269),
+    ("He had no idea...", 475_430),
+    ("He had no clue...", 118_918),
+    ("What just happened...", 53_673),
+]
+NICHT_ANGST = "bro im not scared of {}..."      # dein Spinnen-Titel (893.192 Aufrufe) - passt auf jedes Tier
+
+# Tier im Meme-Text (deutsch) -> englisch, Mehrzahl
+TIERE = [
+    (r"vogelspinne|spinne", "spiders"), (r"kobra|schlange|python|natter", "snakes"), (r"kr[oö]te", "toads"),
+    (r"frosch|fr[oö]sche", "frogs"), (r"krabbe|krebs", "crabs"), (r"gecko", "geckos"), (r"eidechse|echse", "lizards"),
+    (r"kakerlake|schabe", "cockroaches"), (r"biene|wespe|hornisse", "bees"), (r"skorpion", "scorpions"),
+    (r"ratte", "rats"), (r"maus|m[aä]use", "mice"), (r"wurm|w[uü]rmer", "worms"), (r"puppe", "dolls"),
+    (r"hai\b|haifisch", "sharks"), (r"fisch", "fish"), (r"krokodil|alligator", "crocodiles"), (r"clown", "clowns"),
+]
+VORLAGE_KOMP = "he did nothing wrong"
+ORDNER_PROJEKT = "Snipload Shorts"
+MAX_BREITE = 960                                 # Titel hoechstens so breit (Pixel), sonst etwas kleinere Schrift
+
+
+class AeError(Exception):
+    pass
+
+
+# ================================================================ Titel
+def tier(texts):
+    """Erstes Tier in den Meme-Texten -> englische Mehrzahl oder None."""
+    for text in texts or []:
+        low = str(text or "").lower()
+        for pat, en in TIERE:
+            if re.search(pat, low):
+                return en
+    return None
+
+
+def vorschlaege(texts, clown, zuletzt=()):
+    """Titelvorschlaege in deinem Stil - der erste ist der beste. Kuerzlich benutzte (zuletzt) kommen nach hinten."""
+    out = []
+    t = tier(texts)
+    if not clown and t and t != "clowns":
+        out.append(NICHT_ANGST.format(t))
+    out += [x for x, _ in TITEL]
+    if clown:
+        out.append(NICHT_ANGST.format("clowns"))
+    seen, uniq = set(), []
+    for x in out:
+        if x.lower() not in seen:
+            seen.add(x.lower())
+            uniq.append(x)
+    recent = [str(x).strip().lower() for x in list(zuletzt or [])[-6:]]
+    fresh = [x for x in uniq if x.lower() not in recent]
+    return fresh + [x for x in uniq if x.lower() in recent]
+
+
+def merken(cfg, titel, max_n=30):
+    """Benutzten Titel merken (fuer die Reihenfolge der naechsten Vorschlaege)."""
+    lst = [x for x in (cfg.get("ae_titles") or []) if isinstance(x, str)]
+    lst.append(titel)
+    cfg["ae_titles"] = lst[-max_n:]
+
+
+def dateiname(titel):
+    """Titel -> Dateiname ohne Endung (nur Buchstaben, Ziffern, Leerzeichen, . _ -)."""
+    s = re.sub(r"[^\w .\-]+", "", str(titel or ""), flags=re.UNICODE)
+    s = re.sub(r"\s+", " ", s).strip().rstrip(". ").strip()
+    return s[:80] or "Short"
+
+
+# ================================================================ Weg zu After Effects
+def bridge_ordner():
+    """Ordner der Datei-Bridge (Dokumente\\Claude-AE) oder None."""
+    home = os.path.expanduser("~")
+    for docs in (os.path.join(home, "Documents"), os.path.join(home, "OneDrive", "Documents"),
+                 os.path.join(home, "OneDrive", "Dokumente"), os.path.join(home, "Dokumente")):
+        d = os.path.join(docs, "Claude-AE")
+        if os.path.isdir(os.path.join(d, "inbox")):
+            return d
+    return None
+
+
+def bridge_aktiv(max_alter=20.0):
+    """Laeuft die Bridge gerade in After Effects (Lebenszeichen juenger als max_alter Sekunden)?"""
+    d = bridge_ordner()
+    if not d:
+        return False
+    try:
+        return time.time() - os.path.getmtime(os.path.join(d, "outbox", "heartbeat.txt")) < max_alter
+    except OSError:
+        return False
+
+
+def ordner():
+    d = os.path.join(config_dir(), "ae")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def skript(video, titel, name, ergebnis, vorlage_datei=None, vorlage_komp=None, ziel_ordner=None):
+    """Das After-Effects-Skript fuer einen Auftrag."""
+    args = {"video": os.path.abspath(video).replace("\\", "/"), "titel": titel, "name": name,
+            "ergebnis": ergebnis.replace("\\", "/"), "vorlage_datei": (vorlage_datei or "").replace("\\", "/"),
+            "vorlage_komp": vorlage_komp or VORLAGE_KOMP, "ziel_ordner": (ziel_ordner or "").replace("\\", "/"),
+            "projektordner": ORDNER_PROJEKT, "max_breite": MAX_BREITE}
+    return JSX.replace("__ARGS__", json.dumps(args, ensure_ascii=True))
+
+
+def auftrag(video, titel, ae_exe=None, vorlage_datei=None, vorlage_komp=None, ziel_ordner=None, start=None):
+    """Auftrag an After Effects schicken -> {"id", "ergebnis", "weg", "skript"}. start(exe, args) startet AfterFX."""
+    if not video or not os.path.isfile(video):
+        raise AeError("Video fehlt")
+    titel = re.sub(r"\s+", " ", str(titel or "")).strip()
+    if not titel:
+        raise AeError("Titel fehlt")
+    jid = time.strftime("%Y%m%d_%H%M%S") + "_" + uuid.uuid4().hex[:6]
+    erg = os.path.join(ordner(), f"auftrag_{jid}.txt")
+    src = skript(video, titel, dateiname(titel), erg, vorlage_datei, vorlage_komp, ziel_ordner)
+    weg = None
+    bd = bridge_ordner()
+    if bd and bridge_aktiv():
+        p = os.path.join(bd, "inbox", f"snipload_{jid}.jsx")
+        with open(p + ".tmp", "w", encoding="utf-8") as f:
+            f.write(src)
+        os.replace(p + ".tmp", p)
+        weg = "bridge"
+    elif ae_exe and os.path.isfile(ae_exe):
+        p = os.path.join(ordner(), f"auftrag_{jid}.jsx")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(src)
+        if start is None:
+            from .editors import _start as start
+        start(ae_exe, ["-r", p])
+        weg = "afterfx"
+    else:
+        raise AeError("After Effects nicht gefunden")
+    return {"id": jid, "ergebnis": erg, "weg": weg, "skript": p}
+
+
+def ergebnis(a):
+    """Stand eines Auftrags -> None (noch nicht angenommen), {"laeuft": True, ...} (After Effects arbeitet) oder
+    {"ok": True/False, "file", "fehler", ...} (fertig)."""
+    try:
+        with open(a["ergebnis"], encoding="utf-8") as f:
+            txt = f.read()
+    except OSError:
+        return None
+    lines = txt.replace("\r", "").split("\n")
+    if not lines or lines[0] not in ("OK", "FEHLER", "LAEUFT"):
+        return None
+    out = {"ok": lines[0] == "OK", "laeuft": lines[0] == "LAEUFT"}
+    if lines[0] != "FEHLER":
+        for ln in lines[1:]:
+            if "=" in ln:
+                k, v = ln.split("=", 1)
+                out[k.strip()] = v.strip()
+    else:
+        out["fehler"] = "\n".join(lines[1:]).strip() or "unbekannt"
+    return out
+
+
+def aufraeumen(max_alter=7 * 86400):
+    """Alte Auftragsdateien loeschen (einzeln, nur unsere)."""
+    d = ordner()
+    now = time.time()
+    try:
+        names = os.listdir(d)
+    except OSError:
+        return
+    for n in names:
+        if not n.startswith("auftrag_"):
+            continue
+        p = os.path.join(d, n)
+        try:
+            if now - os.path.getmtime(p) > max_alter:
+                os.remove(p)
+        except OSError:
+            pass
+
+
+# ================================================================ Das Skript (ExtendScript, ES3)
+JSX = r"""// Snipload: Short in deiner After-Effects-Vorlage fertig machen (Video tauschen, Titel setzen, rendern)
+(function () {
+    var A = __ARGS__;
+    function schreib(s) {
+        try {
+            var f = new File(A.ergebnis);
+            if (f.parent && !f.parent.exists) f.parent.create();
+            f.encoding = "UTF-8";
+            f.lineFeed = "Unix";
+            if (f.open("w")) { f.write(s); f.close(); }
+        } catch (e) {}
+        return s;
+    }
+    function istText(L) { return L instanceof TextLayer; }
+    function textVon(L) { try { return L.property("Source Text").value.text; } catch (e) { return ""; } }
+    function hatWz(c) {
+        for (var k = 1; k <= c.numLayers; k++) if (istText(c.layer(k)) && textVon(c.layer(k)).charAt(0) == "@") return true;
+        return false;
+    }
+    function eigeneKopie(c) {
+        try { var n = c.parentFolder ? c.parentFolder.name : ""; return n == A.projektordner || n == "Claude Shorts"; } catch (e) { return false; }
+    }
+    function vorlageSuchen(p) {
+        var i, it;
+        for (i = 1; i <= p.numItems; i++) { it = p.item(i); if (it instanceof CompItem && it.name == A.vorlage_komp && !eigeneKopie(it)) return it; }
+        it = p.activeItem;
+        if (it instanceof CompItem && !eigeneKopie(it) && hatWz(it)) return it;
+        for (i = 1; i <= p.numItems; i++) { it = p.item(i); if (it instanceof CompItem && !eigeneKopie(it) && hatWz(it)) return it; }
+        return null;
+    }
+    function q(s) { return '"' + String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"'; }
+    // Waechter fuer das Rendern im Hintergrund: laeuft jede Sekunde, meldet das Ende und beendet sich dann selbst
+    function waechter(ziel, erg, key) {
+        var E = new File(erg), F = new File(ziel), s = "";
+        function stop() { try { app.cancelTask($.global[key]); } catch (x) {} }
+        try { E.encoding = "UTF-8"; if (E.open("r")) { s = E.read(); E.close(); } } catch (x0) {}
+        if (s.indexOf("LAEUFT") != 0) { stop(); return; }
+        var rq = app.project.renderQueue;
+        if (rq.rendering) return;
+        var it = null, i;
+        for (i = rq.numItems; i >= 1; i--) { try { if (rq.item(i).outputModule(1).file.fsName == F.fsName) { it = rq.item(i); break; } } catch (x1) {} }
+        var stt = it ? it.status : -1;
+        if (stt == RQItemStatus.QUEUED || stt == RQItemStatus.RENDERING || stt == RQItemStatus.WILL_CONTINUE) return;
+        var out;
+        if (stt == RQItemStatus.DONE && F.exists && F.length > 0) out = "OK" + s.substring(6) + "\nsize=" + F.length;
+        else out = "FEHLER\n" + (stt == RQItemStatus.USER_STOPPED ? "Rendern abgebrochen." : "After Effects hat nicht gerendert (Status " + stt + ").");
+        try { E.encoding = "UTF-8"; E.lineFeed = "Unix"; if (E.open("w")) { E.write(out); E.close(); } } catch (x2) {}
+        stop();
+    }
+    function lauf() {
+        var p = app.project, i, j;
+        if (p && p.renderQueue.rendering) return "FEHLER\nAfter Effects rendert gerade noch etwas - gleich nochmal versuchen.";
+        schreib("LAEUFT");
+        var tpl = p ? vorlageSuchen(p) : null;
+        if (!tpl && A.vorlage_datei && (!p || (p.numItems == 0 && !p.dirty))) {
+            var vf0 = new File(A.vorlage_datei);
+            if (vf0.exists) { app.open(vf0); p = app.project; tpl = vorlageSuchen(p); }
+        }
+        if (!tpl) return "FEHLER\nKeine Vorlage offen - oeffne in After Effects dein Projekt mit der Short-Vorlage (Komp mit @donutclipsz).";
+        var vf = new File(A.video);
+        if (!vf.exists) return "FEHLER\nVideo nicht gefunden: " + A.video;
+
+        var ordner = null;
+        for (i = 1; i <= p.numItems; i++) if (p.item(i) instanceof FolderItem && p.item(i).name == A.projektordner) ordner = p.item(i);
+        if (!ordner) ordner = p.items.addFolder(A.projektordner);
+
+        var foot = p.importFile(new ImportOptions(vf));
+        foot.parentFolder = ordner;
+        var c = tpl.duplicate();
+        try { c.name = A.titel; } catch (eN) { try { c.name = A.titel.substring(0, 31); } catch (eN2) {} }
+        c.parentFolder = ordner;
+        var fps = c.frameRate;
+        var laenge = Math.floor(foot.duration * fps + 0.0005) / fps;
+        if (c.duration < laenge + 1) c.duration = Math.ceil(laenge + 1);
+
+        var titel = null, wz = null, vid = null;
+        for (j = 1; j <= c.numLayers; j++) {
+            var L = c.layer(j);
+            if (istText(L)) { if (textVon(L).charAt(0) == "@") wz = L; else if (!titel) titel = L; }
+            else if (!vid && L.source instanceof FootageItem && L.source.hasVideo && !L.source.mainSource.isStill) vid = L;
+        }
+        if (!titel || !vid) { c.remove(); foot.remove(); return "FEHLER\nIn der Vorlage fehlt die Titel- oder die Videoebene."; }
+
+        vid.replaceSource(foot, false);
+        vid.startTime = 0;
+        vid.inPoint = 0;
+        vid.outPoint = laenge;
+        c.workAreaStart = 0;
+        c.workAreaDuration = laenge;
+        if (wz && wz.outPoint < laenge) wz.outPoint = c.duration;
+        if (titel.outPoint < laenge) titel.outPoint = c.duration;
+
+        var st = titel.property("Source Text");
+        var td = st.value;
+        var groesse = td.fontSize;
+        td.text = A.titel;
+        st.setValue(td);
+        var tz = Math.max(titel.inPoint, 0.5);
+        var r = titel.sourceRectAtTime(tz, false);
+        if (r.width > A.max_breite) {
+            td = st.value;
+            td.fontSize = Math.floor(groesse * A.max_breite / r.width);
+            st.setValue(td);
+            r = titel.sourceRectAtTime(tz, false);
+        }
+
+        var rq = p.renderQueue, alt = null, zielOrdner = null;
+        for (i = rq.numItems; i >= 1; i--) {
+            try {
+                var of = rq.item(i).outputModule(1).file;
+                if (!alt) alt = rq.item(i);
+                if (of && of.parent && of.parent.exists) { zielOrdner = of.parent; break; }
+            } catch (e0) {}
+        }
+        if (A.ziel_ordner) { var zo = new Folder(A.ziel_ordner); if (zo.exists || zo.create()) zielOrdner = zo; }
+        if (!zielOrdner) zielOrdner = vf.parent;
+        for (i = 1; i <= rq.numItems; i++) if (rq.item(i).status == RQItemStatus.QUEUED) rq.item(i).render = false;
+        var it = rq.items.add(c);
+        try { if (alt) it.setSettings(alt.getSettings(GetSettingsFormat.STRING_SETTABLE)); } catch (e1) { try { it.applyTemplate("Best Settings"); } catch (e2) {} }
+        it.timeSpanStart = 0;
+        it.timeSpanDuration = laenge;
+        var om = it.outputModule(1);
+        var omName = "H.264 - Match Render Settings - 15 Mbps";
+        try { if (alt) omName = alt.outputModule(1).name; } catch (e3) {}
+        try { om.applyTemplate(omName); } catch (e4) { try { om.applyTemplate("H.264 - Match Render Settings - 15 Mbps"); } catch (e5) {} }
+        var basis = zielOrdner.fsName + "/" + A.name;
+        var ziel = new File(basis + ".mp4"), n = 2;
+        while (ziel.exists) { ziel = new File(basis + " " + n + ".mp4"); n++; }
+        om.file = ziel;
+        var info = "\nfile=" + ziel.fsName + "\nlaenge=" + laenge.toFixed(3) + "\ntitel_breite=" + Math.round(r.width) +
+            "\nschrift=" + st.value.fontSize + "\nkomp=" + c.name + "\nvorlage_komp=" + tpl.name +
+            "\nvorlage_datei=" + (p.file ? p.file.fsName : "");
+        if (typeof rq.renderAsync == "function") {
+            // im Hintergrund rendern: After Effects bleibt bedienbar (render() friert unter Windows die Oberflaeche ein)
+            var key = "sniploadAe" + new Date().getTime();
+            schreib("LAEUFT" + info);
+            $.global[key] = app.scheduleTask("(" + waechter.toString() + ")(" + q(ziel.fsName) + "," + q(A.ergebnis) + "," + q(key) + ");", 1000, true);
+            rq.renderAsync();
+            return "LAEUFT" + info;
+        }
+        rq.render();
+        var fertig = new File(ziel.fsName);
+        if (!fertig.exists || fertig.length <= 0) return "FEHLER\nAfter Effects hat nicht gerendert (Status " + it.status + ").";
+        return "OK" + info + "\nsize=" + fertig.length;
+    }
+    try {
+        return schreib(lauf());
+    } catch (e) {
+        return schreib("FEHLER\n" + e.toString() + (e.line ? " (Zeile " + e.line + ")" : ""));
+    }
+})();
+//CLAUDE_END
+"""
