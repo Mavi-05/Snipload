@@ -318,7 +318,9 @@ function guessSeconds(ids) {
     const f = findItem(id);
     if (!f) return sum;
     const [it, c] = f;
-    return sum + (it.at != null ? it.at + (c.kind === 'fake' ? 2.5 : 1.4) : (it.duration || 0));
+    // normale Clips laufen ganz (das Video endet mit dem Clip), Jumpscares kurz nach dem Knall
+    if (c.kind === 'fake') return sum + (it.duration || (it.at != null ? it.at + 2.5 : 0));
+    return sum + (it.at != null ? it.at + 1.4 : (it.duration || 0));
   }, 0);
 }
 
