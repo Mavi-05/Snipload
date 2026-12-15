@@ -757,4 +757,14 @@ KEYS = [
     'Only import',  # 754
     "After Effects wasn't found on this PC.",  # 755
     'Other title',  # 756
+    'Opened in After Effects: {name}',  # 757
+    'Opening in After Effects …',  # 758
+    'Puts the video into your template, sets the title and renders it.',  # 759
+    'Puts the video into your template with this title and opens it – you render yourself.',  # 760
+    'Both use your After Effects template with title and watermark – “Finish” renders it right away.',  # 761
+    'Other title? Change it and render again.',  # 762
+    'Render again',  # 763
+    'Straight into After Effects',  # 764
+    'If After Effects is open, every finished video goes straight into your template, gets a title and is rendered into your Videos folder.',  # 765
+    "After Effects didn't take the job. Start the bridge there once: File > Scripts > Run Script File > Documents\\Claude-AE\\claude_bridge.jsx",  # 766
 ]

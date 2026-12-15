@@ -240,3 +240,5 @@
 .mm-ae-hint { margin-top: 6px; font-size: 12px; color: var(--text-3); }
 .mm-ae-status { min-height: 18px; margin-top: 6px; font-size: 12.5px; color: var(--text-2); }
 .mm-ae-status.ok { color: var(--ok); }
+.mm-ae-status.err { color: var(--bad); }
+.mm-aeauto.on { color: var(--ok); }

@@ -10,7 +10,7 @@ Das Skript schreibt sein Ergebnis selbst nach %APPDATA%\\Snipload\\ae\\<auftrag>
 
 Die Vorlage bleibt unangetastet: Snipload macht eine Kopie der Komp (Projektordner "Snipload Shorts"), speichert das
 Projekt nicht und rendert dorthin, wohin du zuletzt aus After Effects gerendert hast (sonst neben das Video).
-Dateiname = Titel.
+Dateiname = Titel. Ohne Rendern ("In After Effects oeffnen") wird die fertige Kopie nur geoeffnet.
 
 Titel: deine eigenen von @donutclipsz (mit Aufrufen, Stand 15.12.2026); kuerzlich benutzte kommen nach hinten.
 """
@@ -127,17 +127,20 @@ def ordner():
     return d
 
 
-def skript(video, titel, name, ergebnis, vorlage_datei=None, vorlage_komp=None, ziel_ordner=None):
-    """Das After-Effects-Skript fuer einen Auftrag."""
-    args = {"video": os.path.abspath(video).replace("\\", "/"), "titel": titel, "name": name,
+def skript(video, titel, name, ergebnis, vorlage_datei=None, vorlage_komp=None, ziel_ordner=None, rendern=True):
+    """Das After-Effects-Skript fuer einen Auftrag (rendern=False: nur in der Vorlage oeffnen)."""
+    if not re.match(r"^[A-Za-z]:[\\/]", str(video)):
+        video = os.path.abspath(video)
+    args = {"video": str(video).replace("\\", "/"), "titel": titel, "name": name, "rendern": bool(rendern),
             "ergebnis": ergebnis.replace("\\", "/"), "vorlage_datei": (vorlage_datei or "").replace("\\", "/"),
             "vorlage_komp": vorlage_komp or VORLAGE_KOMP, "ziel_ordner": (ziel_ordner or "").replace("\\", "/"),
             "projektordner": ORDNER_PROJEKT, "max_breite": MAX_BREITE}
     return JSX.replace("__ARGS__", json.dumps(args, ensure_ascii=True))
 
 
-def auftrag(video, titel, ae_exe=None, vorlage_datei=None, vorlage_komp=None, ziel_ordner=None, start=None):
-    """Auftrag an After Effects schicken -> {"id", "ergebnis", "weg", "skript"}. start(exe, args) startet AfterFX."""
+def auftrag(video, titel, ae_exe=None, vorlage_datei=None, vorlage_komp=None, ziel_ordner=None, start=None, rendern=True):
+    """Auftrag an After Effects schicken -> {"id", "ergebnis", "weg", "skript"}. start(exe, args) startet AfterFX.
+    rendern=False: nur in deine Vorlage packen, Titel setzen und die Komp oeffnen."""
     if not video or not os.path.isfile(video):
         raise AeError("Video fehlt")
     titel = re.sub(r"\s+", " ", str(titel or "")).strip()
@@ -145,7 +148,7 @@ def auftrag(video, titel, ae_exe=None, vorlage_datei=None, vorlage_komp=None, zi
         raise AeError("Titel fehlt")
     jid = time.strftime("%Y%m%d_%H%M%S") + "_" + uuid.uuid4().hex[:6]
     erg = os.path.join(ordner(), f"auftrag_{jid}.txt")
-    src = skript(video, titel, dateiname(titel), erg, vorlage_datei, vorlage_komp, ziel_ordner)
+    src = skript(video, titel, dateiname(titel), erg, vorlage_datei, vorlage_komp, ziel_ordner, rendern)
     weg = None
     bd = bridge_ordner()
     if bd and bridge_aktiv():
@@ -315,6 +318,11 @@ JSX = r"""// Snipload: Short in deiner After-Effects-Vorlage fertig machen (Vide
             r = titel.sourceRectAtTime(tz, false);
         }
 
+        if (!A.rendern) {
+            try { c.openInViewer(); } catch (eV) {}
+            return "OK\ngeoeffnet=1\nkomp=" + c.name + "\ntitel_breite=" + Math.round(r.width) + "\nschrift=" + st.value.fontSize +
+                "\nvorlage_komp=" + tpl.name + "\nvorlage_datei=" + (p.file ? p.file.fsName : "");
+        }
         var rq = p.renderQueue, alt = null, zielOrdner = null;
         for (i = rq.numItems; i >= 1; i--) {
             try {

@@ -103,6 +103,7 @@ function paint() {
   const bar = h('div.mm-bar',
     colls || h('div.mm-coll', h('b', c.title), c.creator ? h('span', c.creator) : null),
     h('div.grow'),
+    aeButton(),
     reactButton(),
     Seg([['views', t('Most popular')], ['date', t('Newest')]], V.sort, v => { V.sort = v; paint(); }));
   const dest = c.download_folder ? h('div.sg-dest', icon('folder'), h('span', t('Memes are saved to {folder}', { folder: c.download_folder })),
@@ -354,6 +355,16 @@ function pickName() {
   return p ? p.name.replace(/^Jumpscare\s*-\s*/, '') : t('Alternating');
 }
 
+function aeButton() {
+  if (!V.reacts || !V.reacts.ae) return null;
+  const on = V.reacts.ae_auto !== false;
+  return Btn(t('Straight into After Effects'), { sm: true, kind: 'ghost', icon: on ? 'circle-check' : 'square', class: 'mm-aeauto' + (on ? ' on' : ''),
+    tip: t('If After Effects is open, every finished video goes straight into your template, gets a title and is rendered into your Videos folder.'),
+    onclick: async () => {
+      try { const r = await api('meme_ae_auto', { on: !on }); V.reacts.ae_auto = r.ae_auto; paint(); } catch (e) { toast(e.message, 'error'); }
+    } });
+}
+
 function reactButton() {
   if (!V.reacts || !V.reacts.reactions.length) return null;
   return Btn(t('Reaction: {name}', { name: pickName() }), { sm: true, kind: 'ghost', icon: 'scan-face', after: 'chevron-down', class: 'mm-react',
@@ -389,7 +400,7 @@ async function makeVideo(ids) {
   V.render = { ids: ids.slice(), progress: 0, label: t('Starting …'), handle };
   paint();
   try {
-    const res = await runTask('meme_render', { ids }, d => {
+    const res = await runTask('meme_render', { ids, ae: V.reacts && V.reacts.ae ? V.reacts.ae_auto !== false : false }, d => {
       if (!V.render) return;
       V.render.progress = d.progress || 0;
       if (d.label) V.render.label = d.label;
@@ -408,7 +419,8 @@ async function makeVideo(ids) {
 }
 
 function showResult(res) {
-  const video = h('video', { src: res.url, controls: true, autoplay: true, playsInline: true, preload: 'auto' });
+  const done = res.ae_done || null;          // schon in After Effects fertig gemacht (Automatik)
+  const video = h('video', { src: done ? done.url : res.url, controls: true, autoplay: true, playsInline: true, preload: 'auto' });
   const parts = res.parts || [];
   const list = parts.length > 1
     ? h('ol.mm-parts', parts.map(p => h('li', h('b', p.label), h('span', p.reaction.replace(/^Jumpscare\s*-\s*/, '')))))
@@ -418,33 +430,40 @@ function showResult(res) {
   const send = ed => api('send_to_editor', { editor: ed.id, files: [res.file] }).catch(e => toast(e.message, 'error'));
   const titles = res.titles || [];
   const canFinish = !!((res.ae || ae) && titles.length);
-  let cur = res.file;                       // was "Im Ordner zeigen" markiert (nach After Effects: der fertige Short)
+  let cur = done ? done.file : res.file;   // was "Im Ordner zeigen" markiert (nach After Effects: der fertige Short)
   let m = null;
-  let finishRow = null, finishBtn = null;
+  let finishRow = null, finishBtn = null, openBtn = null, finish = null;
   if (canFinish) {
     let idx = 0;
     const dl = h('datalist#mm-title-list', titles.map(x => h('option', { value: x })));
-    const titleIn = h('input.field.mm-title', { value: titles[0], spellcheck: false, maxLength: 80, list: 'mm-title-list',
-      'aria-label': t('Title'), onkeydown: e => { if (e.key === 'Enter') finish(); } });
-    const status = h('div.mm-ae-status');
+    const titleIn = h('input.field.mm-title', { value: done ? done.title : titles[0], spellcheck: false, maxLength: 80, list: 'mm-title-list',
+      'aria-label': t('Title'), onkeydown: e => { if (e.key === 'Enter' && finish) finish(); } });
+    const status = h('div.mm-ae-status' + (done ? '.ok' : res.ae_error ? '.err' : ''),
+      done ? t('Done in After Effects: {name}', { name: done.name }) : res.ae_error ? res.ae_error : '');
     const next = Btn('', { icon: 'refresh-cw', kind: 'ghost', sm: true, tip: t('Other title'),
       onclick: () => { idx = (idx + 1) % titles.length; titleIn.value = titles[idx]; } });
     finishRow = h('div.mm-ae',
       h('div.mm-ae-row', h('label.mm-ae-label', t('Title')), titleIn, next, dl),
-      h('div.mm-ae-hint', t('Puts the video into your After Effects template, sets this title and renders.')),
+      h('div.mm-ae-hint', done ? t('Other title? Change it and render again.')
+        : t('Both use your After Effects template with title and watermark – “Finish” renders it right away.')),
       status);
-    const finish = async () => {
+    const run = async (render) => {
       const title = titleIn.value.trim();
       if (!title) { toast(t('Enter a title first.'), 'error'); titleIn.focus(); return; }
       if (finishBtn.classList.contains('disabled')) return;
-      finishBtn.classList.add('disabled');
+      for (const b of [finishBtn, openBtn]) b.classList.add('disabled');
       titleIn.disabled = true;
-      status.classList.remove('ok');
+      status.classList.remove('ok', 'err');
       status.textContent = t('Sending to After Effects …');
       try {
-        const r = await runTask('meme_ae', { file: res.file, title }, d => { if (d.label) status.textContent = d.label; });
-        cur = r.file;
+        const r = await runTask('meme_ae', { file: res.file, title, render }, d => { if (d.label) status.textContent = d.label; });
         status.classList.add('ok');
+        if (r.opened) {
+          status.textContent = t('Opened in After Effects: {name}', { name: r.comp });
+          toast(t('Opened in After Effects: {name}', { name: r.comp }), 'success');
+          return;
+        }
+        cur = r.file;
         status.textContent = t('Done in After Effects: {name}', { name: r.name });
         video.src = r.url;
         video.play().catch(() => {});
@@ -454,23 +473,25 @@ function showResult(res) {
         status.textContent = '';
         if (!e.cancelled) toast(e.message, 'error');
       } finally {
-        finishBtn.classList.remove('disabled');
+        for (const b of [finishBtn, openBtn]) b.classList.remove('disabled');
         titleIn.disabled = false;
       }
     };
-    finishBtn = Btn(t('Finish in After Effects'), { kind: 'primary', icon: 'send', onclick: finish });
+    finish = () => run(true);
+    finishBtn = Btn(done ? t('Render again') : t('Finish in After Effects'), { kind: done ? 'ghost' : 'primary', icon: 'send', tip: t('Puts the video into your template, sets the title and renders it.'), onclick: () => run(true) });
+    openBtn = Btn(t('Open in After Effects'), { kind: 'ghost', icon: 'external-link', tip: t('Puts the video into your template with this title and opens it – you render yourself.'), onclick: () => run(false) });
   }
-  m = modal({ title: t('Your video is ready'), cls: 'sg-modal mm-modal mm-result', body: [
+  m = modal({ title: done ? t('Your short is ready') : t('Your video is ready'), cls: 'sg-modal mm-modal mm-result', body: [
     h('div.mm-player', video),
     h('div.sg-info',
-      h('div.vcard-meta', [h('span', res.name), h('span', clock(res.duration)),
+      h('div.vcard-meta', [h('span', done ? done.name : res.name), h('span', clock(res.duration)),
         canFinish ? null : h('span', t('no text – add title and watermark yourself'))]),
       list),
     finishRow,
   ], foot: [
     Btn(t('Show in folder'), { kind: 'ghost', icon: 'folder-open', onclick: () => reveal(cur) }),
     Btn(t('Copy file'), { kind: 'ghost', icon: 'copy', tip: t('Then paste it into your editing program with Ctrl+V'), onclick: () => api('copy_file', { path: cur }).then(ok => toast(ok ? t('File copied – paste it with Ctrl+V.') : t('Couldn’t copy the file.'), ok ? 'success' : 'error')).catch(e => toast(e.message, 'error')) }),
-    canFinish ? (ae ? Btn(t('Only import'), { kind: 'ghost', icon: 'download', tip: t('Open in After Effects'), onclick: () => { send(ae); m.close(); } }) : null) : null,
+    canFinish ? openBtn : null,
     canFinish ? finishBtn
       : ae ? Btn(t('Open in After Effects'), { kind: 'primary', icon: 'send', onclick: () => { send(ae); m.close(); } })
         : pr ? Btn(t('Send to Premiere'), { kind: 'primary', icon: 'send', onclick: () => { send(pr); m.close(); } })
