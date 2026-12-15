@@ -1219,6 +1219,7 @@ class Backend:
             t0 = time.time()
             took = None                         # seit wann After Effects den Auftrag hat
             wait = 45.0 if job["weg"] == "bridge" else 180.0
+            size, since = -1, 0.0               # Ausweg, falls die Fertig-Meldung ausbleibt: Datei steht still und ist ganz
             while True:
                 res = aefertig.ergebnis(job)
                 if res and not res.get("laeuft"):
@@ -1226,6 +1227,23 @@ class Backend:
                 now = time.time()
                 if res and took is None:
                     took = now
+                if res and res.get("file") and res.get("laenge"):
+                    try:
+                        sz = os.path.getsize(res["file"])
+                    except OSError:
+                        sz = -1
+                    if sz != size:
+                        size, since = sz, now
+                    elif sz > 0 and now - since > 20:
+                        since = now
+                        dur = finish.probe(res["file"]).get("duration") or 0
+                        try:
+                            want = float(res["laenge"])
+                        except ValueError:
+                            want = 0
+                        if want and dur >= want * 0.9:
+                            res = dict(res, ok=True, laeuft=False)
+                            break
                 if t.cancelled or (took is None and now - t0 > wait):
                     if took is None and job["weg"] == "bridge":
                         try:
@@ -1235,7 +1253,7 @@ class Backend:
                     if t.cancelled:
                         raise ApiError(_("Cancelled"))
                     raise ApiError(_("After Effects didn't take the job – is it open, with your project?"))
-                if took is not None and now - took > 1800:
+                if took is not None and now - took > 900:
                     raise ApiError(_("After Effects took too long."))
                 if took is None:
                     t.set(0.03 + 0.1 * min(1.0, (now - t0) / wait), _("Waiting for After Effects …"))
