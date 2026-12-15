@@ -1,6 +1,6 @@
 // Snipload – Vorschlaege: beliebte Clips anderer Kanaele, deren Stelle im Stream schon gefunden ist.
 // Ansehen, mit einem Klick die Stelle aus dem Stream laden oder ausblenden.
-import { S, api, t, h, icon, img, clear, go, definePage, toast, modal, Btn, Seg, busy, Empty, compact, clock, fire } from './core.js';
+import { S, api, runTask, t, h, icon, img, clear, go, definePage, toast, modal, Btn, Seg, busy, Empty, compact, clock, fire } from './core.js';
 import { openVideo } from './editor.js';
 
 const V = { items: [], updated: '', folder: '', dl: '', tab: 'all', loaded: false, req: 0,
@@ -251,7 +251,7 @@ function madeLine(it) {
     h('div.sg-made-acts',
       url ? h('a', { onclick: () => playFile(url, m.title) }, icon('play'), t('Play')) : null,
       file ? h('a', { onclick: () => api('reveal', { path: file }).catch(e => toast(e.message, 'error')) }, icon('folder'), t('Show in folder')) : null,
-      !m.final && m.file && !m.file_gone ? h('a', { onclick: e => toAe(it, e.currentTarget) }, icon('send'), t('Send to After Effects')) : null));
+      !m.final && m.file && !m.file_gone ? h('a', { onclick: e => toAe(it, e.currentTarget) }, icon('send'), h('span', t('Send to After Effects'))) : null));
 }
 
 function playFile(url, title) {
@@ -261,10 +261,16 @@ function playFile(url, title) {
 /** Schnitt ist fertig, After Effects war zu: jetzt mit Titel in die Vorlage (rendern). */
 async function toAe(it, el) {
   const title = (titleOf(it) || '').trim();
+  const lab = el && el.querySelector('span');
+  const old = lab ? lab.textContent : '';
   try {
-    await api('meme_ae', { file: it.made.file, title, render: V.finish.ae !== false });
-    toast(t('Sending to After Effects …'), 'info');
-  } catch (e) { toast(e.message, 'error'); }
+    await runTask('suggestion_ae', { id: it.id, title, render: V.finish.ae !== false }, d => { if (lab && d.label) lab.textContent = d.label; });
+    await load(true);
+    paint();
+  } catch (e) {
+    if (lab) lab.textContent = old;
+    toast(e.message, 'error');
+  }
 }
 
 async function make(list) {

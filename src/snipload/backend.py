@@ -920,6 +920,34 @@ class Backend:
             started.append(sid)
         return {"started": started, "skipped": skipped, "folder": root}
 
+    def api_suggestion_ae(self, id, title=None, render=None):
+        """Fertigen Schnitt eines Vorschlags (After Effects war zu) jetzt in die Vorlage: Titel, rendern."""
+        try:
+            it = suggestions.get(self.cfg, str(id))
+        except suggestions.SuggestionError:
+            raise ApiError(_("This suggestion is gone."))
+        st = suggestions.load(self.cfg)
+        made = next((x.get("made") for x in st["items"] if x["id"] == it["id"]), None) or {}
+        file = made.get("file")
+        if not file or not os.path.isfile(file):
+            raise ApiError(_("File no longer exists"))
+        title = re.sub(r"\s+", " ", str(title or made.get("title") or it.get("ae_title") or it["title"])).strip()
+        if not title:
+            raise ApiError(_("Enter a title first."))
+        if not self._ae_exe() and not aefertig.bridge_aktiv():
+            raise ApiError(_("After Effects wasn't found on this PC."))
+        render = bool(self.cfg.get("ae_auto", True) if render is None else render)
+
+        def work(t):
+            res = self._ae_run(t, file, title, render)
+            m = dict(made, title=title, final=res.get("file"), opened=bool(res.get("opened")), ae_error=None,
+                     ts=time.strftime("%Y-%m-%dT%H:%M:%S"))
+            m.pop("final_url", None)
+            m.pop("file_url", None)
+            suggestions.set_made(self.cfg, it["id"], m)
+            return res
+        return self.task("suggestion_ae", work, _("Sending to After Effects …"))
+
     def api_suggestion_stop(self, id):
         j = self._sug_jobs().get(str(id))
         if j and j.active:
