@@ -312,13 +312,21 @@ def run(out_path):
                                             "g_near": 0.9, "sat_far": 0.8, "halten": True})
             out = os.path.join(work, "eigener clown.mp4")
             res = eigenclown.build(os.path.join(d, "szene.mp4"), scene, out)
+            # ohne Evan: das Gesicht bleibt stehen und rueckt naeher
+            out2 = os.path.join(work, "eigener clown ohne evan.mp4")
+            eigenclown.build(os.path.join(d, "szene.mp4"), dict(scene, ohne_evan=True), out2)
         finally:
             eigenclown.folder = old
         p = finish.probe(out)
         want = (round(2.5 * 30) + 1 + 11 + 60) / 30
         if (p["w"], p["h"]) != (1080, 1920) or abs((p["duration"] or 0) - want) > 0.2 or not p.get("audio"):
             raise RuntimeError(f"falsches Ergebnis: {p} (erwartet {want:.2f} s)")
-        return f"{p['w']}x{p['h']} {p['duration']:.2f} s, Evan bei {res['cut']} s, Clown ab {res['clown_at']} s"
+        p2 = finish.probe(out2)
+        want2 = (round(2.5 * 30) + 1 + 11 + round(eigenclown.HALTEN_SEK * 30)) / 30
+        if abs((p2["duration"] or 0) - want2) > 0.2 or not p2.get("audio"):
+            raise RuntimeError(f"ohne Evan falsch: {p2} (erwartet {want2:.2f} s)")
+        return (f"{p['w']}x{p['h']} {p['duration']:.2f} s, Evan bei {res['cut']} s, Clown ab {res['clown_at']} s; "
+                f"ohne Evan {p2['duration']:.2f} s")
     step("Eigenen Clown einbauen (Testbilder)", eigen_clown)
 
     def jumpscare_variants():

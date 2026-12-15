@@ -14,7 +14,7 @@ naechste freie Nummer.
 gelten fuer das fertig gebaute Video. Die Clown-Bausteine liegen nur auf dem eigenen PC (Einstellungsordner/clown).
 Eine neuere Liste kann als memes.json im Ordner _vorschlaege liegen (siehe memes.py)."""
 
-UPDATED = "2026-12-15T12:30:00"
+UPDATED = "2026-12-15T19:30:00"
 
 _CLOWN = [
     {"id": "7507627007669210375", "nr": 1, "views": 142800000, "date": "2025-05-23", "at": 6.3, "duration": 11.1, "text": "Schneeball fällt von der Brücke ins Wasser"},
@@ -139,26 +139,36 @@ _ANDERE = [
 # Szene bis kurz bevor im Original etwas auftaucht, dann rennt der Clown aus "anchor" heran (Bild 1080x1920).
 _EV = "https://www.tiktok.com/@itsevantan/video/"
 _EIGEN = [
-    {"id": "eigen-7459743424762121480", "nr": 1, "url": _EV + "7459743424762121480", "views": 26200000, "date": "2025-01-14",
-     "at": 4.5, "duration": 9.2, "text": "Basketballplatz bei Nacht",
-     "eigen": {"t_start": 5.0, "t_end": 9.05, "anchor": [520, 870], "s0": 0.8, "g_far": 0.5, "g_near": 0.85, "sat_far": 0.7}},
-    {"id": "eigen-7504254789442702600", "nr": 2, "url": _EV + "7504254789442702600", "views": 36600000, "date": "2025-05-14",
-     "at": 4.4, "duration": 9.1, "text": "Bahnübergang",
-     "eigen": {"t_start": 8.0, "t_end": 12.0, "anchor": [600, 990], "s0": 1.0, "g_far": 0.92, "g_near": 1.0, "sat_far": 0.9}},
-    {"id": "eigen-7462350712199040263", "nr": 3, "url": _EV + "7462350712199040263", "views": 9300000, "date": "2025-01-21",
-     "at": 3.4, "duration": 8.0, "text": "Flugzeug-Gang",
-     "eigen": {"t_start": 1.2, "t_end": 4.117, "anchor": [380, 540], "s0": 1.0, "g_far": 0.8, "g_near": 0.95, "sat_far": 0.9}},
-    {"id": "eigen-7451933530650725639", "nr": 4, "url": _EV + "7451933530650725639", "views": 4400000, "date": "2024-12-24",
-     "at": 7.9, "duration": 12.6, "text": "Fenster an Weihnachten",
-     "eigen": {"t_start": 0.0, "t_end": 7.5, "anchor": [580, 1150], "s0": 1.0, "g_far": 0.85, "g_near": 0.95, "sat_far": 0.95}},
-    {"id": "eigen-7532111244413848850", "nr": 5, "url": _EV + "7532111244413848850", "views": 562000, "date": "2025-07-28",
-     "at": 7.5, "duration": 12.2, "text": "Langer Flur mit Laptop",
-     "eigen": {"t_start": 2.0, "t_end": 9.1, "anchor": [800, 1285], "s0": 0.8, "g_far": 0.9, "g_near": 1.0, "sat_far": 0.9,
-               "halten": True}},
-    {"id": "eigen-7473109852727004424", "nr": 6, "url": _EV + "7473109852727004424", "views": 12900000, "date": "2025-02-19",
-     "at": 3.1, "duration": 7.8, "text": "Landstraße nach dem Lkw",
-     "eigen": {"t_start": 19.9, "t_end": 22.6, "anchor": [470, 1105], "s0": 0.8, "g_far": 0.75, "g_near": 0.95, "sat_far": 0.75,
-               "halten": True}},
+    {"id": "clown-7575194787008040212", "nr": 1, "url": _EV + "7575194787008040212", "views": 8500000, "date": "2025-11-21",
+     "at": 11.4, "duration": 16.1, "text": "Lila Tuch im Kanal",
+     "eigen": {"t_start": 0.0, "t_end": 11.0, "anchor": [570, 905], "s0": 1.1, "g_far": 0.95, "g_near": 1.0, "sat_far": 0.95}},
+    {"id": "clown-7650162175369153813", "nr": 2, "url": _EV + "7650162175369153813", "views": 871800, "date": "2026-06-11",
+     "at": 11.6, "duration": 14.1, "text": "Rotes Tuch – What's for dinner",
+     "eigen": {"t_start": 0.0, "t_end": 11.17, "anchor": [570, 905], "s0": 1.1, "g_far": 0.95, "g_near": 1.0, "sat_far": 0.95, "ohne_evan": True}},
+    {"id": "clown-7608897767741705493", "nr": 3, "url": _EV + "7608897767741705493", "views": 360900, "date": "2026-02-20",
+     "at": 11.4, "duration": 16.1, "text": "Rotes Tuch im Teich",
+     "eigen": {"t_start": 0.0, "t_end": 11.0, "anchor": [570, 905], "s0": 1.1, "g_far": 0.95, "g_near": 1.0, "sat_far": 0.95}},
+    {"id": "clown-7461590544733506824", "nr": 4, "url": _EV + "7461590544733506824", "views": 18200000, "date": "2025-01-19",
+     "at": 11.5, "duration": 14.0, "text": "Platte anheben",
+     "eigen": {"t_start": 1.5, "t_end": 12.6, "anchor": [640, 1290], "s0": 0.9, "g_far": 0.9, "g_near": 1.0, "sat_far": 0.9, "ohne_evan": True}},
+    {"id": "clown-7610763466894363924", "nr": 5, "url": _EV + "7610763466894363924", "views": 52600000, "date": "2026-02-25",
+     "at": 10.4, "duration": 15.1, "text": "Bro had one job – Fenster",
+     "eigen": {"t_start": 0.0, "t_end": 9.98, "anchor": [660, 660], "s0": 0.8, "g_far": 0.9, "g_near": 1.0, "sat_far": 0.95}},
+    {"id": "clown-7457532807749963015", "nr": 6, "url": _EV + "7457532807749963015", "views": 15800000, "date": "2025-01-08",
+     "at": 11.2, "duration": 13.6, "text": "Ei aus dem Salz",
+     "eigen": {"t_start": 0.0, "t_end": 10.74, "anchor": [570, 1175], "s0": 0.9, "g_far": 0.95, "g_near": 1.0, "sat_far": 0.95, "ohne_evan": True}},
+    {"id": "clown-7625951612078443796", "nr": 7, "url": _EV + "7625951612078443796", "views": 3100000, "date": "2026-04-07",
+     "at": 8.8, "duration": 13.4, "text": "Kürbis auf dem Kopf",
+     "eigen": {"t_start": 0.0, "t_end": 8.32, "anchor": [515, 640], "s0": 0.7, "g_far": 0.95, "g_near": 1.0, "sat_far": 0.95}},
+    {"id": "clown-7467924571576929544", "nr": 8, "url": _EV + "7467924571576929544", "views": 4400000, "date": "2025-02-05",
+     "at": 9.0, "duration": 11.5, "text": "Was ist im Fundstück?",
+     "eigen": {"t_start": 0.0, "t_end": 8.55, "anchor": [540, 990], "s0": 0.8, "g_far": 0.95, "g_near": 1.0, "sat_far": 0.95, "ohne_evan": True}},
+    {"id": "clown-7532111244413848850", "nr": 9, "url": _EV + "7532111244413848850", "views": 562000, "date": "2025-07-28",
+     "at": 9.5, "duration": 14.2, "text": "Laptop im Flur",
+     "eigen": {"t_start": 0.0, "t_end": 9.1, "anchor": [720, 1290], "s0": 1.1, "g_far": 0.9, "g_near": 1.0, "sat_far": 0.9, "halten": True}},
+    {"id": "clown-7643421800377978132", "nr": 10, "url": _EV + "7643421800377978132", "views": 6600000, "date": "2026-05-24",
+     "at": 11.8, "duration": 14.3, "text": "Bro had one job – Türrahmen",
+     "eigen": {"t_start": 3.0, "t_end": 14.38, "anchor": [540, 900], "s0": 0.8, "g_far": 0.9, "g_near": 1.0, "sat_far": 0.95, "ohne_evan": True}},
 ]
 
 COLLECTIONS = [
@@ -166,6 +176,6 @@ COLLECTIONS = [
      "url": "https://www.tiktok.com/@itsevantan/video/{id}", "items": _CLOWN},
     {"id": "evantan-andere", "title": "Andere Jumpscares", "creator": "@itsevantan", "platform": "tiktok", "prefix": "Jumpscare",
      "url": "https://www.tiktok.com/@itsevantan/video/{id}", "items": _ANDERE},
-    {"id": "eigener-clown", "title": "Eigene Clown-Jumpscares", "creator": "Snipload", "platform": "tiktok", "prefix": "Eigener Clown",
+    {"id": "eigener-clown", "title": "Eigene Clowns", "creator": "Snipload", "platform": "tiktok", "prefix": "Eigener Clown",
      "url": "", "items": _EIGEN},
 ]

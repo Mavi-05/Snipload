@@ -14,12 +14,14 @@ Die Szene steht in der Meme-Liste ("eigen"):
    "s0": 0.8,                           Groesse ganz am Anfang (1 = wie im Clown-Video)
    "g_far": 0.5, "g_near": 0.85,        Helligkeit hinten / vorne (dunkle Szenen: kleiner)
    "sat_far": 0.7,                      Farbe hinten (1 = unveraendert)
-   "halten": true}                      liegt der Horizont der Szene viel tiefer als im Clown-Video (langer Flur, Strasse):
+   "halten": true,                      liegt der Horizont der Szene viel tiefer als im Clown-Video (langer Flur, Strasse):
                                         den Versatz halten, bis der Clown gross ist - sonst "fliegt" er beim Naeherkommen hoch
+   "ohne_evan": true}                   danach kein Evan: das Clown-Gesicht bleibt stehen, rueckt naeher und wackelt
 Waehrend der Clown rennt, steht die Szene still (sonst taucht das Original-Monster auf).
 """
 import json
 import os
+import random
 import shutil
 import subprocess
 import tempfile
@@ -63,7 +65,8 @@ def clean_scene(raw):
         return None
     return {"t_start": t0, "t_end": t1, "anchor": [ax, ay], "s0": _num(raw.get("s0"), 0.2, 3.0, 1.0),
             "g_far": _num(raw.get("g_far"), 0.2, 1.5, 1.0), "g_near": _num(raw.get("g_near"), 0.2, 1.5, 1.0),
-            "sat_far": _num(raw.get("sat_far"), 0.0, 1.5, 1.0), "halten": bool(raw.get("halten"))}
+            "sat_far": _num(raw.get("sat_far"), 0.0, 1.5, 1.0), "halten": bool(raw.get("halten")),
+            "ohne_evan": bool(raw.get("ohne_evan"))}
 
 
 def assets():
@@ -154,6 +157,8 @@ def _composite(bg, spr, M, grade, sat):
 
 
 HALTEN_BIS, HALTEN_WEG = 540.0, 1250.0      # Clown-Hoehe (px): bis hier voller Versatz, ab hier wie im Clown-Video
+HALTEN_SEK = 2.5                           # ohne Evan: so lange bleibt das Gesicht stehen
+OHNE_EVAN_TON = 0.75                       # ohne Evan: so lange nach dem Schnitt laeuft der Schrei noch (danach kaeme "are you okay?")
 
 
 def _halten(h):
@@ -220,9 +225,27 @@ def build(scene_path, scene, out_path, progress=None, cancelled=None):
                 sat = 1.0 + (scene["sat_far"] - 1.0) * w
                 put(_composite(last, im, M, grade, sat))
             n_after = 0
-            for f in _frames(_decoder(ff, os.path.join(d, a["after"]))):
-                put(f)
-                n_after += 1
+            if scene.get("ohne_evan"):
+                # Nur der Clown: erstes Nachbild (volles Gesicht, Evan noch nicht da) - rueckt naeher und wackelt
+                face = next(_frames(_decoder(ff, os.path.join(d, a["after"]), 0.0, 1.5 / FPS)), None)
+                if face is None:
+                    raise ClownError("Nachbild fehlt")
+                face = face.copy()
+                n_hold = int(round(HALTEN_SEK * FPS))
+                rnd = random.Random(int(scene["t_end"] * 1000))
+                cx, cy = W / 2.0, H * 0.37             # da ist das Gesicht
+                for i in range(n_hold):
+                    k = i / max(1, n_hold - 1)
+                    z = 1.0 + 0.16 * (1 - (1 - k) ** 2.5)
+                    amp = 14.0 * max(0.0, 1.0 - i / (0.6 * FPS))
+                    dx, dy = rnd.uniform(-amp, amp), rnd.uniform(-amp, amp)
+                    M = np.array([[z, 0, (1 - z) * cx + dx], [0, z, (1 - z) * cy + dy]], np.float32)
+                    put(cv2.warpAffine(face, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE))
+                    n_after += 1
+            else:
+                for f in _frames(_decoder(ff, os.path.join(d, a["after"]))):
+                    put(f)
+                    n_after += 1
             if n_after < 2:
                 raise ClownError("Nachbild fehlt")
         finally:
@@ -252,6 +275,12 @@ def build(scene_path, scene, out_path, progress=None, cancelled=None):
         fi = min(len(ca), int(0.01 * SR))
         if fi:
             ca[:fi] *= np.linspace(0, 1, fi, dtype=np.float32)[:, None]
+        if scene.get("ohne_evan"):
+            keep = int((lead + OHNE_EVAN_TON) * SR)
+            if len(ca) > keep:
+                ca = ca[:keep].copy()
+                fo = min(len(ca), int(0.25 * SR))
+                ca[-fo:] *= np.linspace(1, 0, fo, dtype=np.float32)[:, None]
         m = max(0, min(len(ca), len(mix) - p))
         mix[p:p + m] += ca[:m]
         mix = mix[:int(dur * SR)]
