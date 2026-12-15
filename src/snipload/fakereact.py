@@ -14,8 +14,9 @@ Reaktionen kommen aus der Facecam-Sammlung (facefind): Clips mit
            "ruhig": [[0.5, 6.9], [9.9, 23.8], ...],   ruhige Stuecke (er schaut still zu) - daraus wird gewartet
            "vorlauf": 13.7,                           ab hier laeuft es echt bis zur Reaktion (ruhig, am Stueck)
            "nach": 36.8}                              bis hier darf es nach der Reaktion echt weiterlaufen
-(Sekunden im Clip). Liegt "nach" in einem ruhigen Stueck (oder faengt bis 1,5 s danach eins an), kann er danach beliebig
-lange weiterschauen; sonst reicht die Reaktion nur bis "nach". Zwischen "vorlauf" und "nach" darf die Aufnahme keinen
+(Sekunden im Clip). Liegt "nach" in einem ruhigen Stueck (oder faengt bis 1,5 s danach eins an, oder steht "weiter": true
+dabei), kann er danach beliebig lange weiterschauen; sonst reicht die Reaktion nur bis "nach". In "ruhig" nur Stellen,
+an denen er wirklich nur guckt (Mund still) - sonst sieht man ihn reden, ohne dass etwas zu hoeren ist. Zwischen "vorlauf" und "nach" darf die Aufnahme keinen
 Schnitt haben (ausser genau beim Einsatz), die ruhigen Stuecke auch nicht. Alte Eintraege mit "ruhig": [a, b] gehen auch (ein Stueck, Vorlauf ab a)."""
 import os
 import random
@@ -97,9 +98,14 @@ def reactions(lib_items):
         end = min(end, dur or end)
         nach = _f(fk.get("nach"), end)
         nach = max(end, min(nach, dur or nach))
-        # weiterschauen geht, wenn "nach" in einem ruhigen Stueck liegt oder kurz danach eins anfaengt (dorthin weich
-        # ueberblenden, z. B. ueber einen Schnitt in der Aufnahme hinweg)
-        weiter = any(a - 1.5 <= nach <= b + 0.05 for a, b in pool if a > ein - 0.3 and b > nach)
+        # liegt "nach" in einem ruhigen Stueck, laeuft es dort echt weiter (bis zu dessen Ende)
+        weiter = False
+        for a, b in pool:
+            if a > ein - 0.3 and a - 0.05 <= nach <= b:
+                nach, weiter = max(nach, b), True
+        # sonst: faengt kurz danach ein ruhiges Stueck an, dorthin weich ueberblenden (z. B. ueber einen Schnitt hinweg)
+        weiter = weiter or any(a - 1.5 <= nach <= b + 0.05 for a, b in pool if a > ein - 0.3 and b > nach)
+        weiter = weiter or bool(fk.get("weiter"))           # von Hand geprueft: der Uebergang danach sieht gut aus
         out.append({"id": it["id"], "path": it["path"], "name": it.get("name") or os.path.basename(it["path"]),
                     "thumb": it.get("thumb"), "w": w, "h": h, "dur": dur, "art": str(fk.get("art") or it.get("cat") or ""),
                     "einsatz": ein, "ende": end, "pool": pool, "vorlauf": vor, "nach": nach, "weiter": weiter,
