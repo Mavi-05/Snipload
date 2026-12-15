@@ -771,4 +771,5 @@ T = {
     805: 'Ta collection de facecams n’a pas encore de réactions avec avance (dossier Fake-Reactions).',
     806: 'Donut regarde en silence et réagit pile au moment fort.',
     807: 'Clips normaux et jumpscares ne peuvent pas aller dans une même vidéo.',
+    808: 'Choix de la réaction …',
 }

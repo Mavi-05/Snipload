@@ -531,10 +531,15 @@ def run(out_path):
         reacts = fakereact.reactions(lib)
         if not reacts or not reacts[0]["weiter"]:
             raise RuntimeError(f"Reaktionen: {reacts}")
-        r = fakereact.pick(reacts, "lachen", need=2.7, wait=7.3)
-        seg = fakereact.plan({"path": meme, "at": 7.0, "dur": 10.0}, r)
-        if abs(seg["t_on"] - 7.3) > 1e-6 or abs(seg["d"] - 10.0) > 1e-6:
+        if fakereact.pick(reacts, "lachen", need=2.7, wait=7.3)["id"] != "x":
+            raise RuntimeError("Auswahl")
+        # aussuchen + planen in einem (probiert die passenden Reaktionen durch, nimmt die sauberste)
+        seg = fakereact.choose({"path": meme, "at": 7.0, "dur": 10.0}, reacts, "lachen")
+        if abs(seg["t_on"] - 7.3) > 1e-6 or abs(seg["d"] - 10.0) > 1e-6 or not seg.get("quality"):
             raise RuntimeError(f"Plan: {seg}")
+        from . import zuschauen
+        if not any(f.endswith(".npz") for f in os.listdir(zuschauen._cache_dir())):
+            raise RuntimeError("Bildanalyse nicht zwischengespeichert")
         dst = os.path.join(work, "fake fertig.mp4")
         res = fakereact.render([seg], dst, allow_hw=True)
         p = finish.probe(dst)

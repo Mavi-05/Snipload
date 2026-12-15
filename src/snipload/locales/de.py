@@ -808,4 +808,5 @@ T = {
     805: 'Deine Facecam-Sammlung hat noch keine Reaktionen mit Vorlauf (Ordner Fake-Reactions).',
     806: 'Donut schaut still zu und reagiert genau beim Höhepunkt.',
     807: 'Normale Clips und Jumpscares können nicht in ein Video.',
+    808: 'Suche die passende Reaktion …',
 }

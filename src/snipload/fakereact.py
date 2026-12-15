@@ -5,6 +5,8 @@ Gesicht (staunen, lachen, Hand vor dem Mund, …). Unten laeuft der Clip mit sei
 - Vorlauf, Reaktion und was direkt danach kommt sind echt (eine Aufnahme am Stueck). Davor wartet er und danach schaut er
   weiter - beides aus ruhigen Stuecken derselben Aufnahme, immer vorwaerts, mit weichen Uebergaengen an Stellen, an
   denen er fast genauso sitzt (zuschauen.py). Nichts laeuft rueckwaerts, nichts wiederholt sich sichtbar.
+- Welche Reaktion: die passenden (Art des Clips, dann verwandte) werden der Reihe nach durchgeplant (choose) - zuerst
+  die, bei denen alles echt ist; genommen wird die erste ohne sichtbare Uebergaenge, sonst die sauberste.
 - Er reagiert DELAY Sekunden nach dem Hoehepunkt (so schnell reagiert man echt).
 - Sein Ton ist aus (er sagt nichts); nur bei Reaktionen, in denen man nur ihn hoert ("ton": "voice"), kommt sein
   kurzer Ausruf (Oh, Lachen) leise dazu - nur der Ausruf, nicht was er danach sagt.
@@ -13,7 +15,8 @@ Reaktionen kommen aus der Facecam-Sammlung (facefind): Clips mit
   "fake": {"art": "staunen", "einsatz": 24.1, "ende": 26.2, "ton": "mute" | "voice",
            "ruhig": [[0.5, 6.9], [9.9, 23.8], ...],   ruhige Stuecke (er schaut still zu) - daraus wird gewartet
            "vorlauf": 13.7,                           ab hier laeuft es echt bis zur Reaktion (ruhig, am Stueck)
-           "nach": 36.8}                              bis hier darf es nach der Reaktion echt weiterlaufen
+           "nach": 36.8,                              bis hier darf es nach der Reaktion echt weiterlaufen
+           "gesicht": [x, y, w, h]}                   wo sein Gesicht im Bild ist (Mund soll an Spruengen gleich sein)
 (Sekunden im Clip). Liegt "nach" in einem ruhigen Stueck (oder faengt bis 1,5 s danach eins an, oder steht "weiter": true
 dabei), kann er danach beliebig lange weiterschauen; sonst reicht die Reaktion nur bis "nach". In "ruhig" nur Stellen,
 an denen er wirklich nur guckt (Mund still) - sonst sieht man ihn reden, ohne dass etwas zu hoeren ist. Zwischen "vorlauf" und "nach" darf die Aufnahme keinen
@@ -64,6 +67,13 @@ def _ranges(v):
     return sorted(out)
 
 
+def _box(v):
+    """Gesicht im Bild der Datei (x, y, w, h) - fuer den Mundvergleich an Spruengen."""
+    if isinstance(v, (list, tuple)) and len(v) == 4 and all(isinstance(x, (int, float)) for x in v) and v[2] > 0 < v[3]:
+        return [float(x) for x in v]
+    return None
+
+
 def reactions(lib_items):
     """Reaktionen mit Vorlauf aus der Facecam-Sammlung."""
     out = []
@@ -109,7 +119,8 @@ def reactions(lib_items):
         out.append({"id": it["id"], "path": it["path"], "name": it.get("name") or os.path.basename(it["path"]),
                     "thumb": it.get("thumb"), "w": w, "h": h, "dur": dur, "art": str(fk.get("art") or it.get("cat") or ""),
                     "einsatz": ein, "ende": end, "pool": pool, "vorlauf": vor, "nach": nach, "weiter": weiter,
-                    "ruhe": round(sum(b - a for a, b in pool), 2),
+                    "ruhe": round(sum(b - a for a, b in pool), 2), "gesicht": _box(fk.get("gesicht")),
+                    "ruhe_vor": round(sum(min(b, ein - 0.25) - a for a, b in pool if a < ein - 0.25), 2),
                     "ton": "voice" if fk.get("ton") == "voice" else "mute", "stars": int(_f(it.get("stars"), 2) or 2)})
     return out
 
@@ -124,19 +135,25 @@ def reicht(r):
     return float("inf") if r.get("weiter") else r.get("nach", r["ende"]) - r["einsatz"]
 
 
-def pick(reacts, art, used=(), seed=None, pick_id=None, need=0.0, wait=0.0):
-    """Passende Reaktion: die gewaehlte, sonst eine der Art des Clips. need = so lange laeuft der Clip ab seinem
-    Einsatz noch (so lange muss die Aufnahme reichen), wait = so lange wartet er vorher (so viel ruhiges Material
-    braucht es).
+def kandidaten(reacts, art, used=(), seed=None, pick_id=None, need=0.0, wait=0.0):
+    """Reaktionen in der Reihenfolge, in der sie passen (die gewaehlte zuerst, sonst die Art des Clips). need = so lange
+    laeuft der Clip ab seinem Einsatz noch (so lange muss die Aufnahme reichen), wait = so lange wartet er vorher (so viel
+    ruhiges Material braucht es).
     - Lieber eine verwandte Art (Schock statt Fassungslos), als dass die Aufnahme nicht reicht.
     - In einem Video nicht zweimal dieselbe, wenn es anders geht.
     - Reaktionen mit 1 Stern nur, wenn man sie selbst auswaehlt."""
     if not reacts:
         raise FakeError("keine Reaktion")
+    out, seen = [], set()
+
+    def add(lst):
+        for x in lst:
+            if x["id"] not in seen:
+                seen.add(x["id"])
+                out.append(x)
+
     if pick_id:
-        r = next((x for x in reacts if x["id"] == pick_id), None)
-        if r:
-            return r
+        add([x for x in reacts if x["id"] == pick_id])
     rnd = random.Random(seed)
     good = [x for x in reacts if x["stars"] >= 2] or list(reacts)
     nah = [art] + [a for a in NAECHSTE.get(art, []) if a != art]
@@ -147,25 +164,34 @@ def pick(reacts, art, used=(), seed=None, pick_id=None, need=0.0, wait=0.0):
     need = max(0.0, float(need or 0.0))
     wait = max(0.0, float(wait or 0.0))
 
-    def fits(x):
+    def material(x):
+        """-> (Warten braucht, ruhiges Material dafuer, insgesamt braucht, Material insgesamt) in Sekunden"""
         lead = x["einsatz"] - x.get("vorlauf", 0.0)
-        frei = max(0.0, x.get("ruhe", 0.0) - lead)          # ruhiges Material ausser dem echten Vorlauf
-        can_wait = lead >= wait - 0.05 or lead + 1.6 * frei >= wait
-        return reicht(x) >= need - 0.05 and can_wait
+        real_post = x.get("nach", x["ende"]) - x["einsatz"]
+        still_post = max(0.0, real_post - length(x))          # ruhiger echter Teil nach der Reaktion
+        frei = max(0.0, x.get("ruhe", 0.0) - lead - still_post)
+        frei_vor = max(0.0, x.get("ruhe_vor", x.get("ruhe", 0.0)) - lead)   # zum Warten nur Material von vorher
+        vor = max(0.0, wait - lead)
+        return vor, frei_vor, vor + max(0.0, need - real_post), frei
 
-    def best(pool, by_len=False):
+    def fits(x):
+        # reicht die Aufnahme bis zum Ende des Clips, und gibt es genug ruhiges Material fuers Warten (und, wenn er
+        # nach der Reaktion weiterschaut, auch dafuer)? Jedes Stueck darf hoechstens einmal wiederkommen.
+        if reicht(x) < need - 0.05:
+            return False
+        vor, frei_vor, brauch, frei = material(x)
+        return (vor <= 0.05 or vor <= 1.6 * frei_vor) and (brauch <= 0.05 or brauch <= 1.6 * frei)
+
+    def bequem(x):
+        """genug Material, dass sich gar nichts wiederholen muss"""
+        vor, frei_vor, brauch, frei = material(x)
+        return vor <= frei_vor + 0.05 and brauch <= frei + 0.05
+
+    def ordered(c, by_len):
+        rnd.shuffle(c)                                      # Gleichstand: zufaellig
         if by_len:
-            top_len = max(reicht(x) for x in pool)
-            pool = [x for x in pool if reicht(x) >= top_len - 0.05]
-        key = max(x["stars"] for x in pool)
-        return rnd.choice([x for x in pool if x["stars"] == key])
-
-    def first(arts, cond):
-        for a in arts:
-            c = [x for x in good if x["art"] == a and cond(x)]
-            if c:
-                return c
-        return None
+            return sorted(c, key=lambda x: (-min(reicht(x), 1e6), -x["stars"], not bequem(x)))
+        return sorted(c, key=lambda x: (-x["stars"], not bequem(x)))
 
     for arts, cond, by_len in ((nah, lambda x: x["id"] not in used and fits(x), False),
                                (nah, fits, False),
@@ -173,10 +199,92 @@ def pick(reacts, art, used=(), seed=None, pick_id=None, need=0.0, wait=0.0):
                                (nah, lambda x: x["id"] not in used, True),
                                (nah + weiter_weg + rest, fits, False),
                                (nah + weiter_weg + rest, lambda x: True, True)):
-        c = first(arts, cond)
-        if c:
-            return best(c, by_len)
-    return rnd.choice(good)
+        for a in arts:
+            add(ordered([x for x in good if x["art"] == a and cond(x)], by_len))
+    add(ordered(list(good), False))
+    return out
+
+
+def pick(reacts, art, used=(), seed=None, pick_id=None, need=0.0, wait=0.0):
+    """Die am besten passende Reaktion (siehe kandidaten)."""
+    return kandidaten(reacts, art, used, seed, pick_id, need, wait)[0]
+
+
+JUMP_OK = zuschauen.JUMP_OK     # Uebergaenge bis hier sieht man kaum (Einheit: so viel bewegt er sich in 1 s von selbst)
+
+
+def quality(s, mdur=None):
+    """Wie gut wird das Stueck? -> (0 = sauber, 1 = mit Abstrichen; Strafpunkte) - kleiner ist besser.
+    Schlecht: das Video hoert vor dem Clip auf, es fehlt Material, etwas kommt zweimal, grosse oder viele Uebergaenge."""
+    jumps = s.get("jumps") or []
+    short = max(0.0, float(mdur or s["d"]) - s["d"])
+    miss = float(s.get("missing") or 0.0)
+    again = float(s.get("reuse") or 0.0)
+    pen = 6.0 * short + 6.0 * miss + zuschauen.REUSE_W * again + sum(zuschauen.jump_cost(j) for j in jumps) \
+        + 0.35 * len(jumps)
+    clean = short <= 0.1 and miss <= 0.05 and again <= 0.5 and all(j <= JUMP_OK for j in jumps)
+    return (0 if clean else 1, round(pen, 2))
+
+
+def choose(meme, reacts, art, used=(), seed=None, pick_id=None, tries=6, cancelled=None, recent=()):
+    """Reaktion fuer einen Clip aussuchen UND die Facecam-Spur planen: die passenden der Reihe nach durchprobieren, die
+    erste ohne sichtbare Uebergaenge nehmen (sonst die mit den wenigsten/kleinsten). recent = in den letzten Videos
+    benutzt: nur, wenn keine andere sauber passt (Abwechslung). -> Abschnitt fuer render() (mit fertigem Plan).
+    meme: {"path", "at", "dur", ...}"""
+    ff = tools.find_tool("ffmpeg")
+    if not ff:
+        raise FakeError("ffmpeg fehlt")
+    at = max(0.3, float(meme["at"]))
+    t_on = at + DELAY
+    mdur = _f(meme.get("dur"), 0.0) or 0.0
+    need = max(0.0, mdur - t_on)
+    order = kandidaten(reacts, art, used, seed, pick_id, need=need, wait=t_on)
+    if pick_id and order and order[0]["id"] == pick_id:
+        order = order[:1]                                  # selbst ausgesucht: genau die
+    else:
+        # zuerst die, bei denen alles echt ist (Vorlauf reicht fuers ganze Warten, danach laeuft es echt bis zum Ende)
+        nah = {art, *NAECHSTE.get(art, [])}
+
+        def echt(x):
+            return (x["einsatz"] - x.get("vorlauf", 0.0) >= t_on - 0.05
+                    and x.get("nach", x["ende"]) - x["einsatz"] >= need - 0.05)
+        head = [x for x in order if x["art"] in nah and x["id"] not in used and echt(x)]
+        order = head + [x for x in order if x not in head]
+    best, err, again = None, None, None
+    recent = set(recent or ()) - {pick_id}
+    def planned(r):
+        s = plan(meme, r)
+        trk = zuschauen.plan_track(ff, r, s["t_on"], s["d"], ",".join(jumpscare._cam_filter(r["w"], r["h"])))
+        for key in ("parts", "jumps", "missing", "reuse", "pad_pre"):
+            s[key] = trk.get(key, 0.0)
+        s["quality"] = quality(s, mdur)
+        return s
+
+    for r in order[:max(1, int(tries))]:
+        if cancelled and cancelled():
+            raise FakeError("abgebrochen")
+        try:
+            s = planned(r)
+            if mdur - s["d"] > 0.1 and not r.get("weiter") and r.get("pool"):
+                # hoert sonst vor dem Clip auf: danach doch aus ruhigen Stuecken weiterschauen, wenn das sauberer ist
+                s2 = planned(dict(r, weiter=True))
+                if s2["quality"] < s["quality"]:
+                    s = s2
+        except zuschauen.TexturError as ex:
+            err = str(ex)
+            continue
+        if s["quality"][0] == 0 and r["id"] in recent:
+            again = again or s                              # sauber, kam aber gerade erst: nur, wenn sonst keine
+            continue
+        if best is None or s["quality"] < best["quality"]:
+            best = s
+        if s["quality"][0] == 0:
+            break
+    if again is not None and (best is None or best["quality"][0] != 0):
+        best = again
+    if best is None:
+        raise FakeError(err or "keine Reaktion passt")
+    return best
 
 
 def _meme_filter(w, h, top_frac=None):
@@ -216,10 +324,12 @@ def render(segs, out_path, progress=None, cancelled=None, allow_hw=True):
             prog(0.02 + 0.33 * k / n_seg, "Facecam")
             cam_vf = ",".join(jumpscare._cam_filter(r["w"], r["h"]))
             try:
-                trk = zuschauen.plan_track(ff, r, s["t_on"], s["d"], cam_vf)
-                s["parts"], s["jumps"], s["missing"] = trk["parts"], trk["jumps"], trk["missing"]
+                if not s.get("parts"):                      # noch nicht geplant (choose plant schon)
+                    trk = zuschauen.plan_track(ff, r, s["t_on"], s["d"], cam_vf)
+                    for key in ("parts", "jumps", "missing", "reuse", "pad_pre"):
+                        s[key] = trk.get(key, 0.0)
                 cams[k] = os.path.join(tmp, f"s{k}_cam.mkv")
-                zuschauen.write_track(ff, r["path"], trk["parts"], cams[k], cam_vf, W, CAM_H, FPS, jumpscare.INTER,
+                zuschauen.write_track(ff, r["path"], s["parts"], cams[k], cam_vf, W, CAM_H, FPS, jumpscare.INTER,
                                       cancelled)
             except zuschauen.TexturError as ex:
                 if cancelled and cancelled():
@@ -247,7 +357,9 @@ def render(segs, out_path, progress=None, cancelled=None, allow_hw=True):
             vf += [f"trim=duration={d:.3f}", "setpts=PTS-STARTPTS"]
             graph.append(f"[{im}:v]" + ",".join(vf) + f"[mv{k}]")
             # Facecam oben (fertige Spur: Warten, Reaktion, Weiterschauen)
-            graph.append(f"[{ic}:v]fps={FPS},setsar=1,format=yuv420p,tpad=stop_mode=clone:stop_duration=1,"
+            pad = float(s.get("pad_pre") or 0.0)             # Notfall: zu wenig ruhiges Material vorne
+            hold = f"tpad=start_mode=clone:start_duration={pad:.3f}," if pad > 0.01 else ""
+            graph.append(f"[{ic}:v]fps={FPS},setsar=1,format=yuv420p,{hold}tpad=stop_mode=clone:stop_duration=1,"
                          f"trim=duration={d:.3f},setpts=PTS-STARTPTS[cv{k}]")
             graph.append(f"[cv{k}][mv{k}]vstack=inputs=2,setsar=1,format=yuv420p[v{k}]")
             # Ton: der Clip durchgehend, sein Ausruf nur bei "voice" (nur der Ausruf, nicht was er danach sagt)

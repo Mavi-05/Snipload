@@ -771,4 +771,5 @@ T = {
     805: 'Tu colección de facecams aún no tiene reacciones con previa (carpeta Fake-Reactions).',
     806: 'Donut mira en silencio y reacciona justo en el momento clave.',
     807: 'Clips normales y jumpscares no pueden ir en un mismo vídeo.',
+    808: 'Eligiendo la reacción …',
 }

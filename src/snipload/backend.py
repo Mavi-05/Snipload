@@ -1434,6 +1434,7 @@ class Backend:
         def work(t):
             n = len(items)
             segs, used, labels = [], set(), []
+            recent = [x for x in (self.cfg.get("fake_recent") or []) if isinstance(x, str)]
             for k, (coll, it) in enumerate(items):
                 name = memes.file_name(coll, it)
                 path = self._meme_video(coll, it)
@@ -1444,15 +1445,22 @@ class Backend:
                     raise ApiError(_("Cancelled"))
                 dur = float(finish.probe(path).get("duration") or it.get("duration") or 0)
                 at = it.get("at") if it.get("at") is not None else max(1.0, dur * 0.7)
-                # das Video laeuft, bis der Clip fertig ist: so lange muss seine Aufnahme ab der Reaktion reichen
-                t_on = float(at) + fakereact.DELAY
-                r = fakereact.pick(reacts, it.get("art") or "staunen", used, seed=f"{it['id']}{time.time():.0f}",
-                                   pick_id=reaction if n == 1 else None, need=max(0.0, dur - t_on), wait=t_on)
-                used.add(r["id"])
                 label = f"{coll.get('prefix') or 'Clip'} {int(it.get('rank') or 0):02d}"
                 labels.append({"path": path, "label": label})
-                segs.append(fakereact.plan({"path": path, "at": float(at), "dur": dur, "top": it.get("top"),
-                                            "id": it["id"], "label": label}, r))
+                # das Video laeuft, bis der Clip fertig ist: die passenden Reaktionen durchprobieren, bis eine ohne
+                # sichtbare Uebergaenge reicht (seine Aufnahme ab der Reaktion bis zum Ende, ruhiges Material vorher)
+                t.set(0.3 + 0.12 * k / n, _("Choosing the reaction …"))
+                try:
+                    seg = fakereact.choose({"path": path, "at": float(at), "dur": dur, "top": it.get("top"),
+                                            "id": it["id"], "label": label}, reacts, it.get("art") or "staunen", used,
+                                           seed=f"{it['id']}{time.time():.0f}", pick_id=reaction if n == 1 else None,
+                                           cancelled=lambda: t.cancelled, recent=recent)
+                except fakereact.FakeError as ex:
+                    if t.cancelled:
+                        raise ApiError(_("Cancelled"))
+                    raise ApiError(_("Couldn't cut the video.") + f" ({ex})")
+                used.add(seg["react"]["id"])
+                segs.append(seg)
             base = os.path.dirname(memes.download_folder(self.cfg, items[0][0]))
             folder = os.path.join(base, _("Finished videos"))
             os.makedirs(folder, exist_ok=True)
@@ -1469,6 +1477,9 @@ class Backend:
                 raise ApiError(_("Couldn't cut the video.") + f" ({ex})")
             for _coll, it in items:
                 memes.set_state(it["id"], "used")
+            # naechstes Mal lieber andere Reaktionen (wenn die genauso sauber passen)
+            self.cfg["fake_recent"] = ([s["react"]["id"] for s in segs] + [x for x in recent if x not in used])[:6]
+            self.save()
             if self.server:
                 self.server.allow(folder)
             titles = aefertig.vorschlaege_normal([it.get("titel") for _c, it in items if it.get("titel")],

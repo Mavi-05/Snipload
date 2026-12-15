@@ -808,4 +808,5 @@ KEYS = [
     'Your facecam collection has no reactions with a lead-in yet (folder Fake-Reactions).',  # 805
     'Donut watches quietly and reacts right at the highlight.',  # 806
     "Normal clips and jumpscares can't go into one video.",  # 807
+    'Choosing the reaction …',  # 808
 ]

@@ -771,4 +771,5 @@ T = {
     805: 'Facecam koleksiyonunda henüz önceden bekleyen tepki yok (Fake-Reactions klasörü).',
     806: 'Donut sessizce izler ve tam doruk noktasında tepki verir.',
     807: 'Normal klipler ve jumpscare’ler tek videoda olamaz.',
+    808: 'Tepki seçiliyor …',
 }
