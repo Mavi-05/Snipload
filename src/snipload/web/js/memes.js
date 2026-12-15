@@ -511,7 +511,7 @@ function showResult(res) {
       try {
         // selbst umgestellt: fuer diese Memes gilt das auch beim naechsten Mal
         const r = await runTask('meme_ae', { file: res.file, title, render, no_title: noTitle, name: res.plain_name || null,
-          ids: noTitle !== noTitle0 ? (res.ids || null) : null },
+          ids: noTitle !== noTitle0 ? (res.ids || null) : null, band: res.band || null },
           d => { if (d.label) status.textContent = d.label; });
         status.classList.add('ok');
         if (r.opened) {

@@ -820,4 +820,5 @@ KEYS = [
     'Only your watermark',  # 817
     'No title – the meme has its own text at the top, so only your watermark goes on.',  # 818
     'No title – only your watermark goes on.',  # 819
+    'Shortening the clip …',  # 820
 ]

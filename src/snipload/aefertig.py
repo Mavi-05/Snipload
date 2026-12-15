@@ -140,21 +140,23 @@ def ordner():
     return d
 
 
-def skript(video, titel, name, ergebnis, vorlage_datei=None, vorlage_komp=None, ziel_ordner=None, rendern=True):
+def skript(video, titel, name, ergebnis, vorlage_datei=None, vorlage_komp=None, ziel_ordner=None, rendern=True,
+           band=None):
     """Das After-Effects-Skript fuer einen Auftrag (rendern=False: nur in der Vorlage oeffnen; titel leer: ohne Titel,
-    nur das Watermark)."""
+    nur das Watermark; band = [oben, unten] in Pixeln bei 1920 Hoehe: dort steht der Titel, mittig)."""
     if not re.match(r"^[A-Za-z]:[\\/]", str(video)):
         video = os.path.abspath(video)
     args = {"video": str(video).replace("\\", "/"), "titel": titel or "", "ohne_titel": not titel, "name": name,
             "rendern": bool(rendern),
             "ergebnis": ergebnis.replace("\\", "/"), "vorlage_datei": (vorlage_datei or "").replace("\\", "/"),
             "vorlage_komp": vorlage_komp or VORLAGE_KOMP, "ziel_ordner": (ziel_ordner or "").replace("\\", "/"),
-            "projektordner": ORDNER_PROJEKT, "max_breite": MAX_BREITE}
+            "projektordner": ORDNER_PROJEKT, "max_breite": MAX_BREITE,
+            "band": [float(band[0]), float(band[1])] if band and len(band) == 2 else None}
     return JSX.replace("__ARGS__", json.dumps(args, ensure_ascii=True))
 
 
 def auftrag(video, titel, ae_exe=None, vorlage_datei=None, vorlage_komp=None, ziel_ordner=None, start=None, rendern=True,
-            name=None):
+            name=None, band=None):
     """Auftrag an After Effects schicken -> {"id", "ergebnis", "weg", "skript"}. start(exe, args) startet AfterFX.
     rendern=False: nur in deine Vorlage packen, Titel setzen und die Komp oeffnen.
     titel leer/None: ohne Titel, nur das Watermark - Datei und Komp heissen dann name (sonst wie das Video)."""
@@ -168,7 +170,7 @@ def auftrag(video, titel, ae_exe=None, vorlage_datei=None, vorlage_komp=None, zi
         name = dateiname(name or base)
     jid = time.strftime("%Y%m%d_%H%M%S") + "_" + uuid.uuid4().hex[:6]
     erg = os.path.join(ordner(), f"auftrag_{jid}.txt")
-    src = skript(video, titel, name, erg, vorlage_datei, vorlage_komp, ziel_ordner, rendern)
+    src = skript(video, titel, name, erg, vorlage_datei, vorlage_komp, ziel_ordner, rendern, band)
     weg = None
     bd = bridge_ordner()
     if bd and bridge_aktiv():
@@ -263,6 +265,20 @@ JSX = r"""// Snipload: Short in deiner After-Effects-Vorlage fertig machen (Vide
         return null;
     }
     function q(s) { return '"' + String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"'; }
+    // Titel genau mittig in den schwarzen Balken (waagerecht und senkrecht) - wie in deinen Shorts
+    function mittig(L, c, t) {
+        try {
+            var tr = L.property("ADBE Transform Group");
+            var pos = tr.property("ADBE Position"), anc = tr.property("ADBE Anchor Point"), sc = tr.property("ADBE Scale");
+            if (pos.dimensionsSeparated || pos.numKeys > 0 || L.parent) return;
+            var r = L.sourceRectAtTime(t, false), p = pos.value, a = anc.value, s = sc.value;
+            var cx = p[0] + (r.left + r.width / 2 - a[0]) * s[0] / 100;
+            var cy = p[1] + (r.top + r.height / 2 - a[1]) * s[1] / 100;
+            var f = c.height / 1920.0;
+            var dx = c.width / 2 - cx, dy = (A.band[0] + A.band[1]) / 2 * f - cy;
+            pos.setValue(p.length > 2 ? [p[0] + dx, p[1] + dy, p[2]] : [p[0] + dx, p[1] + dy]);
+        } catch (eM) {}
+    }
     // Waechter fuer das Rendern im Hintergrund: laeuft jede Sekunde, meldet das Ende und beendet sich dann selbst
     function waechter(ziel, erg, key) {
         var E = new File(erg), F = new File(ziel), s = "";
@@ -343,6 +359,7 @@ JSX = r"""// Snipload: Short in deiner After-Effects-Vorlage fertig machen (Vide
             }
             breite = Math.round(r.width);
             schrift = st.value.fontSize;
+            if (A.band) mittig(titel, c, tz);
         }
 
         if (!A.rendern) {

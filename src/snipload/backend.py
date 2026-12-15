@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,7 +16,7 @@ import time
 import uuid
 import webbrowser
 
-from . import (APP, aefertig, autoclips, captions, chat, editors, eigenclown, eigentext, facecam, facefind, fakereact, finish, i18n, jumpscare,
+from . import (APP, aefertig, autoclips, captions, chat, editors, eigenclown, eigentext, facecam, facefind, fakereact, finish, i18n, jumpscare, memecut,
                memes, pastshorts, search, suggestions, tools, updater, upscale)
 from .i18n import _
 from .jobs import Job, JobQueue
@@ -1488,6 +1489,13 @@ class Backend:
             raise ApiError(_("Your facecam collection has no reactions with a lead-in yet (folder Fake-Reactions)."))
 
         def work(t):
+            tmp = tempfile.mkdtemp(prefix="snipload_clips_")
+            try:
+                return cut(t, tmp)
+            finally:
+                shutil.rmtree(tmp, ignore_errors=True)
+
+        def cut(t, tmp):
             n = len(items)
             segs, used, labels = [], set(), []
             recent = [x for x in (self.cfg.get("fake_recent") or []) if isinstance(x, str)]
@@ -1501,14 +1509,22 @@ class Backend:
                     raise ApiError(_("Cancelled"))
                 dur = float(finish.probe(path).get("duration") or it.get("duration") or 0)
                 at = it.get("at") if it.get("at") is not None else max(1.0, dur * 0.7)
+                art = it.get("art") or "staunen"
                 label = f"{coll.get('prefix') or 'Clip'} {int(it.get('rank') or 0):02d}"
                 labels.append({"path": path, "label": label})
-                # das Video laeuft, bis der Clip fertig ist: die passenden Reaktionen durchprobieren, bis eine ohne
-                # sichtbare Uebergaenge reicht (seine Aufnahme ab der Reaktion bis zum Ende, ruhiges Material vorher)
-                t.set(0.3 + 0.12 * k / n, _("Choosing the reaction …"))
+                # zieht sich der Clip (Aufbau ewig lang, danach noch ewig weiter): selbst kuerzen
+                t.set(0.3 + 0.12 * k / n, _("Shortening the clip …"))
                 try:
-                    seg = fakereact.choose({"path": path, "at": float(at), "dur": dur, "top": it.get("top"),
-                                            "id": it["id"], "label": label}, reacts, it.get("art") or "staunen", used,
+                    prep = memecut.prepare(path, float(at), dur, art, tmp, name=f"c{k}")
+                except (RuntimeError, OSError, subprocess.SubprocessError):
+                    prep = {"path": path, "at": float(at), "dur": dur, "segs": None}
+                box = memecut.letterbox(prep["path"])          # schwarze Balken im Clip kommen weg
+                # die passenden Reaktionen durchprobieren, bis eine ohne sichtbare Uebergaenge reicht
+                t.set(0.3 + 0.12 * (k + 0.5) / n, _("Choosing the reaction …"))
+                try:
+                    seg = fakereact.choose({"path": prep["path"], "at": prep["at"], "dur": prep["dur"],
+                                            "top": it.get("top"), "box": box, "id": it["id"], "label": label,
+                                            "cut_segs": prep["segs"]}, reacts, art, used,
                                            seed=f"{it['id']}{time.time():.0f}", pick_id=reaction if n == 1 else None,
                                            cancelled=lambda: t.cancelled, recent=recent)
                 except fakereact.FakeError as ex:
@@ -1523,10 +1539,14 @@ class Backend:
             out = jumpscare.unique_path(folder, jumpscare.out_name(labels))
             auto = (self.cfg.get("ae_auto", True) if ae is None else bool(ae)) and self._ae_open()
             hi = 0.8 if auto else 1.0
+            # normale Clips bekommen deinen Titel in einem schwarzen Balken (wie in deinen Shorts) - ausser du willst
+            # ohne Titel, dann auch ohne Balken
+            ohne = any(self._ohne_titel(it, auto=False) for _c, it in items)
+            band_h = 0 if ohne else fakereact.BAND_H
             t.set(0.43, _("Cutting the video …"))
             try:
                 res = fakereact.render(segs, out, lambda p, label=None: t.set(0.43 + (hi - 0.43) * p),
-                                       lambda: t.cancelled, tools.HW_ALLOWED)
+                                       lambda: t.cancelled, tools.HW_ALLOWED, band=band_h)
             except fakereact.FakeError as ex:
                 if t.cancelled:
                     raise ApiError(_("Cancelled"))
@@ -1540,13 +1560,12 @@ class Backend:
                 self.server.allow(folder)
             titles = aefertig.vorschlaege_normal([it.get("titel") for _c, it in items if it.get("titel")],
                                                  self.cfg.get("ae_titles") or [])
-            # normale Clips bekommen deinen Titel (eigener Text oben wird weggeschnitten) - ausser du willst es anders
-            ohne = any(self._ohne_titel(it, auto=False) for _c, it in items)
             plain = self._plain_name(items)
+            band = [fakereact.CAM_H, fakereact.CAM_H + band_h] if band_h else None   # dort sitzt der Titel, mittig
             ae_done, ae_error = None, None
             if auto:
                 try:
-                    ae_done = self._ae_run(t, out, None if ohne else titles[0], True, 0.8, 1.0, name=plain)
+                    ae_done = self._ae_run(t, out, None if ohne else titles[0], True, 0.8, 1.0, name=plain, band=band)
                 except ApiError as ex:
                     if t.cancelled:
                         raise
@@ -1554,9 +1573,9 @@ class Backend:
             return {"file": out, "url": self.media(out), "folder": folder, "duration": res["duration"],
                     "name": os.path.basename(out), "titles": titles[:12], "ae": self._ae_ready(),
                     "ae_done": ae_done, "ae_error": ae_error, "kind": "fake", "no_title": ohne, "no_title_auto": False,
-                    "plain_name": plain, "ids": [it["id"] for _c, it in items],
+                    "plain_name": plain, "ids": [it["id"] for _c, it in items], "band": band,
                     "parts": [{"id": s["meme"]["id"], "label": s["meme"]["label"], "cut": s["t_on"], "how": "fake",
-                               "reaction": s["react"]["name"], "seconds": s["d"],
+                               "reaction": s["react"]["name"], "seconds": s["d"], "shortened": bool(s["meme"].get("cut_segs")),
                                "jumps": len(s.get("jumps") or [])} for s in segs]}
         return self.task("meme_render", work, _("Cutting the video …"))
 
@@ -1574,7 +1593,7 @@ class Backend:
             return True
         return bool(self._ae_exe() and editors._running("AfterFX.exe"))
 
-    def api_meme_ae(self, file, title, render=True, no_title=False, name=None, ids=None):
+    def api_meme_ae(self, file, title, render=True, no_title=False, name=None, ids=None, band=None):
         """Fertiges Video in deiner After-Effects-Vorlage fertig machen: Video tauschen, Titel setzen, rendern
         (render=False: nur so in der Vorlage oeffnen). no_title: kein Titel, nur das Watermark (Dateiname = name);
         ids: fuer diese Memes gilt die Wahl auch beim naechsten Mal."""
@@ -1590,7 +1609,7 @@ class Backend:
             self.save()
 
         def work(t):
-            return self._ae_run(t, file, None if no_title else title, render, name=name)
+            return self._ae_run(t, file, None if no_title else title, render, name=name, band=band)
         return self.task("meme_ae", work, _("Sending to After Effects …"))
 
     def _plain_name(self, items, mlist=None):
@@ -1600,7 +1619,7 @@ class Backend:
         label = (mlist[0]["label"] if mlist else None) or f"{coll.get('prefix') or 'Meme'} {int(it.get('rank') or 0):02d}"
         return aefertig.dateiname(text) if text and re.search(r"[A-Za-z]", text) else label
 
-    def _ae_run(self, t, file, title, render=True, lo=0.0, hi=1.0, name=None):
+    def _ae_run(self, t, file, title, render=True, lo=0.0, hi=1.0, name=None, band=None):
         """Auftrag an After Effects und warten, bis er fertig ist (Fortschritt lo..hi) -> Ergebnis fuer die Oberflaeche.
         title None/leer: ohne Titel, nur das Watermark (Datei heisst dann name)."""
         exe = self._ae_exe()
@@ -1612,7 +1631,7 @@ class Backend:
         setp(0.03, _("Sending to After Effects …"))
         try:
             job = aefertig.auftrag(file, title, exe, self.cfg.get("ae_template"), self.cfg.get("ae_template_comp"),
-                                   rendern=bool(render), name=name)
+                                   rendern=bool(render), name=name, band=band)
         except (aefertig.AeError, OSError) as ex:
             raise ApiError(_("Couldn't send it to After Effects.") + f" ({ex})")
         t0 = time.time()

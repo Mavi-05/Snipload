@@ -783,4 +783,5 @@ T = {
     817: 'Sadece filigranın',
     818: 'Başlık yok – memenin üstünde zaten yazı var, bu yüzden sadece filigranın eklenir.',
     819: 'Başlık yok – sadece filigranın eklenir.',
+    820: 'Klip kısaltılıyor …',
 }

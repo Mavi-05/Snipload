@@ -783,4 +783,5 @@ T = {
     817: 'Solo tu marca de agua',
     818: 'Sin título: el meme ya tiene texto arriba, así que solo va tu marca de agua.',
     819: 'Sin título: solo va tu marca de agua.',
+    820: 'Acortando el clip …',
 }

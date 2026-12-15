@@ -783,4 +783,5 @@ T = {
     817: 'Seulement ton filigrane',
     818: 'Pas de titre – le mème a déjà du texte en haut, donc seul ton filigrane est ajouté.',
     819: 'Pas de titre – seul ton filigrane est ajouté.',
+    820: 'Raccourcissement du clip …',
 }

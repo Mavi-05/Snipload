@@ -580,6 +580,21 @@ def run(out_path):
             raise RuntimeError(f"Ergebnis: {p}")
         if seg.get("missing", 0) > 0.05 or len(seg.get("parts") or []) < 2:
             raise RuntimeError(f"Warten: {seg.get('parts')} fehlt {seg.get('missing')}")
+        # zu lange Clips kuerzen (Mitte raus, nach dem Hoehepunkt nicht ewig weiter), schwarze Balken im Clip erkennen
+        from . import memecut
+        pl = memecut.plan(20.0, 30.0, [], "schock")
+        if not pl or pl[0] != [(0.0, 3.0), (12.0, 25.0)] or abs(pl[1] - 11.0) > 1e-6:
+            raise RuntimeError(f"Kuerzen: {pl}")
+        short = memecut.write(meme, [(0.0, 3.0), (5.0, 9.0)], os.path.join(work, "fake kurz.mp4"))
+        if abs(finish.probe(short)["duration"] - 7.0) > 0.25:
+            raise RuntimeError(f"Gekuerzt: {finish.probe(short)}")
+        lb = os.path.join(work, "fake letterbox.mp4")
+        subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=540x600:r=30:d=4",
+                        "-vf", "pad=540:960:0:180:black", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", lb],
+                       capture_output=True, creationflags=NO_WINDOW, env=clean_env())
+        box = memecut.letterbox(lb)
+        if not box or abs(box[1] - 180) > 12 or abs(box[3] - 600) > 20:
+            raise RuntimeError(f"Schwarze Balken: {box}")
         return (f"{p['w']}x{p['h']} {p['duration']:.1f} s, {len(seg['parts'])} Teile, Reaktion bei {seg['t_on']} s "
                 f"({res['encoder']})")
     step("Normale Clips: Fake-Reaction schneiden", fake_reaction)
