@@ -809,4 +809,15 @@ KEYS = [
     'Donut watches quietly and reacts right at the highlight.',  # 806
     "Normal clips and jumpscares can't go into one video.",  # 807
     'Choosing the reaction …',  # 808
+    'After Effects: no title, only your watermark',  # 809
+    'Only watermark',  # 810
+    'Without title (only watermark)',  # 811
+    'the meme has its own text',  # 812
+    'Decide automatically',  # 813
+    'no title when the meme has its own text at the top',  # 814
+    'Without title',  # 815
+    'No title in After Effects – only your watermark (for memes that have their own text at the top).',  # 816
+    'Only your watermark',  # 817
+    'No title – the meme has its own text at the top, so only your watermark goes on.',  # 818
+    'No title – only your watermark goes on.',  # 819
 ]

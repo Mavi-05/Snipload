@@ -127,6 +127,7 @@ function card(it, c) {
   if (it.at != null) th.append(fake ? h('span.tag.tl.mm-at', icon('sparkles'), t('Highlight at {time}', { time: secs(it.at) }))
     : h('span.tag.tl.mm-at', icon('zap'), t('Jumpscare at {time}', { time: secs(it.at) })));
   if (it.eigen) th.append(h('span.tag.bl.mm-own', icon('wand-sparkles'), t('Own clown')));
+  if (it.ohne_titel) th.append(h('span.tag.mm-notitle', { title: t('After Effects: no title, only your watermark') }, icon('type'), t('Only watermark')));
   const pos = V.sel.indexOf(it.id);
   if (pos >= 0) th.append(h('span.mm-pos', String(pos + 1)));
   const loading = busyKinds(it).length > 0;
@@ -162,6 +163,8 @@ function moreMenu(it, c, anchor) {
     it.at != null ? { label: t('Just the scream (MP3)'), icon: 'audio-lines', onClick: () => download(it, c, 'scream') } : null,
     { label: t('Open in the editor'), icon: 'scissors', onClick: () => edit(it) },
     '-',
+    ...titleItems(it),
+    '-',
     { label: t('Open in the browser'), icon: 'external-link', onClick: () => api('open_url', { url: it.url }) },
     { label: t('Copy link'), icon: 'link', onClick: () => copy(it.url) },
     '-',
@@ -172,6 +175,24 @@ function moreMenu(it, c, anchor) {
   ], { right: true });
 }
 
+/** After Effects: mit Titel oder nur Watermark (z. B. wenn das Meme oben schon eigenen Text hat). */
+function titleItems(it) {
+  const set = async ohne => {
+    try {
+      const r = await api('meme_titel', { id: it.id, ohne });
+      it.ohne_titel = r.ohne_titel;
+      it.ohne_titel_wahl = r.ohne_titel_wahl;
+      paint();
+    } catch (e) { toast(e.message, 'error'); }
+  };
+  const auto = !it.ohne_titel_wahl;
+  return [
+    { label: t('Without title (only watermark)'), icon: 'type', checked: it.ohne_titel === true,
+      hint: auto && it.ohne_titel === true ? t('the meme has its own text') : '', onClick: () => set(it.ohne_titel !== true) },
+    auto ? null : { label: t('Decide automatically'), icon: 'wand-sparkles', hint: t('no title when the meme has its own text at the top'), onClick: () => set(null) },
+  ].filter(Boolean);
+}
+
 /** Eigener Clown: nichts zu laden - Snipload baut das Video selbst (Szene + Clown + Nachbild). */
 function ownMenu(it, c, anchor) {
   const file = (it.files || {}).video;
@@ -180,6 +201,8 @@ function ownMenu(it, c, anchor) {
     file ? { label: t('Show in folder'), icon: 'folder-open', onClick: () => reveal(file) }
       : { label: t('Build the clown video'), icon: 'wand-sparkles', disabled: !!V.render || it.clown_ok === false, onClick: () => buildClown(it) },
     { label: t('Original scene in the browser'), icon: 'external-link', onClick: () => api('open_url', { url: it.url }) },
+    '-',
+    ...titleItems(it),
     '-',
     it.state === 'used' ? { label: t('Mark as not used'), icon: 'undo-2', onClick: () => setState(it, null) }
       : { label: t('Mark as used'), icon: 'circle-check', onClick: () => setState(it, 'used') },
@@ -445,28 +468,51 @@ function showResult(res) {
   let finishRow = null, finishBtn = null, openBtn = null, finish = null;
   if (canFinish) {
     let idx = 0;
+    let noTitle = done ? !!done.no_title : !!res.no_title;      // nur das Watermark, kein Titel
+    const noTitle0 = !!res.no_title;                             // was Snipload selbst gewaehlt hat
     const dl = h('datalist#mm-title-list', titles.map(x => h('option', { value: x })));
-    const titleIn = h('input.field.mm-title', { value: done ? done.title : titles[0], spellcheck: false, maxLength: 80, list: 'mm-title-list',
+    const titleIn = h('input.field.mm-title', { value: done && done.title ? done.title : titles[0], spellcheck: false, maxLength: 80, list: 'mm-title-list',
       'aria-label': t('Title'), onkeydown: e => { if (e.key === 'Enter' && finish) finish(); } });
     const status = h('div.mm-ae-status' + (done ? '.ok' : res.ae_error ? '.err' : ''),
       done ? t('Done in After Effects: {name}', { name: done.name }) : res.ae_error ? res.ae_error : '');
     const next = Btn('', { icon: 'refresh-cw', kind: 'ghost', sm: true, tip: t('Other title'),
       onclick: () => { idx = (idx + 1) % titles.length; titleIn.value = titles[idx]; } });
+    const hint = h('div.mm-ae-hint');
+    const noBtn = Btn(t('Without title'), { sm: true, kind: 'ghost', class: 'mm-notitle-btn', tip: t('No title in After Effects – only your watermark (for memes that have their own text at the top).'),
+      onclick: () => { noTitle = !noTitle; sync(); } });
+    const sync = () => {
+      titleIn.disabled = noTitle;
+      next.classList.toggle('disabled', noTitle);
+      noBtn.classList.toggle('on', noTitle);
+      const ic = noBtn.querySelector('svg, i');
+      if (ic) ic.replaceWith(icon(noTitle ? 'circle-check' : 'square'));
+      else noBtn.prepend(icon(noTitle ? 'circle-check' : 'square'));
+      titleIn.placeholder = noTitle ? t('Only your watermark') : '';
+      if (noTitle) { titleIn.dataset.keep = titleIn.value; titleIn.value = ''; }
+      else if (!titleIn.value) titleIn.value = titleIn.dataset.keep || titles[idx];
+      hint.textContent = noTitle
+        ? (res.no_title_auto && !done ? t('No title – the meme has its own text at the top, so only your watermark goes on.') : t('No title – only your watermark goes on.'))
+        : done ? t('Other title? Change it and render again.')
+          : t('Both use your After Effects template with title and watermark – “Finish” renders it right away.');
+    };
     finishRow = h('div.mm-ae',
-      h('div.mm-ae-row', h('label.mm-ae-label', t('Title')), titleIn, next, dl),
-      h('div.mm-ae-hint', done ? t('Other title? Change it and render again.')
-        : t('Both use your After Effects template with title and watermark – “Finish” renders it right away.')),
+      h('div.mm-ae-row', h('label.mm-ae-label', t('Title')), titleIn, next, dl, noBtn),
+      hint,
       status);
+    sync();
     const run = async (render) => {
-      const title = titleIn.value.trim();
-      if (!title) { toast(t('Enter a title first.'), 'error'); titleIn.focus(); return; }
+      const title = noTitle ? '' : titleIn.value.trim();
+      if (!title && !noTitle) { toast(t('Enter a title first.'), 'error'); titleIn.focus(); return; }
       if (finishBtn.classList.contains('disabled')) return;
-      for (const b of [finishBtn, openBtn]) b.classList.add('disabled');
+      for (const b of [finishBtn, openBtn, noBtn]) b.classList.add('disabled');
       titleIn.disabled = true;
       status.classList.remove('ok', 'err');
       status.textContent = t('Sending to After Effects …');
       try {
-        const r = await runTask('meme_ae', { file: res.file, title, render }, d => { if (d.label) status.textContent = d.label; });
+        // selbst umgestellt: fuer diese Memes gilt das auch beim naechsten Mal
+        const r = await runTask('meme_ae', { file: res.file, title, render, no_title: noTitle, name: res.plain_name || null,
+          ids: noTitle !== noTitle0 ? (res.ids || null) : null },
+          d => { if (d.label) status.textContent = d.label; });
         status.classList.add('ok');
         if (r.opened) {
           status.textContent = t('Opened in After Effects: {name}', { name: r.comp });
@@ -483,8 +529,8 @@ function showResult(res) {
         status.textContent = '';
         if (!e.cancelled) toast(e.message, 'error');
       } finally {
-        for (const b of [finishBtn, openBtn]) b.classList.remove('disabled');
-        titleIn.disabled = false;
+        for (const b of [finishBtn, openBtn, noBtn]) b.classList.remove('disabled');
+        titleIn.disabled = noTitle;
       }
     };
     finish = () => run(true);

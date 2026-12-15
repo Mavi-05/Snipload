@@ -11,6 +11,8 @@ Das Skript schreibt sein Ergebnis selbst nach %APPDATA%\\Snipload\\ae\\<auftrag>
 Die Vorlage bleibt unangetastet: Snipload macht eine Kopie der Komp (Projektordner "Snipload Shorts"), speichert das
 Projekt nicht und rendert dorthin, wohin du zuletzt aus After Effects gerendert hast (sonst neben das Video).
 Dateiname = Titel. Ohne Rendern ("In After Effects oeffnen") wird die fertige Kopie nur geoeffnet.
+Ohne Titel (Meme hat oben eigenen Text, oder du willst es so): die Titelebene wird ausgeblendet, nur das Watermark
+bleibt; Datei und Komp heissen dann wie das Meme.
 
 Titel: deine eigenen von @donutclipsz (mit Aufrufen, Stand 15.12.2026); kuerzlich benutzte kommen nach hinten.
 """
@@ -139,27 +141,34 @@ def ordner():
 
 
 def skript(video, titel, name, ergebnis, vorlage_datei=None, vorlage_komp=None, ziel_ordner=None, rendern=True):
-    """Das After-Effects-Skript fuer einen Auftrag (rendern=False: nur in der Vorlage oeffnen)."""
+    """Das After-Effects-Skript fuer einen Auftrag (rendern=False: nur in der Vorlage oeffnen; titel leer: ohne Titel,
+    nur das Watermark)."""
     if not re.match(r"^[A-Za-z]:[\\/]", str(video)):
         video = os.path.abspath(video)
-    args = {"video": str(video).replace("\\", "/"), "titel": titel, "name": name, "rendern": bool(rendern),
+    args = {"video": str(video).replace("\\", "/"), "titel": titel or "", "ohne_titel": not titel, "name": name,
+            "rendern": bool(rendern),
             "ergebnis": ergebnis.replace("\\", "/"), "vorlage_datei": (vorlage_datei or "").replace("\\", "/"),
             "vorlage_komp": vorlage_komp or VORLAGE_KOMP, "ziel_ordner": (ziel_ordner or "").replace("\\", "/"),
             "projektordner": ORDNER_PROJEKT, "max_breite": MAX_BREITE}
     return JSX.replace("__ARGS__", json.dumps(args, ensure_ascii=True))
 
 
-def auftrag(video, titel, ae_exe=None, vorlage_datei=None, vorlage_komp=None, ziel_ordner=None, start=None, rendern=True):
+def auftrag(video, titel, ae_exe=None, vorlage_datei=None, vorlage_komp=None, ziel_ordner=None, start=None, rendern=True,
+            name=None):
     """Auftrag an After Effects schicken -> {"id", "ergebnis", "weg", "skript"}. start(exe, args) startet AfterFX.
-    rendern=False: nur in deine Vorlage packen, Titel setzen und die Komp oeffnen."""
+    rendern=False: nur in deine Vorlage packen, Titel setzen und die Komp oeffnen.
+    titel leer/None: ohne Titel, nur das Watermark - Datei und Komp heissen dann name (sonst wie das Video)."""
     if not video or not os.path.isfile(video):
         raise AeError("Video fehlt")
     titel = re.sub(r"\s+", " ", str(titel or "")).strip()
-    if not titel:
-        raise AeError("Titel fehlt")
+    if titel:
+        name = dateiname(titel)
+    else:
+        base = re.sub(r"\s*-\s*fertig( \(\d+\))?$", "", os.path.splitext(os.path.basename(video))[0])
+        name = dateiname(name or base)
     jid = time.strftime("%Y%m%d_%H%M%S") + "_" + uuid.uuid4().hex[:6]
     erg = os.path.join(ordner(), f"auftrag_{jid}.txt")
-    src = skript(video, titel, dateiname(titel), erg, vorlage_datei, vorlage_komp, ziel_ordner, rendern)
+    src = skript(video, titel, name, erg, vorlage_datei, vorlage_komp, ziel_ordner, rendern)
     weg = None
     bd = bridge_ordner()
     if bd and bridge_aktiv():
@@ -292,7 +301,8 @@ JSX = r"""// Snipload: Short in deiner After-Effects-Vorlage fertig machen (Vide
         var foot = p.importFile(new ImportOptions(vf));
         foot.parentFolder = ordner;
         var c = tpl.duplicate();
-        try { c.name = A.titel; } catch (eN) { try { c.name = A.titel.substring(0, 31); } catch (eN2) {} }
+        var kname = A.ohne_titel ? A.name : A.titel;
+        try { c.name = kname; } catch (eN) { try { c.name = kname.substring(0, 31); } catch (eN2) {} }
         c.parentFolder = ordner;
         var fps = c.frameRate;
         var laenge = Math.floor(foot.duration * fps + 0.0005) / fps;
@@ -304,7 +314,7 @@ JSX = r"""// Snipload: Short in deiner After-Effects-Vorlage fertig machen (Vide
             if (istText(L)) { if (textVon(L).charAt(0) == "@") wz = L; else if (!titel) titel = L; }
             else if (!vid && L.source instanceof FootageItem && L.source.hasVideo && !L.source.mainSource.isStill) vid = L;
         }
-        if (!titel || !vid) { c.remove(); foot.remove(); return "FEHLER\nIn der Vorlage fehlt die Titel- oder die Videoebene."; }
+        if (!vid || (!titel && !A.ohne_titel)) { c.remove(); foot.remove(); return "FEHLER\nIn der Vorlage fehlt die Titel- oder die Videoebene."; }
 
         vid.replaceSource(foot, false);
         vid.startTime = 0;
@@ -313,26 +323,32 @@ JSX = r"""// Snipload: Short in deiner After-Effects-Vorlage fertig machen (Vide
         c.workAreaStart = 0;
         c.workAreaDuration = laenge;
         if (wz && wz.outPoint < laenge) wz.outPoint = c.duration;
-        if (titel.outPoint < laenge) titel.outPoint = c.duration;
-
-        var st = titel.property("Source Text");
-        var td = st.value;
-        var groesse = td.fontSize;
-        td.text = A.titel;
-        st.setValue(td);
-        var tz = Math.max(titel.inPoint, 0.5);
-        var r = titel.sourceRectAtTime(tz, false);
-        if (r.width > A.max_breite) {
-            td = st.value;
-            td.fontSize = Math.floor(groesse * A.max_breite / r.width);
+        var breite = 0, schrift = 0;
+        if (A.ohne_titel) {
+            if (titel) titel.enabled = false;              // ohne Titel: nur das Watermark bleibt
+        } else {
+            if (titel.outPoint < laenge) titel.outPoint = c.duration;
+            var st = titel.property("Source Text");
+            var td = st.value;
+            var groesse = td.fontSize;
+            td.text = A.titel;
             st.setValue(td);
-            r = titel.sourceRectAtTime(tz, false);
+            var tz = Math.max(titel.inPoint, 0.5);
+            var r = titel.sourceRectAtTime(tz, false);
+            if (r.width > A.max_breite) {
+                td = st.value;
+                td.fontSize = Math.floor(groesse * A.max_breite / r.width);
+                st.setValue(td);
+                r = titel.sourceRectAtTime(tz, false);
+            }
+            breite = Math.round(r.width);
+            schrift = st.value.fontSize;
         }
 
         if (!A.rendern) {
             try { c.openInViewer(); } catch (eV) {}
-            return "OK\ngeoeffnet=1\nkomp=" + c.name + "\ntitel_breite=" + Math.round(r.width) + "\nschrift=" + st.value.fontSize +
-                "\nvorlage_komp=" + tpl.name + "\nvorlage_datei=" + (p.file ? p.file.fsName : "");
+            return "OK\ngeoeffnet=1\nkomp=" + c.name + "\ntitel_breite=" + breite + "\nschrift=" + schrift +
+                "\nohne_titel=" + (A.ohne_titel ? 1 : 0) + "\nvorlage_komp=" + tpl.name + "\nvorlage_datei=" + (p.file ? p.file.fsName : "");
         }
         var rq = p.renderQueue, alt = null, zielOrdner = null;
         for (i = rq.numItems; i >= 1; i--) {
@@ -357,8 +373,8 @@ JSX = r"""// Snipload: Short in deiner After-Effects-Vorlage fertig machen (Vide
         var ziel = new File(basis + ".mp4"), n = 2;
         while (ziel.exists) { ziel = new File(basis + " " + n + ".mp4"); n++; }
         om.file = ziel;
-        var info = "\nfile=" + ziel.fsName + "\nlaenge=" + laenge.toFixed(3) + "\ntitel_breite=" + Math.round(r.width) +
-            "\nschrift=" + st.value.fontSize + "\nkomp=" + c.name + "\nvorlage_komp=" + tpl.name +
+        var info = "\nfile=" + ziel.fsName + "\nlaenge=" + laenge.toFixed(3) + "\ntitel_breite=" + breite +
+            "\nschrift=" + schrift + "\nohne_titel=" + (A.ohne_titel ? 1 : 0) + "\nkomp=" + c.name + "\nvorlage_komp=" + tpl.name +
             "\nvorlage_datei=" + (p.file ? p.file.fsName : "");
         if (typeof rq.renderAsync == "function") {
             // im Hintergrund rendern: After Effects bleibt bedienbar (render() friert unter Windows die Oberflaeche ein)

@@ -101,6 +101,9 @@
 .thumb .tag.bl { left: 6px; bottom: 6px; }
 .thumb .tag.mm-own { background: rgba(124, 58, 237, .92); color: #fff; }
 .tag.mm-own svg.i { width: 11px; height: 11px; }
+.thumb .tag.mm-notitle { left: 6px; bottom: 6px; background: rgba(15, 23, 42, .86); color: #fff; }
+.thumb .tag.mm-own + .tag.mm-notitle { bottom: 30px; }
+.tag.mm-notitle svg.i { width: 11px; height: 11px; }
 .mm-player.mm-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px;
   text-align: center; color: var(--text-2); font-size: 13.5px; }
 .mm-player.mm-empty .mm-ph { position: static; inset: auto; width: 72px; height: 72px; border-radius: 50%; }
@@ -242,6 +245,9 @@
 .mm-ae-status.ok { color: var(--ok); }
 .mm-ae-status.err { color: var(--bad); }
 .mm-aeauto.on { color: var(--ok); }
+.mm-notitle-btn { flex: none; }
+.mm-notitle-btn.on { color: var(--ok); }
+.mm-ae-row .field:disabled { opacity: .55; }
 
 /* Vorschlaege fertig machen (Auto-Clip + Topaz + After Effects) */
 .sg-finish { margin: 0 0 18px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--ink-2, transparent); }

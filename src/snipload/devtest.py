@@ -483,8 +483,41 @@ def run(out_path):
             raise RuntimeError(f"Ergebnis: {r1} / {r2}")
         for p in (job["skript"], job["ergebnis"]):
             os.remove(p)
-        return f"{v[0]} | {len(src)} Zeichen Skript"
+        # ohne Titel (Meme hat oben eigenen Text): nur das Watermark, Datei heisst wie das Meme
+        job2 = aefertig.auftrag(vid, None, exe, start=lambda e, a: seen.append(a), name="Hitting every sports ball")
+        src2 = open(job2["skript"], encoding="utf-8").read()
+        if '"ohne_titel": true' not in src2 or '"name": "Hitting every sports ball"' not in src2 or "titel.enabled = false" not in src2:
+            raise RuntimeError("Auftrag ohne Titel")
+        os.remove(job2["skript"])
+        return f"{v[0]} | {len(src)} Zeichen Skript, ohne Titel geht"
     step("After Effects: Titel und Auftrag", ae_fertig)
+
+    def meme_text():
+        # Meme mit eigenem Text oben (wie "Bowling Ball" bei Evans Clown-Videos) -> in After Effects ohne Titel
+        import cv2
+        import numpy as np
+        from . import eigentext
+        rng = np.random.default_rng(7)
+        tex = cv2.GaussianBlur(rng.integers(0, 255, (480, 1200), dtype=np.uint8), (0, 0), 3)
+        res = {}
+        for name, text in (("mit", "Bowling Ball"), ("ohne", None)):
+            out = os.path.join(work, f"meme text {name}.mp4")
+            pr = subprocess.Popen([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24",
+                                   "-s", "270x480", "-r", "10", "-i", "-", "-c:v", "libx264", "-preset", "veryfast",
+                                   "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE, creationflags=NO_WINDOW, env=clean_env())
+            for k in range(60):                              # Bild bewegt sich, Text steht
+                g = cv2.cvtColor(np.ascontiguousarray(tex[:, k * 12:k * 12 + 270] if k * 12 + 270 <= 1200 else tex[:, -270:]), cv2.COLOR_GRAY2BGR)
+                if text:
+                    for col, th in (((0, 0, 0), 6), ((255, 255, 255), 2)):
+                        cv2.putText(g, text, (40, 90), cv2.FONT_HERSHEY_SIMPLEX, 0.9, col, th, cv2.LINE_AA)
+                pr.stdin.write(g.tobytes())
+            pr.stdin.close()
+            pr.wait()
+            res[name] = eigentext.check(out, 5.0)
+        if not res["mit"]["text"] or res["ohne"]["text"]:
+            raise RuntimeError(f"Erkennung: {res}")
+        return f"mit Text {res['mit']['hits']}/{res['mit']['moving']}, ohne {res['ohne']['hits']}/{res['ohne']['moving']}"
+    step("Memes: eigenen Text oben erkennen (dann ohne Titel)", meme_text)
 
     def kurz_ton():
         # Vorschlaege: Ton des Original-Shorts im Stream-Teil wiederfinden; ein Stueck im Stream stumm

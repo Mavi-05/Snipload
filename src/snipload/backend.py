@@ -15,7 +15,7 @@ import time
 import uuid
 import webbrowser
 
-from . import (APP, aefertig, autoclips, captions, chat, editors, eigenclown, facecam, facefind, fakereact, finish, i18n, jumpscare,
+from . import (APP, aefertig, autoclips, captions, chat, editors, eigenclown, eigentext, facecam, facefind, fakereact, finish, i18n, jumpscare,
                memes, pastshorts, search, suggestions, tools, updater, upscale)
 from .i18n import _
 from .jobs import Job, JobQueue
@@ -1060,6 +1060,10 @@ class Backend:
             for it in c["items"]:
                 p = memes.thumb_path(it["id"])
                 it["thumb"] = self.media(p) if os.path.isfile(p) else None
+                wahl = (self.cfg.get("meme_ohne_titel") or {}).get(it["id"])
+                auto = (self.cfg.get("meme_eigentext") or {}).get(it["id"])
+                it["ohne_titel"] = bool(wahl) if wahl is not None else (bool(auto) if auto is not None else None)
+                it["ohne_titel_wahl"] = wahl is not None
                 if it.get("eigen"):
                     if clown_ok is None:
                         clown_ok = bool(eigenclown.assets())
@@ -1190,6 +1194,50 @@ class Backend:
     def api_meme_state(self, id, state=None):
         """Als benutzt markieren, ausblenden (dismissed) oder zuruecknehmen (None)."""
         return {"state": memes.set_state(id, state)}
+
+    def api_meme_titel(self, id, ohne=None):
+        """In After Effects ohne Titel (nur Watermark)? True/False = selbst entschieden, None = wieder automatisch
+        (ohne Titel, wenn das Meme oben eigenen Text hat)."""
+        wahl = dict(self.cfg.get("meme_ohne_titel") or {})
+        if ohne is None:
+            wahl.pop(str(id), None)
+        else:
+            wahl[str(id)] = bool(ohne)
+        self.cfg["meme_ohne_titel"] = wahl
+        self.save()
+        auto = (self.cfg.get("meme_eigentext") or {}).get(str(id))
+        eff = bool(ohne) if ohne is not None else (bool(auto) if auto is not None else None)
+        return {"ohne_titel": eff, "ohne_titel_wahl": ohne is not None}
+
+    def _ohne_titel(self, it, path=None, bis=None, auto=True):
+        """Kommt in After Effects kein Titel drueber (nur das Watermark)? Deine Wahl fuer dieses Meme, sonst (auto):
+        hat das Meme oben eigenen Text (Ueberschrift, Untertitel), auf dem der Titel kleben wuerde?"""
+        wahl = (self.cfg.get("meme_ohne_titel") or {}).get(it["id"])
+        if wahl is not None:
+            return bool(wahl)
+        if not auto:
+            return False
+        cache = self.cfg.get("meme_eigentext") or {}
+        if it["id"] in cache:
+            return bool(cache[it["id"]])
+        if not path:
+            return False
+        try:
+            hat = bool(eigentext.check(path, bis)["text"])
+        except Exception:  # noqa - Erkennung ist nur eine Hilfe
+            return False
+        cache = dict(cache)
+        cache[it["id"]] = hat
+        self.cfg["meme_eigentext"] = cache
+        return hat
+
+    def _ohne_titel_merken(self, ids, ohne):
+        """Was du im fertigen Video gewaehlt hast, gilt fuer diese Memes auch beim naechsten Mal."""
+        wahl = dict(self.cfg.get("meme_ohne_titel") or {})
+        for i in ids or []:
+            if isinstance(i, str) and i:
+                wahl[i] = bool(ohne)
+        self.cfg["meme_ohne_titel"] = wahl
 
     # ---------------------------------------------------------------- Fertiges Jumpscare-Video
     def _jumpscare_reactions(self):
@@ -1377,7 +1425,8 @@ class Backend:
                 # Clown-Memes (Evans Clown, eigene Clowns): da darf man im Ton der Reaktion auch den Clown hoeren
                 is_clown = coll.get("id") in ("evantan-clown", "eigener-clown") or "clown" in str(coll.get("title") or "").lower()
                 mlist.append({"id": it["id"], "path": path, "cut": mo["cut"], "how": mo["how"], "clown": is_clown,
-                              "label": f"{coll.get('prefix') or 'Meme'} {int(it.get('rank') or 0):02d}"})
+                              "label": f"{coll.get('prefix') or 'Meme'} {int(it.get('rank') or 0):02d}",
+                              "ohne_titel": self._ohne_titel(it, path, mo["cut"])})
             segs, nxt = jumpscare.plan(mlist, reacts, pick=pick, start=int(self.cfg.get("jumpscare_next") or 0))
             base = os.path.dirname(memes.download_folder(self.cfg, items[0][0]))
             folder = os.path.join(base, _("Finished videos"))
@@ -1402,18 +1451,25 @@ class Backend:
                 self.server.allow(folder)
             texts = [it.get("text") or "" for _c, it in items]
             titles = aefertig.vorschlaege(texts, any(m["clown"] for m in mlist), self.cfg.get("ae_titles") or [])
+            # Hat ein Meme oben eigenen Text (oder hast du es so gewaehlt): kein Titel, nur das Watermark
+            ohne = any(m["ohne_titel"] for m in mlist)
+            plain = self._plain_name(items, mlist)
+            self.save()
             ae_done, ae_error = None, None
             if auto:
                 # After Effects ist offen: gleich in die Vorlage, Titel drauf, rendern - fertig im Videos-Ordner
                 try:
-                    ae_done = self._ae_run(t, out, titles[0], True, 0.8, 1.0)
+                    ae_done = self._ae_run(t, out, None if ohne else titles[0], True, 0.8, 1.0, name=plain)
                 except ApiError as ex:
                     if t.cancelled:
                         raise
                     ae_error = str(ex)
             return {"file": out, "url": self.media(out), "folder": folder, "duration": res["duration"],
                     "name": os.path.basename(out), "titles": titles[:12], "ae": self._ae_ready(),
-                    "ae_done": ae_done, "ae_error": ae_error,
+                    "ae_done": ae_done, "ae_error": ae_error, "no_title": ohne,
+                    "no_title_auto": ohne and not any((self.cfg.get("meme_ohne_titel") or {}).get(it["id"]) is not None
+                                                      for _c, it in items),
+                    "plain_name": plain, "ids": [it["id"] for _c, it in items],
                     "parts": [{"id": s["meme"]["id"], "label": s["meme"]["label"], "cut": s["meme"]["cut"],
                                "how": s["meme"]["how"], "reaction": s["react"]["name"], "seconds": s["d"],
                                "filler": s["filler"]} for s in segs]}
@@ -1484,17 +1540,21 @@ class Backend:
                 self.server.allow(folder)
             titles = aefertig.vorschlaege_normal([it.get("titel") for _c, it in items if it.get("titel")],
                                                  self.cfg.get("ae_titles") or [])
+            # normale Clips bekommen deinen Titel (eigener Text oben wird weggeschnitten) - ausser du willst es anders
+            ohne = any(self._ohne_titel(it, auto=False) for _c, it in items)
+            plain = self._plain_name(items)
             ae_done, ae_error = None, None
             if auto:
                 try:
-                    ae_done = self._ae_run(t, out, titles[0], True, 0.8, 1.0)
+                    ae_done = self._ae_run(t, out, None if ohne else titles[0], True, 0.8, 1.0, name=plain)
                 except ApiError as ex:
                     if t.cancelled:
                         raise
                     ae_error = str(ex)
             return {"file": out, "url": self.media(out), "folder": folder, "duration": res["duration"],
                     "name": os.path.basename(out), "titles": titles[:12], "ae": self._ae_ready(),
-                    "ae_done": ae_done, "ae_error": ae_error, "kind": "fake",
+                    "ae_done": ae_done, "ae_error": ae_error, "kind": "fake", "no_title": ohne, "no_title_auto": False,
+                    "plain_name": plain, "ids": [it["id"] for _c, it in items],
                     "parts": [{"id": s["meme"]["id"], "label": s["meme"]["label"], "cut": s["t_on"], "how": "fake",
                                "reaction": s["react"]["name"], "seconds": s["d"],
                                "jumps": len(s.get("jumps") or [])} for s in segs]}
@@ -1514,23 +1574,35 @@ class Backend:
             return True
         return bool(self._ae_exe() and editors._running("AfterFX.exe"))
 
-    def api_meme_ae(self, file, title, render=True):
+    def api_meme_ae(self, file, title, render=True, no_title=False, name=None, ids=None):
         """Fertiges Video in deiner After-Effects-Vorlage fertig machen: Video tauschen, Titel setzen, rendern
-        (render=False: nur so in der Vorlage oeffnen)."""
+        (render=False: nur so in der Vorlage oeffnen). no_title: kein Titel, nur das Watermark (Dateiname = name);
+        ids: fuer diese Memes gilt die Wahl auch beim naechsten Mal."""
         if not file or not os.path.isfile(file):
             raise ApiError(_("File no longer exists"))
         title = re.sub(r"\s+", " ", str(title or "")).strip()
-        if not title:
+        if not title and not no_title:
             raise ApiError(_("Enter a title first."))
         if not self._ae_exe() and not aefertig.bridge_aktiv():
             raise ApiError(_("After Effects wasn't found on this PC."))
+        if ids:
+            self._ohne_titel_merken(ids, bool(no_title))
+            self.save()
 
         def work(t):
-            return self._ae_run(t, file, title, render)
+            return self._ae_run(t, file, None if no_title else title, render, name=name)
         return self.task("meme_ae", work, _("Sending to After Effects …"))
 
-    def _ae_run(self, t, file, title, render=True, lo=0.0, hi=1.0):
-        """Auftrag an After Effects und warten, bis er fertig ist (Fortschritt lo..hi) -> Ergebnis fuer die Oberflaeche."""
+    def _plain_name(self, items, mlist=None):
+        """Dateiname, wenn kein Titel draufkommt: der Text des (ersten) Memes, sonst "Clown 21" usw."""
+        coll, it = items[0]
+        text = re.sub(r"\s+", " ", str(it.get("text") or "")).strip()
+        label = (mlist[0]["label"] if mlist else None) or f"{coll.get('prefix') or 'Meme'} {int(it.get('rank') or 0):02d}"
+        return aefertig.dateiname(text) if text and re.search(r"[A-Za-z]", text) else label
+
+    def _ae_run(self, t, file, title, render=True, lo=0.0, hi=1.0, name=None):
+        """Auftrag an After Effects und warten, bis er fertig ist (Fortschritt lo..hi) -> Ergebnis fuer die Oberflaeche.
+        title None/leer: ohne Titel, nur das Watermark (Datei heisst dann name)."""
         exe = self._ae_exe()
 
         def setp(p, label):
@@ -1540,7 +1612,7 @@ class Backend:
         setp(0.03, _("Sending to After Effects …"))
         try:
             job = aefertig.auftrag(file, title, exe, self.cfg.get("ae_template"), self.cfg.get("ae_template_comp"),
-                                   rendern=bool(render))
+                                   rendern=bool(render), name=name)
         except (aefertig.AeError, OSError) as ex:
             raise ApiError(_("Couldn't send it to After Effects.") + f" ({ex})")
         t0 = time.time()
@@ -1598,18 +1670,20 @@ class Backend:
         if res.get("vorlage_komp"):
             self.cfg["ae_template_comp"] = res["vorlage_komp"]
         if res.get("geoeffnet"):
-            aefertig.merken(self.cfg, title)
+            if title:
+                aefertig.merken(self.cfg, title)
             self.save()
-            return {"opened": True, "comp": res.get("komp") or title, "title": title}
+            return {"opened": True, "comp": res.get("komp") or title or name, "title": title or "", "no_title": not title}
         out = res.get("file") or ""
         if not os.path.isfile(out):
             raise ApiError(_("After Effects: {error}").format(error=out or "?"))
-        aefertig.merken(self.cfg, title)
+        if title:
+            aefertig.merken(self.cfg, title)
         self.save()
         if self.server:
             self.server.allow(os.path.dirname(out))
         return {"file": out, "url": self.media(out), "name": os.path.basename(out), "folder": os.path.dirname(out),
-                "title": title}
+                "title": title or "", "no_title": not title}
 
     # ================================================================ Facecams (passende Reaktion zum Meme)
     def _facecam_lib(self):
