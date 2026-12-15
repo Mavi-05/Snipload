@@ -15,6 +15,8 @@ memes.json:
                 "nr": 1}]}]}                                      feste Nummer im Dateinamen (fehlt sie: nach Aufrufen)
 Ein Eintrag mit "eigen" ist eine Szene aus einem anderen Video, in die Snipload den Clown selbst einbaut
 (eigenclown.py) - "url" ist dann die Szene, "at"/"duration" gelten fuer das fertig gebaute Video.
+Sammlungen mit "kind": "fake" sind normale Clips fuer Fake-Reactions (fakereact.py); ihre Eintraege haben dazu "art"
+(welche Reaktion passt), "titel" (Titel-Vorschlag), "author" und optional "top" (so viel oben weg).
 """
 import json
 import os

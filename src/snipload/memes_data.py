@@ -14,7 +14,7 @@ naechste freie Nummer.
 gelten fuer das fertig gebaute Video. Die Clown-Bausteine liegen nur auf dem eigenen PC (Einstellungsordner/clown).
 Eine neuere Liste kann als memes.json im Ordner _vorschlaege liegen (siehe memes.py)."""
 
-UPDATED = "2026-12-15T21:00:00"
+UPDATED = "2026-12-15T22:00:00"
 
 _CLOWN = [
     {"id": "7507627007669210375", "nr": 1, "views": 142800000, "date": "2025-05-23", "at": 6.3, "duration": 11.1, "text": "Schneeball fällt von der Brücke ins Wasser"},
@@ -201,6 +201,37 @@ _NORMAL = [
      "art": "fassungslos", "titel": "The greatest trick ever...", "text": "Amethyst-Trick"},
     {"id": "7628058527050894606", "nr": 13, "author": "mason.clouds", "views": 3400000, "date": "2026-04-13", "at": 10.3, "duration": 22.3,
      "art": "lachen", "titel": "POV: your bro's funeral...", "text": "Beerdigung mit Minecraft-Builds"},
+    # 2. Runde (15.12.2026 abends)
+    {"id": "7642717197223070998", "nr": 14, "author": "meaia54", "views": 3500000, "date": "2026-05-22", "at": 14.2, "duration": 23.5,
+     "art": "staunen", "titel": "Bro built Rapunzel's tower...", "text": "Rapunzel-Turm Speedbuild"},
+    {"id": "7679561571210644757", "nr": 15, "author": "khronov7", "views": 1900000, "date": "2026-08-29", "at": 5.0, "duration": 18.2,
+     "art": "staunen", "titel": "how is this even minecraft...", "text": "Einfach Bloecke setzen - Palast"},
+    {"id": "7645582259331927327", "nr": 16, "author": "bweeyt", "views": 1300000, "date": "2026-05-30", "at": 12.2, "duration": 20.9,
+     "art": "lachen", "titel": "bro knew exactly what to build...", "text": "Walmart in der Landschaft"},
+    {"id": "7657298680495557918", "nr": 17, "author": "bweeyt", "views": 12200000, "date": "2026-06-30", "at": 8.9, "duration": 13.8,
+     "art": "lachen", "titel": "day 34 of learning redstone...", "text": "Haus fliegt weg - Redstone"},
+    {"id": "7603080986515082509", "nr": 18, "author": "imavolity", "views": 1600000, "date": "2026-02-04", "at": 17.9, "duration": 20.8,
+     "art": "staunen", "titel": "rainbow TNT is so satisfying...", "text": "Regenbogen-TNT"},
+    {"id": "7656260262026022161", "nr": 19, "author": "every5dolar", "views": 2100000, "date": "2026-06-28", "at": 6.8, "duration": 10.7,
+     "art": "lachen", "titel": "bro spoke too soon...", "text": "Perfektes Timing - Absturz"},
+    {"id": "7649496150810070294", "nr": 20, "author": "itachybetter", "views": 8900000, "date": "2026-06-09", "at": 13.2, "duration": 18.9,
+     "art": "fassungslos", "titel": "When did minecraft add physics?", "text": "Haus faellt mit Physik zusammen"},
+    {"id": "7689869375960010006", "nr": 21, "author": "wasssmc", "views": 4500000, "date": "2026-09-26", "at": 7.7, "duration": 9.5,
+     "art": "lachen", "titel": "nope not today...", "text": "Ich kam, sah und ging"},
+    {"id": "7589326110270278934", "nr": 22, "author": "empratormc", "views": 7700000, "date": "2025-12-29", "at": 22.1, "duration": 23.5,
+     "art": "schock", "titel": "he was not ready for this...", "text": "Kies-Glitch und dann der Warden"},
+    {"id": "7595697380217851144", "nr": 23, "author": "scliffmc", "views": 46200000, "date": "2026-01-15", "at": 35.4, "duration": 40.0,
+     "art": "schock", "titel": "at least he didn't overreact...", "text": "Riesenkanone - Ueberreaktion"},
+    {"id": "7653554534781881630", "nr": 24, "author": "bigak_28", "views": 1000000, "date": "2026-06-20", "at": 5.3, "duration": 15.7,
+     "art": "staunen", "titel": "if bro had your motivation...", "text": "Welt voller Bauten"},
+    {"id": "7681694788432842006", "nr": 25, "author": "evil_panda_mc1", "views": 1100000, "date": "2026-09-04", "at": 2.9, "duration": 10.2,
+     "art": "staunen", "titel": "Bro lives in the middle of nowhere...", "text": "Schloss im Nirgendwo"},
+    {"id": "7651296277660962070", "nr": 26, "author": "itachybetter", "views": 1900000, "date": "2026-06-14", "at": 6.6, "duration": 15.7,
+     "art": "lachen", "titel": "what village...", "text": "Was fuer ein Dorf"},
+    {"id": "7482406923480861974", "nr": 27, "author": "m.a.u.a.u.j", "views": 4400000, "date": "2025-03-16", "at": 7.8, "duration": 15.0,
+     "art": "grinsen", "titel": "minecraft zombie trap hack...", "text": "Zombie-Teppich-Falle"},
+    {"id": "7691707107699117326", "nr": 28, "author": "mitesinmygamecube", "views": 3400000, "date": "2026-10-01", "at": 6.8, "duration": 7.8,
+     "art": "lachen", "titel": "minecraft bedrock moment...", "text": "Ins Wasser gefallen und tot"},
 ]
 for _it in _NORMAL:
     _it["url"] = f"https://www.tiktok.com/@{_it['author']}/video/{_it['id']}"

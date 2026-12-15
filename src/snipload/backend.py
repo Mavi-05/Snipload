@@ -1444,8 +1444,10 @@ class Backend:
                     raise ApiError(_("Cancelled"))
                 dur = float(finish.probe(path).get("duration") or it.get("duration") or 0)
                 at = it.get("at") if it.get("at") is not None else max(1.0, dur * 0.7)
+                # das Video laeuft, bis der Clip fertig ist: so lange muss seine Aufnahme ab der Reaktion reichen
+                t_on = float(at) + fakereact.DELAY
                 r = fakereact.pick(reacts, it.get("art") or "staunen", used, seed=f"{it['id']}{time.time():.0f}",
-                                   pick_id=reaction if n == 1 else None)
+                                   pick_id=reaction if n == 1 else None, need=max(0.0, dur - t_on), wait=t_on)
                 used.add(r["id"])
                 label = f"{coll.get('prefix') or 'Clip'} {int(it.get('rank') or 0):02d}"
                 labels.append({"path": path, "label": label})
@@ -1483,7 +1485,8 @@ class Backend:
                     "name": os.path.basename(out), "titles": titles[:12], "ae": self._ae_ready(),
                     "ae_done": ae_done, "ae_error": ae_error, "kind": "fake",
                     "parts": [{"id": s["meme"]["id"], "label": s["meme"]["label"], "cut": s["t_on"], "how": "fake",
-                               "reaction": s["react"]["name"], "seconds": s["d"], "filler": s["filler"]} for s in segs]}
+                               "reaction": s["react"]["name"], "seconds": s["d"],
+                               "jumps": len(s.get("jumps") or [])} for s in segs]}
         return self.task("meme_render", work, _("Cutting the video …"))
 
     # ---------------------------------------------------------------- In After Effects fertig machen (Titel + Rendern)

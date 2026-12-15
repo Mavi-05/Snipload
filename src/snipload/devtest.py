@@ -513,30 +513,37 @@ def run(out_path):
     step("Vorschlaege: Ton des Original-Shorts ausrichten", kurz_ton)
 
     def fake_reaction():
-        # Normale Clips: still zuschauen (Warten im ruhigen Teil), Reaktion genau beim Hoehepunkt, Ton vom Clip
+        # Normale Clips: still zuschauen (Warten aus ruhigen Stuecken, immer vorwaerts), Reaktion genau beim Hoehepunkt,
+        # Video genau so lang wie der Clip
         from . import fakereact
         meme = os.path.join(work, "fake meme.mp4")
         cam = os.path.join(work, "fake cam.mp4")
-        for out, src, aud in ((meme, "testsrc2=s=540x960:r=30:d=8", "sine=f=440:d=8"),
-                              (cam, "testsrc=s=640x360:r=60:d=5", "sine=f=660:d=5")):
+        for out, src, aud in ((meme, "testsrc2=s=540x960:r=30:d=10", "sine=f=440:d=10"),
+                              (cam, "testsrc=s=640x360:r=60:d=12", "sine=f=660:d=12")):
             r = subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", src, "-f", "lavfi",
                                 "-i", aud, "-shortest", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
                                 "-c:a", "aac", out], capture_output=True, creationflags=NO_WINDOW, env=clean_env())
             if r.returncode != 0:
                 raise RuntimeError(r.stderr.decode("utf-8", "replace")[-300:])
-        lib = [{"id": "x", "path": cam, "name": "Test", "dur": 5.0, "w": 640, "h": 360, "stars": 3,
-                "fake": {"art": "staunen", "ruhig": [0.0, 2.0], "einsatz": 2.5, "ende": 4.5, "ton": "voice"}}]
+        lib = [{"id": "x", "path": cam, "name": "Test", "dur": 12.0, "w": 640, "h": 360, "stars": 3,
+                "fake": {"art": "staunen", "ruhig": [[0.5, 4.0], [6.5, 11.5]], "vorlauf": 0.5, "einsatz": 4.5,
+                         "ende": 6.0, "nach": 9.0, "ton": "voice"}}]
         reacts = fakereact.reactions(lib)
-        r = fakereact.pick(reacts, "lachen")
-        seg = fakereact.plan({"path": meme, "at": 6.0, "dur": 8.0}, r)
-        if abs(seg["t_on"] - 6.3) > 1e-6 or abs(seg["filler"] - 3.8) > 1e-6 or abs(seg["d"] - 8.3) > 1e-6:
+        if not reacts or not reacts[0]["weiter"]:
+            raise RuntimeError(f"Reaktionen: {reacts}")
+        r = fakereact.pick(reacts, "lachen", need=2.7, wait=7.3)
+        seg = fakereact.plan({"path": meme, "at": 7.0, "dur": 10.0}, r)
+        if abs(seg["t_on"] - 7.3) > 1e-6 or abs(seg["d"] - 10.0) > 1e-6:
             raise RuntimeError(f"Plan: {seg}")
         dst = os.path.join(work, "fake fertig.mp4")
         res = fakereact.render([seg], dst, allow_hw=True)
         p = finish.probe(dst)
-        if (p["w"], p["h"]) != (1080, 1920) or abs(p["duration"] - 8.3) > 0.2 or not p.get("audio"):
+        if (p["w"], p["h"]) != (1080, 1920) or abs(p["duration"] - 10.0) > 0.2 or not p.get("audio"):
             raise RuntimeError(f"Ergebnis: {p}")
-        return f"{p['w']}x{p['h']} {p['duration']:.1f} s, Warten {seg['filler']} s, Reaktion bei {seg['t_on']} s ({res['encoder']})"
+        if seg.get("missing", 0) > 0.05 or len(seg.get("parts") or []) < 2:
+            raise RuntimeError(f"Warten: {seg.get('parts')} fehlt {seg.get('missing')}")
+        return (f"{p['w']}x{p['h']} {p['duration']:.1f} s, {len(seg['parts'])} Teile, Reaktion bei {seg['t_on']} s "
+                f"({res['encoder']})")
     step("Normale Clips: Fake-Reaction schneiden", fake_reaction)
 
     log("ENDE")
