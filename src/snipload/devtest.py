@@ -486,5 +486,31 @@ def run(out_path):
         return f"{v[0]} | {len(src)} Zeichen Skript"
     step("After Effects: Titel und Auftrag", ae_fertig)
 
+    def kurz_ton():
+        # Vorschlaege: Ton des Original-Shorts im Stream-Teil wiederfinden; ein Stueck im Stream stumm
+        import numpy as np
+        from . import kurzton
+        rng = np.random.default_rng(7)
+        sr = kurzton.SR
+        t = np.arange(30 * sr) / sr
+        part = (0.25 * np.sin(2 * np.pi * (220 + 120 * np.sin(t * 0.7)) * t) * (0.4 + 0.6 * (np.sin(t * 3.1) > 0))
+                + 0.06 * rng.standard_normal(len(t))).astype(np.float32)
+        short = part[int(7.3 * sr):int(19.3 * sr)].copy()
+        part[int(12 * sr):int(15 * sr)] = 0.0005 * rng.standard_normal(3 * sr).astype(np.float32)   # stumm
+        res = kurzton.align(part, short)
+        if abs(res["offset"] - 7.3) > 0.02 or abs(res["a"] - 7.3) > 0.6 or abs(res["b"] - 19.3) > 0.6:
+            raise RuntimeError(f"Versatz {res['offset']} Bereich {res['a']}..{res['b']}")
+        if res["muted"] <= 0.1:
+            raise RuntimeError(f"stumm nicht erkannt ({res['muted']})")
+        order = autoclips.parse_order({"title": "x", "url": "https://www.youtube.com/watch?v=FRucMyaBfGU",
+                                       "parts": [{"start": 10, "end": 40, "file": "C:/x/clip.mp4"}], "short": "hJmb9WPaaCg",
+                                       "ae": {"title": "Bro is stuck forever...", "render": True}, "suggestion": "a:b",
+                                       "topaz_vram": 1.0, "low_priority": False}, "t")
+        if not (order["parts"][0].get("file") and order["short"] == "hJmb9WPaaCg" and order["ae"]["title"]
+                and order["topaz_vram"] == 1.0 and order["low_priority"] is False):
+            raise RuntimeError(f"Auftrag: {order}")
+        return f"Versatz {res['offset']} s, Bereich {res['a']}–{res['b']} s, stumm {res['muted']:.0%}"
+    step("Vorschlaege: Ton des Original-Shorts ausrichten", kurz_ton)
+
     log("ENDE")
     return 0

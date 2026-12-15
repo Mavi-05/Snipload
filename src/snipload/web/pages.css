@@ -242,3 +242,21 @@
 .mm-ae-status.ok { color: var(--ok); }
 .mm-ae-status.err { color: var(--bad); }
 .mm-aeauto.on { color: var(--ok); }
+
+/* Vorschlaege fertig machen (Auto-Clip + Topaz + After Effects) */
+.sg-finish { margin: 0 0 18px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--ink-2, transparent); }
+.sg-finish-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.sg-finish-row .seg button { font-size: 12.5px; }
+.sg-finish-hint { margin-top: 8px; font-size: 12px; color: var(--text-3); }
+.sg-ttl { width: 100%; margin-top: 8px; height: 30px; font-size: 12.5px; font-weight: 600; }
+.sg-up { display: flex; align-items: center; gap: 5px; margin-top: 6px; font-size: 12px; color: var(--text-3); }
+.sg-up svg.i { width: 12px; height: 12px; flex: none; }
+.sg-made { margin-top: 6px; }
+.sg-made .sg-state { margin-top: 0; }
+.sg-made-note { margin-top: 4px; font-size: 12px; color: var(--text-3); }
+.sg-made-acts { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
+.sg-made-acts a { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; cursor: pointer; color: var(--text-2); }
+.sg-made-acts svg.i { width: 13px; height: 13px; }
+.sg-state.sg-bad { color: var(--bad); }
+.sg-vid .modal-body { display: grid; place-items: center; }
+.sg-video { max-height: 72vh; max-width: 100%; border-radius: var(--r-md); background: #000; }

@@ -125,6 +125,10 @@ def _clean(it):
         "stream_title": str(it.get("stream_title") or "")[:200], "stream_date": str(it.get("stream_date") or "")[:10],
         "parts": parts, "confidence": it.get("confidence") if it.get("confidence") in ("sure", "likely", "maybe") else "sure",
         "note": str(it.get("note") or "")[:300], "rank": int(_num(it.get("rank"), 0) or 0),
+        # Titel fuer die After-Effects-Vorlage (in seinem Stil) und ob er den Clip schon selbst hochgeladen hat
+        "ae_title": re.sub(r"\s+", " ", str(it.get("ae_title") or "")).strip()[:150],
+        "uploaded": str(it.get("uploaded") or "").strip()[:150],
+        "kind": "facecam" if sid.startswith("facecam:") else "clip",
     }
 
 
@@ -143,6 +147,7 @@ def load(cfg):
     for it in items:
         st = state.get(it["id"]) if isinstance(state, dict) else None
         it["state"] = st.get("state") if isinstance(st, dict) and st.get("state") in STATES else None
+        it["made"] = st.get("made") if isinstance(st, dict) and isinstance(st.get("made"), dict) else None
     dl = data.get("download_folder") if isinstance(data, dict) else None
     dl = os.path.expandvars(os.path.expanduser(dl.strip())) if isinstance(dl, str) and dl.strip() else ""
     return {"items": items, "updated": (data.get("updated") if isinstance(data, dict) else None) or "", "folder": d,
@@ -169,15 +174,78 @@ def set_state(cfg, sid, state, extra=None):
     data = _read_json(path, {})
     if not isinstance(data, dict):
         data = {}
+    old = data.get(sid) if isinstance(data.get(sid), dict) else {}
     if state in STATES:
         entry = {"state": state, "ts": time.strftime("%Y-%m-%dT%H:%M:%S")}
         if extra:
             entry.update(extra)
+        if old.get("made") and "made" not in entry:
+            entry["made"] = old["made"]
         data[sid] = entry
+    elif old.get("made"):                     # Zuruecknehmen: das fertige Video bleibt gemerkt
+        data[sid] = {"made": old["made"], "ts": time.strftime("%Y-%m-%dT%H:%M:%S")}
     else:
         data.pop(sid, None)
     _write_json(path, data)
     return state if state in STATES else None
+
+
+def set_made(cfg, sid, made):
+    """Was Snipload fertig gemacht hat (Auto-Clip + After Effects) - bleibt neben dem Zustand stehen."""
+    d = folder(cfg)
+    os.makedirs(d, exist_ok=True)
+    path = os.path.join(d, STATE)
+    data = _read_json(path, {})
+    if not isinstance(data, dict):
+        data = {}
+    entry = data.get(sid) if isinstance(data.get(sid), dict) else {}
+    entry = dict(entry)
+    if made:
+        entry["made"] = made
+    else:
+        entry.pop("made", None)
+    entry["ts"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+    if any(k in entry for k in ("state", "made")):
+        data[sid] = entry
+    else:
+        data.pop(sid, None)
+    _write_json(path, data)
+
+
+def part_names(it):
+    """Dateinamen (ohne Endung), unter denen "Laden" die Teile ablegt."""
+    from .util import safe_filename
+    n = len(it["parts"])
+    return [safe_filename(it["title"] + (f" {k + 1}" if n > 1 else "")) for k in range(n)]
+
+
+VIDEO_EXT = (".mp4", ".mkv", ".webm", ".mov", ".m4v")
+AUDIO_EXT = (".mp3", ".m4a", ".opus", ".webm", ".aac", ".wav", ".ogg")
+
+
+def _find(folder_, stem, exts):
+    for ext in exts:
+        p = os.path.join(folder_, stem + ext)
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def raw_files(cfg, it, folder_=None):
+    """Schon geladene Teile im Download-Ordner -> Liste (je Teil Pfad oder None)."""
+    d = folder_ or download_folder(cfg)
+    if not d or not os.path.isdir(d):
+        return [None] * len(it["parts"])
+    return [_find(d, stem, VIDEO_EXT) for stem in part_names(it)]
+
+
+def short_audio_file(cfg, it, folder_=None):
+    """Schon geladener Ton des Original-Shorts ("<Titel> (Short-Audio).mp3") oder None."""
+    from .util import safe_filename
+    d = folder_ or download_folder(cfg)
+    if not d or not os.path.isdir(d):
+        return None
+    return _find(d, safe_filename(it["title"] + " (Short-Audio)"), AUDIO_EXT)
 
 
 def stream_url(it):

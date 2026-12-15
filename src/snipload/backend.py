@@ -760,7 +760,7 @@ class Backend:
     # ================================================================ Vorschlaege
     def api_suggestions(self):
         """Vorschlaege (beliebte Clips anderer Kanaele mit gefundener Stelle im Stream)."""
-        res = suggestions.load(self.cfg)
+        res = self._sug_extra(suggestions.load(self.cfg))
         if self.server and os.path.isdir(res["folder"]):
             self.server.allow(res["folder"])
         if res["download_folder"]:
@@ -775,6 +775,181 @@ class Backend:
     def api_suggestion_state(self, id, state=None):
         """Ausblenden (dismissed) oder zuruecknehmen (None)."""
         return {"state": suggestions.set_state(self.cfg, id, state)}
+
+    # ---------------------------------------------------------------- Vorschlaege fertig machen (Auto-Clip + AE)
+    SUG_MODES = ("topaz", "turbo", "fast")
+
+    def _sug_root(self, res=None):
+        """Wohin die fertigen 9:16-Schnitte kommen: der Auto-Clips-Ordner, sonst "Auto Clips" neben "Reactions"."""
+        d = self.cfg.get("autoclips_dir")
+        if not d:
+            res = res or suggestions.load(self.cfg)
+            dl = res.get("download_folder")
+            base = os.path.dirname(os.path.normpath(dl)) if dl else None
+            if not base:
+                vids = os.path.join(os.path.expanduser("~"), "Videos")
+                base = vids if os.path.isdir(vids) else os.path.expanduser("~")
+                d = os.path.join(base, "Snipload Auto-Clips")
+            else:
+                d = os.path.join(base, "Auto Clips")
+        os.makedirs(os.path.join(d, autoclips.JOBS_DIR), exist_ok=True)
+        if self.server:
+            self.server.allow(d)
+        return d
+
+    def _sug_jobs(self):
+        """Laufende/letzte Auto-Clips je Vorschlag -> {id: job}"""
+        out = {}
+        for j in self.queue.jobs:
+            sid = getattr(j, "order", {}).get("suggestion") if getattr(j, "auto", False) else None
+            if sid:
+                out[sid] = j
+        return out
+
+    def _sug_job_info(self, j):
+        st = {Job.WAITING: "waiting", Job.RUNNING: "running", Job.DONE: "done", Job.FAILED: "failed",
+              Job.CANCELLED: "cancelled"}.get(j.status, str(j.status))
+        return {"state": st, "progress": round(j.progress, 3), "stage": j.stage, "detail": j.detail,
+                "error": j.error or None, "ae": j.ae}
+
+    def _sug_resume(self, res):
+        """Snipload wurde mitten in "Alle fertig machen" beendet: liegengebliebene Auftraege weitermachen."""
+        waiting = [it for it in res["items"] if (it.get("made") or {}).get("state") == "queued" and it["made"].get("order")]
+        if not waiting:
+            return
+        try:
+            root = self._sug_root(res)
+        except OSError:
+            return
+        jd = os.path.join(root, autoclips.JOBS_DIR)
+        busy = set(self.autoclips.known)
+        for it in waiting:
+            p = os.path.join(jd, it["made"]["order"] + ".json")
+            if os.path.isfile(p) and p not in busy and it["id"] not in self._sug_jobs():
+                self.autoclips.add(p, root)
+
+    def _sug_extra(self, res):
+        """Fuer die Seite: was schon geladen ist, laufende Auftraege, fertige Videos."""
+        self._sug_resume(res)
+        jobs = self._sug_jobs()
+        dl = res.get("download_folder")
+        for it in res["items"]:
+            raws = suggestions.raw_files(self.cfg, it, dl) if it.get("kind") == "clip" else []
+            it["raw"] = bool(raws) and all(raws)
+            it["short_audio"] = bool(suggestions.short_audio_file(self.cfg, it, dl)) if it.get("kind") == "clip" else False
+            j = jobs.get(it["id"])
+            it["job"] = self._sug_job_info(j) if j else None
+            made = it.get("made")
+            if made:
+                for key in ("file", "final"):
+                    f = made.get(key)
+                    if f and os.path.isfile(f):
+                        if self.server:
+                            self.server.allow(os.path.dirname(f))
+                        made[key + "_url"] = self.media(f)
+                    elif f:
+                        made[key + "_gone"] = True
+        res["finish"] = {"mode": self.cfg.get("sug_mode") if self.cfg.get("sug_mode") in self.SUG_MODES else "topaz",
+                         "ae": bool(self.cfg.get("ae_auto", True)), "ae_ready": self._ae_ready(),
+                         "ae_open": self._ae_open(), "topaz": bool(upscale.topaz_ffmpeg())}
+        return res
+
+    def api_suggestion_settings(self, mode=None, ae=None):
+        if mode in self.SUG_MODES:
+            self.cfg["sug_mode"] = mode
+        if ae is not None:
+            self.cfg["ae_auto"] = bool(ae)
+        self.save()
+        return {"mode": self.cfg.get("sug_mode") or "topaz", "ae": bool(self.cfg.get("ae_auto", True))}
+
+    def api_suggestion_finish(self, ids, titles=None, mode=None, ae=None):
+        """Vorschlaege fertig machen: Stelle laden (oder die schon geladene Datei nehmen), Facecam oben und Meme unten
+        wie in den Shorts, so geschnitten wie der Original-Short (dessen Ton auch fehlende Musik ersetzt), Facecam mit
+        Topaz hochskalieren, dann in der After-Effects-Vorlage mit Titel rendern. Laeuft nacheinander im Hintergrund."""
+        ids = [str(i) for i in (ids or []) if i]
+        if not ids:
+            raise ApiError(_("Pick at least one suggestion."))
+        titles = titles if isinstance(titles, dict) else {}
+        mode = mode if mode in self.SUG_MODES else (self.cfg.get("sug_mode") if self.cfg.get("sug_mode") in self.SUG_MODES
+                                                    else "topaz")
+        render = bool(self.cfg.get("ae_auto", True) if ae is None else ae)
+        self.cfg["sug_mode"] = mode
+        self.save()
+        res = suggestions.load(self.cfg)
+        by_id = {it["id"]: it for it in res["items"]}
+        root = self._sug_root(res)
+        running = {sid for sid, j in self._sug_jobs().items() if j.active}
+        started, skipped = [], []
+        for sid in ids:
+            it = by_id.get(sid)
+            if not it or it.get("kind") != "clip":
+                skipped.append(sid)
+                continue
+            if sid in running:
+                skipped.append(sid)
+                continue
+            title = re.sub(r"\s+", " ", str(titles.get(sid) or it.get("ae_title") or it["title"])).strip()[:150]
+            raws = suggestions.raw_files(self.cfg, it, res.get("download_folder"))
+            parts = []
+            for k, p in enumerate(it["parts"]):
+                part = {"start": float(p["start"]), "end": float(p["end"])}
+                if raws[k]:
+                    part["file"] = raws[k]
+                parts.append(part)
+            oid = "v_" + re.sub(r"[^\w.-]+", "_", sid)[:50]
+            order = {"id": oid, "title": safe_filename(title, 120) or it["title"], "suggestion": sid,
+                     "url": suggestions.stream_url(it), "parts": parts, "captions": False,
+                     "upscale": "fast" if mode == "fast" else "topaz", "topaz_vram": 1.0 if mode == "turbo" else 0.5,
+                     "low_priority": mode != "turbo", "trim": True, "quality": "1440", "keep_raw": False,
+                     "short": it.get("short") or "", "short_audio": suggestions.short_audio_file(
+                         self.cfg, it, res.get("download_folder")) or "",
+                     "ae": {"title": title, "render": render}}
+            path = os.path.join(root, autoclips.JOBS_DIR, oid + ".json")
+            try:
+                with open(path + ".tmp", "w", encoding="utf-8") as f:
+                    json.dump(order, f, ensure_ascii=False, indent=1)
+                os.replace(path + ".tmp", path)
+            except OSError as ex:
+                raise ApiError(str(ex))
+            job = self.autoclips.add(path, root)
+            if job is None:
+                skipped.append(sid)
+                continue
+            suggestions.set_made(self.cfg, sid, {"state": "queued", "title": title, "order": oid,
+                                                 "ts": time.strftime("%Y-%m-%dT%H:%M:%S")})
+            started.append(sid)
+        return {"started": started, "skipped": skipped, "folder": root}
+
+    def api_suggestion_stop(self, id):
+        j = self._sug_jobs().get(str(id))
+        if j and j.active:
+            j.cancel()
+            return True
+        return False
+
+    def auto_ae(self, job, file, t):
+        """After-Effects-Schritt eines Auto-Clips (Vorschlaege): Vorlage, Titel, rendern - nur wenn AE offen ist."""
+        ae = job.order.get("ae") or {}
+        title = ae.get("title") or job.order["title"]
+        if not self._ae_open():
+            return {"skipped": True, "title": title,
+                    "error": _("After Effects wasn't open – the cut is ready, send it to After Effects later.")}
+        return self._ae_run(t, file, title, ae.get("render", True))
+
+    def auto_done(self, job):
+        """Auto-Clip fertig (oder nicht): beim Vorschlag merken, was herauskam."""
+        sid = job.order.get("suggestion")
+        if not sid:
+            return
+        ae = job.ae or {}
+        made = {"state": "done" if job.status == Job.DONE else ("cancelled" if job.status == Job.CANCELLED else "failed"),
+                "title": (job.order.get("ae") or {}).get("title") or job.order["title"], "order": job.order["id"],
+                "file": job.file if job.status == Job.DONE else None, "final": ae.get("file"),
+                "opened": bool(ae.get("opened")), "ae_error": ae.get("error"), "error": job.error or None,
+                "align": job.align, "ts": time.strftime("%Y-%m-%dT%H:%M:%S")}
+        suggestions.set_made(self.cfg, sid, made)
+        if job.status == Job.DONE and ae.get("file"):
+            self.toast(_("Finished: “{title}” is in your videos folder.").format(title=made["title"]), "success")
 
     def api_suggestion_download(self, id):
         """Die Stelle(n) aus dem Stream laden - wie ein normaler Export (Original-Format, Qualitaet aus den

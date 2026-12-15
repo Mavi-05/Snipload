@@ -767,4 +767,41 @@ KEYS = [
     'Straight into After Effects',  # 764
     'If After Effects is open, every finished video goes straight into your template, gets a title and is rendered into your Videos folder.',  # 765
     "After Effects didn't take the job. Start the bridge there once: File > Scripts > Run Script File > Documents\\Claude-AE\\claude_bridge.jsx",  # 766
+    'Waiting …',  # 767
+    'Working …',  # 768
+    'On: each finished cut goes into your After Effects template with its title and is rendered into your Videos folder. Off: it only opens there, so you can add subtitles first.',  # 769
+    'After Effects wasn’t found – the finished cuts land in “Auto Clips”.',  # 770
+    'After Effects is open – every cut gets its title there.',  # 771
+    'Open After Effects with your project (and the bridge) – otherwise the cuts wait in “Auto Clips”.',  # 772
+    'Make all ({n})',  # 773
+    'Make all',  # 774
+    'Makes every clip in this list into a finished Short, one after another in the background – your facecam on top, the meme below, cut like the original, upscaled and titled in After Effects.',  # 775
+    'Topaz',  # 776
+    'Facecam upscaled with Topaz (Iris 3, x2) on half the graphics card – the PC stays usable. About 10 minutes per clip.',  # 777
+    'Topaz Turbo',  # 778
+    'Topaz on the whole graphics card – about twice as fast, but the PC gets slow. Good for overnight.',  # 779
+    'Without Topaz: ready in 1–2 minutes, the facecam looks softer.',  # 780
+    'Stopped',  # 781
+    'Didn’t work: {error}',  # 782
+    'Make it again',  # 783
+    'Make it',  # 784
+    'Facecam on top, meme below, cut like the original Short, upscaled – then your After Effects template with this title.',  # 785
+    'Title in After Effects',  # 786
+    'Already on your channel: {title}',  # 787
+    'Stop',  # 788
+    'Finished',  # 789
+    'Opened in After Effects',  # 790
+    'Cut is ready',  # 791
+    'Send to After Effects',  # 792
+    'Making {n} videos – one after another in the background.',  # 793
+    'Making “{title}” …',  # 794
+    'Already running.',  # 795
+    'Pick at least one suggestion.',  # 796
+    'Finding the original Short in the stream…',  # 797
+    'Downloading the sound of the original Short…',  # 798
+    'sound from the original Short (the stream was muted)',  # 799
+    'After Effects …',  # 800
+    "After Effects wasn't open – the cut is ready, send it to After Effects later.",  # 801
+    'Finished: “{title}” is in your videos folder.',  # 802
+    '“{title}” is cut – After Effects: {error}',  # 803
 ]
