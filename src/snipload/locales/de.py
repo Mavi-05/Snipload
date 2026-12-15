@@ -804,4 +804,8 @@ T = {
     801: 'After Effects war nicht offen – der Schnitt ist fertig, schick ihn später an After Effects.',
     802: 'Fertig: „{title}“ liegt in deinem Videos-Ordner.',
     803: '„{title}“ ist geschnitten – After Effects: {error}',
+    804: 'Höhepunkt bei {time}',
+    805: 'Deine Facecam-Sammlung hat noch keine Reaktionen mit Vorlauf (Ordner Fake-Reactions).',
+    806: 'Donut schaut still zu und reagiert genau beim Höhepunkt.',
+    807: 'Normale Clips und Jumpscares können nicht in ein Video.',
 }

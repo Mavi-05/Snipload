@@ -15,7 +15,7 @@ import time
 import uuid
 import webbrowser
 
-from . import (APP, aefertig, autoclips, captions, chat, editors, eigenclown, facecam, facefind, finish, i18n, jumpscare,
+from . import (APP, aefertig, autoclips, captions, chat, editors, eigenclown, facecam, facefind, fakereact, finish, i18n, jumpscare,
                memes, pastshorts, search, suggestions, tools, updater, upscale)
 from .i18n import _
 from .jobs import Job, JobQueue
@@ -1203,7 +1203,9 @@ class Backend:
         for r in reacts:
             out.append({"id": r["id"], "name": r["name"], "lead": round(r["lead"], 1), "guessed": r["guessed"],
                         "thumb_url": self.media(r["thumb"]) if r.get("thumb") else None})
+        fake = fakereact.reactions(lib["items"]) if lib.get("found") else []
         return {"found": bool(lib.get("found")), "folder": lib.get("folder") or "", "reactions": out,
+                "fake": [{"id": r["id"], "name": r["name"], "art": r["art"]} for r in fake],
                 "pick": self.cfg.get("jumpscare_pick") or None,
                 "ae_auto": bool(self.cfg.get("ae_auto", True)), "ae": bool(self._ae_exe() or aefertig.bridge_aktiv())}
 
@@ -1340,6 +1342,11 @@ class Backend:
                 items.append(memes.get(self.cfg, iid))
             except memes.MemeError:
                 raise ApiError(_("This meme is gone."))
+        kinds = {c.get("kind") or "jumpscare" for c, _it in items}
+        if "fake" in kinds:
+            if len(kinds) > 1:
+                raise ApiError(_("Normal clips and jumpscares can't go into one video."))
+            return self._fake_render(items, reaction, ae)
         lib, reacts = self._jumpscare_reactions()
         if not lib.get("found"):
             raise ApiError(_("Your facecam collection wasn't found."))
@@ -1410,6 +1417,73 @@ class Backend:
                     "parts": [{"id": s["meme"]["id"], "label": s["meme"]["label"], "cut": s["meme"]["cut"],
                                "how": s["meme"]["how"], "reaction": s["react"]["name"], "seconds": s["d"],
                                "filler": s["filler"]} for s in segs]}
+        return self.task("meme_render", work, _("Cutting the video …"))
+
+    def _fake_reactions(self):
+        lib = self._facecam_lib()
+        return lib, (fakereact.reactions(lib["items"]) if lib.get("found") else [])
+
+    def _fake_render(self, items, reaction=None, ae=None):
+        """Normale Clips: oben schaut er still zu, beim Hoehepunkt reagiert er passend (Fake-Reaction)."""
+        lib, reacts = self._fake_reactions()
+        if not lib.get("found"):
+            raise ApiError(_("Your facecam collection wasn't found."))
+        if not reacts:
+            raise ApiError(_("Your facecam collection has no reactions with a lead-in yet (folder Fake-Reactions)."))
+
+        def work(t):
+            n = len(items)
+            segs, used, labels = [], set(), []
+            for k, (coll, it) in enumerate(items):
+                name = memes.file_name(coll, it)
+                path = self._meme_video(coll, it)
+                if not path:
+                    t.set(0.3 * k / n, _("Downloading {name} …").format(name=name))
+                    path = self._meme_fetch(coll, it, t, (0.3 * k / n, 0.3 * (k + 1) / n))
+                if t.cancelled:
+                    raise ApiError(_("Cancelled"))
+                dur = float(finish.probe(path).get("duration") or it.get("duration") or 0)
+                at = it.get("at") if it.get("at") is not None else max(1.0, dur * 0.7)
+                r = fakereact.pick(reacts, it.get("art") or "staunen", used, seed=f"{it['id']}{time.time():.0f}",
+                                   pick_id=reaction if n == 1 else None)
+                used.add(r["id"])
+                label = f"{coll.get('prefix') or 'Clip'} {int(it.get('rank') or 0):02d}"
+                labels.append({"path": path, "label": label})
+                segs.append(fakereact.plan({"path": path, "at": float(at), "dur": dur, "top": it.get("top"),
+                                            "id": it["id"], "label": label}, r))
+            base = os.path.dirname(memes.download_folder(self.cfg, items[0][0]))
+            folder = os.path.join(base, _("Finished videos"))
+            os.makedirs(folder, exist_ok=True)
+            out = jumpscare.unique_path(folder, jumpscare.out_name(labels))
+            auto = (self.cfg.get("ae_auto", True) if ae is None else bool(ae)) and self._ae_open()
+            hi = 0.8 if auto else 1.0
+            t.set(0.43, _("Cutting the video …"))
+            try:
+                res = fakereact.render(segs, out, lambda p, label=None: t.set(0.43 + (hi - 0.43) * p),
+                                       lambda: t.cancelled, tools.HW_ALLOWED)
+            except fakereact.FakeError as ex:
+                if t.cancelled:
+                    raise ApiError(_("Cancelled"))
+                raise ApiError(_("Couldn't cut the video.") + f" ({ex})")
+            for _coll, it in items:
+                memes.set_state(it["id"], "used")
+            if self.server:
+                self.server.allow(folder)
+            titles = aefertig.vorschlaege_normal([it.get("titel") for _c, it in items if it.get("titel")],
+                                                 self.cfg.get("ae_titles") or [])
+            ae_done, ae_error = None, None
+            if auto:
+                try:
+                    ae_done = self._ae_run(t, out, titles[0], True, 0.8, 1.0)
+                except ApiError as ex:
+                    if t.cancelled:
+                        raise
+                    ae_error = str(ex)
+            return {"file": out, "url": self.media(out), "folder": folder, "duration": res["duration"],
+                    "name": os.path.basename(out), "titles": titles[:12], "ae": self._ae_ready(),
+                    "ae_done": ae_done, "ae_error": ae_error, "kind": "fake",
+                    "parts": [{"id": s["meme"]["id"], "label": s["meme"]["label"], "cut": s["t_on"], "how": "fake",
+                               "reaction": s["react"]["name"], "seconds": s["d"], "filler": s["filler"]} for s in segs]}
         return self.task("meme_render", work, _("Cutting the video …"))
 
     # ---------------------------------------------------------------- In After Effects fertig machen (Titel + Rendern)

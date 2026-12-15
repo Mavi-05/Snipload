@@ -804,4 +804,8 @@ KEYS = [
     "After Effects wasn't open – the cut is ready, send it to After Effects later.",  # 801
     'Finished: “{title}” is in your videos folder.',  # 802
     '“{title}” is cut – After Effects: {error}',  # 803
+    'Highlight at {time}',  # 804
+    'Your facecam collection has no reactions with a lead-in yet (folder Fake-Reactions).',  # 805
+    'Donut watches quietly and reacts right at the highlight.',  # 806
+    "Normal clips and jumpscares can't go into one video.",  # 807
 ]

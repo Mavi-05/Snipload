@@ -82,6 +82,16 @@ def _clean_item(raw, url_tpl):
         if not eigen:
             return None
         out["eigen"] = eigen
+    # Normale Clips (Fake-Reaction): welche Reaktion passt, Titel-Vorschlag, wie viel oben weg (Text im Clip)
+    if raw.get("art"):
+        out["art"] = str(raw.get("art"))[:20]
+    if raw.get("titel"):
+        out["titel"] = re.sub(r"\s+", " ", str(raw.get("titel"))).strip()[:120]
+    top = _num(raw.get("top"))
+    if top is not None and 0.0 <= top <= 0.3:
+        out["top"] = top
+    if raw.get("author"):
+        out["author"] = str(raw.get("author"))[:60]
     return out
 
 
@@ -116,9 +126,10 @@ def _clean_collection(raw):
         it.pop("nr", None)
     folder = raw.get("folder")
     folder = os.path.expandvars(os.path.expanduser(folder.strip())) if isinstance(folder, str) and folder.strip() else ""
+    kind = raw.get("kind") if raw.get("kind") in ("jumpscare", "fake") else "jumpscare"
     return {"id": cid, "title": str(raw.get("title") or cid)[:80], "creator": str(raw.get("creator") or "")[:60],
             "platform": str(raw.get("platform") or "")[:20], "prefix": str(raw.get("prefix") or raw.get("title") or "Meme")[:30],
-            "folder": folder, "items": items}
+            "folder": folder, "items": items, "kind": kind}
 
 
 def _external(cfg):

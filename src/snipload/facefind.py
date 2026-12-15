@@ -132,6 +132,7 @@ def load(cfg):
                 "tags": [str(x) for x in e.get("stichworte") or []], "source": str(e.get("quelle") or ""),
                 "still": bool(e.get("still")), "look": _look(e.get("look")),
                 "jumpscare": e.get("jumpscare") if isinstance(e.get("jumpscare"), dict) else None,
+                "fake": e.get("fake") if isinstance(e.get("fake"), dict) else None,
             })
         return {"found": True, "folder": d, "items": items, "looked": looked}
     return {"found": False, "folder": looked[0] if looked else "", "items": [], "looked": looked}

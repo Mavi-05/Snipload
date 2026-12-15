@@ -767,4 +767,8 @@ T = {
     801: 'After Effects n’était pas ouvert – le montage est prêt, envoie-le plus tard à After Effects.',
     802: 'Terminé : « {title} » est dans ton dossier Vidéos.',
     803: '« {title} » est coupé – After Effects : {error}',
+    804: 'Moment fort à {time}',
+    805: 'Ta collection de facecams n’a pas encore de réactions avec avance (dossier Fake-Reactions).',
+    806: 'Donut regarde en silence et réagit pile au moment fort.',
+    807: 'Clips normaux et jumpscares ne peuvent pas aller dans une même vidéo.',
 }

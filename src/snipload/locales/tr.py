@@ -767,4 +767,8 @@ T = {
     801: 'After Effects açık değildi – kesit hazır, sonra After Effects’e gönder.',
     802: 'Bitti: “{title}” Videolar klasöründe.',
     803: '“{title}” kesildi – After Effects: {error}',
+    804: 'Doruk noktası {time}',
+    805: 'Facecam koleksiyonunda henüz önceden bekleyen tepki yok (Fake-Reactions klasörü).',
+    806: 'Donut sessizce izler ve tam doruk noktasında tepki verir.',
+    807: 'Normal klipler ve jumpscare’ler tek videoda olamaz.',
 }

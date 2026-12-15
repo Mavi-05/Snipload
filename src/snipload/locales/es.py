@@ -767,4 +767,8 @@ T = {
     801: 'After Effects no estaba abierto – el corte está listo, envíalo a After Effects más tarde.',
     802: 'Terminado: “{title}” está en tu carpeta de vídeos.',
     803: '“{title}” está cortado – After Effects: {error}',
+    804: 'Momento clave en {time}',
+    805: 'Tu colección de facecams aún no tiene reacciones con previa (carpeta Fake-Reactions).',
+    806: 'Donut mira en silencio y reacciona justo en el momento clave.',
+    807: 'Clips normales y jumpscares no pueden ir en un mismo vídeo.',
 }

@@ -14,7 +14,7 @@ naechste freie Nummer.
 gelten fuer das fertig gebaute Video. Die Clown-Bausteine liegen nur auf dem eigenen PC (Einstellungsordner/clown).
 Eine neuere Liste kann als memes.json im Ordner _vorschlaege liegen (siehe memes.py)."""
 
-UPDATED = "2026-12-15T19:30:00"
+UPDATED = "2026-12-15T21:00:00"
 
 _CLOWN = [
     {"id": "7507627007669210375", "nr": 1, "views": 142800000, "date": "2025-05-23", "at": 6.3, "duration": 11.1, "text": "Schneeball fällt von der Brücke ins Wasser"},
@@ -171,6 +171,40 @@ _EIGEN = [
      "eigen": {"t_start": 3.0, "t_end": 14.38, "anchor": [540, 900], "s0": 0.8, "g_far": 0.9, "g_near": 1.0, "sat_far": 0.95, "ohne_evan": True}},
 ]
 
+# Normale Clips fuer Fake-Reactions (15.12.2026): virale Minecraft-TikToks in den Arten, die auf @donutclipsz am
+# besten laufen (Bautricks, Lustiges, Gefuehle). "at" = Hoehepunkt (dort reagiert DrDonut), "art" = welche Reaktion
+# passt (staunen, lachen, fassungslos, schock, aww, ...), "titel" = Titel-Vorschlag fuer After Effects.
+_NORMAL = [
+    {"id": "7702931844081257735", "nr": 1, "author": "gettilanp1t", "views": 4500000, "date": "2026-10-31", "at": 7.9, "duration": 9.6,
+     "art": "staunen", "titel": "Minecraft road hack you didn't know...", "text": "Kissen als Fahrbahnmarkierung"},
+    {"id": "7718881032790936846", "nr": 2, "author": "mynoats", "views": 1000000, "date": "2026-12-13", "at": 12.2, "duration": 16.3,
+     "art": "staunen", "titel": "Rooms don't need doors...", "text": "Raeume brauchen keine Tueren"},
+    {"id": "7716973100142824737", "nr": 3, "author": "gameshub310", "views": 900000, "date": "2026-12-08", "at": 6.1, "duration": 7.4,
+     "art": "staunen", "titel": "This is so creative...", "text": "Banner als Vorhaenge"},
+    {"id": "7701720120724426017", "nr": 4, "author": "who_s_st1ck", "views": 1400000, "date": "2026-10-28", "at": 10.7, "duration": 20.7,
+     "art": "fassungslos", "titel": "New way to hang lanterns...", "text": "Laternen an Kerzen aufhaengen"},
+    {"id": "7597110156362665238", "nr": 5, "author": "hypecraft.app", "views": 1500000, "date": "2026-01-19", "at": 4.2, "duration": 7.3,
+     "art": "staunen", "titel": "This build trick is genius...", "text": "Kaputte Ecke mit Ziegelmauern"},
+    {"id": "7677251897970986270", "nr": 6, "author": "toasty_garlic", "views": 6000000, "date": "2026-08-23", "at": 12.2, "duration": 14.0,
+     "art": "schock", "titel": "Bro built the coolest tower...", "text": "Zugewachsener Feuerwachturm"},
+    {"id": "7656048271718239510", "nr": 7, "author": "im.a.fr1cking.unicorn", "views": 5600000, "date": "2026-06-27", "at": 5.1, "duration": 10.5,
+     "art": "lachen", "titel": "Every minecraft house ever...", "text": "So denke ich mein Haus wird - so wird es"},
+    {"id": "7675736064132173070", "nr": 8, "author": "mineglitch0", "views": 6800000, "date": "2026-08-19", "at": 14.3, "duration": 15.1,
+     "art": "lachen", "titel": "Building without a tutorial be like...", "text": "Haus ohne Tutorial"},
+    {"id": "7668253630276848928", "nr": 9, "author": "noahking815", "views": 2700000, "date": "2026-07-30", "at": 9.2, "duration": 15.4,
+     "art": "lachen", "titel": "Never building with bro again...", "text": "Bro, das muessen wir bauen"},
+    {"id": "7711392286311025942", "nr": 10, "author": "saf_mc", "views": 1800000, "date": "2026-11-23", "at": 6.3, "duration": 10.0,
+     "art": "lachen", "titel": "This mod is too funny...", "text": "Ragdoll-Mod"},
+    {"id": "7649981312064900372", "nr": 11, "author": "notbamboo67", "views": 5800000, "date": "2026-06-11", "at": 21.2, "duration": 30.2,
+     "art": "aww", "titel": "He waited the whole time...", "text": "Hund in der alten Basis"},
+    {"id": "7529549965236948254", "nr": 12, "author": "therealcrackalackin", "views": 14300000, "date": "2025-07-21", "at": 13.3, "duration": 14.3,
+     "art": "fassungslos", "titel": "The greatest trick ever...", "text": "Amethyst-Trick"},
+    {"id": "7628058527050894606", "nr": 13, "author": "mason.clouds", "views": 3400000, "date": "2026-04-13", "at": 10.3, "duration": 22.3,
+     "art": "lachen", "titel": "POV: your bro's funeral...", "text": "Beerdigung mit Minecraft-Builds"},
+]
+for _it in _NORMAL:
+    _it["url"] = f"https://www.tiktok.com/@{_it['author']}/video/{_it['id']}"
+
 COLLECTIONS = [
     {"id": "evantan-clown", "title": "Clown-Jumpscares", "creator": "@itsevantan", "platform": "tiktok", "prefix": "Clown",
      "url": "https://www.tiktok.com/@itsevantan/video/{id}", "items": _CLOWN},
@@ -178,4 +212,6 @@ COLLECTIONS = [
      "url": "https://www.tiktok.com/@itsevantan/video/{id}", "items": _ANDERE},
     {"id": "eigener-clown", "title": "Eigene Clowns", "creator": "Snipload", "platform": "tiktok", "prefix": "Eigener Clown",
      "url": "", "items": _EIGEN},
+    {"id": "normale-clips", "title": "Normale Clips", "creator": "TikTok", "platform": "tiktok", "prefix": "Clip",
+     "url": "", "kind": "fake", "items": _NORMAL},
 ]

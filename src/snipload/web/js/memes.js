@@ -104,7 +104,7 @@ function paint() {
     colls || h('div.mm-coll', h('b', c.title), c.creator ? h('span', c.creator) : null),
     h('div.grow'),
     aeButton(),
-    reactButton(),
+    c.kind === 'fake' ? null : reactButton(),
     Seg([['views', t('Most popular')], ['date', t('Newest')]], V.sort, v => { V.sort = v; paint(); }));
   const dest = c.download_folder ? h('div.sg-dest', icon('folder'), h('span', t('Memes are saved to {folder}', { folder: c.download_folder })),
     c.download_folder_exists ? h('a', { onclick: () => api('open_file', { path: c.download_folder }).catch(e => toast(e.message, 'error')) }, t('Open the folder')) : null) : null;
@@ -123,7 +123,9 @@ function card(it, c) {
   const src = V.thumbs.get(it.id);
   th.append(src ? img(src) : h('span.mm-ph', icon('ghost')), h('span.sg-play', icon('play')));
   if (it.duration) th.append(h('span.tag.br', clock(it.duration)));
-  if (it.at != null) th.append(h('span.tag.tl.mm-at', icon('zap'), t('Jumpscare at {time}', { time: secs(it.at) })));
+  const fake = c.kind === 'fake';
+  if (it.at != null) th.append(fake ? h('span.tag.tl.mm-at', icon('sparkles'), t('Highlight at {time}', { time: secs(it.at) }))
+    : h('span.tag.tl.mm-at', icon('zap'), t('Jumpscare at {time}', { time: secs(it.at) })));
   if (it.eigen) th.append(h('span.tag.bl.mm-own', icon('wand-sparkles'), t('Own clown')));
   const pos = V.sel.indexOf(it.id);
   if (pos >= 0) th.append(h('span.mm-pos', String(pos + 1)));
@@ -283,8 +285,9 @@ function watch(it, c) {
     referrerPolicy: 'strict-origin-when-cross-origin', title: label(it, c),
   })) : null;
   const info = h('div.sg-info',
-    h('div.vcard-meta', [c.creator ? h('span', c.creator) : null, it.views ? h('span', t('{n} views', { n: compact(it.views) })) : null,
-      it.date ? h('span', day(it.date)) : null, it.at != null ? h('span.mm-at-text', t('Jumpscare at {time}', { time: secs(it.at) })) : null]),
+    h('div.vcard-meta', [it.author ? h('span', '@' + it.author) : c.creator ? h('span', c.creator) : null, it.views ? h('span', t('{n} views', { n: compact(it.views) })) : null,
+      it.date ? h('span', day(it.date)) : null, it.at != null ? h('span.mm-at-text', c.kind === 'fake' ? t('Highlight at {time}', { time: secs(it.at) })
+        : t('Jumpscare at {time}', { time: secs(it.at) })) : null]),
     h('div.sg-links',
       h('a', { onclick: () => api('open_url', { url: it.url }) }, icon('external-link'), t('Open in the browser')),
       h('a', { onclick: () => copy(it.url) }, icon('link'), t('Copy link')),
@@ -314,8 +317,8 @@ function guessSeconds(ids) {
   return ids.reduce((sum, id) => {
     const f = findItem(id);
     if (!f) return sum;
-    const [it] = f;
-    return sum + (it.at != null ? it.at + 1.4 : (it.duration || 0));
+    const [it, c] = f;
+    return sum + (it.at != null ? it.at + (c.kind === 'fake' ? 2.5 : 1.4) : (it.duration || 0));
   }, 0);
 }
 
@@ -326,7 +329,9 @@ function selBar() {
   return h('div.mm-selbar',
     h('div.mm-selinfo',
       h('b', t('{n} selected', { n: ids.length })),
-      h('span', ids.length > 1 ? t('One video, about {time}', { time: clock(guessSeconds(ids)) }) : t('Pick more memes for one video with several jumpscares'))),
+      h('span', ids.length > 1 ? t('One video, about {time}', { time: clock(guessSeconds(ids)) })
+        : (findItem(ids[0]) && findItem(ids[0])[1].kind === 'fake') ? t('Donut watches quietly and reacts right at the highlight.')
+        : t('Pick more memes for one video with several jumpscares'))),
     mine ? progressBox() : h('div.grow'),
     mine ? null : Btn(t('Clear'), { kind: 'ghost', sm: true, onclick: () => { V.sel = []; paint(); } }),
     mine ? null : Btn(ids.length > 1 ? t('Make one video') : t('Make the video'), { kind: 'primary', sm: true, icon: 'clapperboard', disabled: !!V.render || !ids.length, onclick: () => makeVideo(ids) }));
@@ -395,7 +400,10 @@ function noReactions() {
 
 async function makeVideo(ids) {
   if (V.render || !ids.length) return;
-  if (V.reacts && !V.reacts.reactions.length) { noReactions(); return; }
+  const first = findItem(ids[0]);
+  const isFake = !!(first && first[1].kind === 'fake');
+  if (isFake && V.reacts && V.reacts.fake && !V.reacts.fake.length) { toast(t('Your facecam collection has no reactions with a lead-in yet (folder Fake-Reactions).'), 'error'); return; }
+  if (!isFake && V.reacts && !V.reacts.reactions.length) { noReactions(); return; }
   const handle = {};
   V.render = { ids: ids.slice(), progress: 0, label: t('Starting …'), handle };
   paint();

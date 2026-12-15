@@ -35,6 +35,17 @@ TITEL = [
     ("He had no clue...", 118_918),
     ("What just happened...", 53_673),
 ]
+# Normale Clips (Fake-Reaction): deine Titel ausserhalb der Jumpscares, nach Aufrufen
+TITEL_NORMAL = [
+    ("simple way to hang lanterns...", 19_000_000), ("Bro fell for the optical illusion...", 19_000_000),
+    ("craziest waterslide i've ever seen...", 10_000_000), ("pov you coming home after school...", 7_200_000),
+    ("Did you know this?", 6_500_000), ("Bro found the biggest castle in history...", 6_000_000),
+    ("we can finally sit on beds...", 4_000_000), ("This is so creative...", 3_700_000),
+    ("how do they make this?", 3_500_000), ("This update is so cute...", 2_200_000),
+    ("That was unexpected...", 2_000_000), ("minecraft too easy...", 1_800_000),
+    ("minecraft craziest build hacks...", 1_200_000), ("how did he do that...", 1_100_000),
+    ("Does that make sense?", 153_561), ("What just happened...", 53_673),
+]
 NICHT_ANGST = "bro im not scared of {}..."      # dein Spinnen-Titel (893.192 Aufrufe) - passt auf jedes Tier
 
 # Tier im Meme-Text (deutsch) -> englisch, Mehrzahl
@@ -370,3 +381,19 @@ JSX = r"""// Snipload: Short in deiner After-Effects-Vorlage fertig machen (Vide
 })();
 //CLAUDE_END
 """
+
+
+def vorschlaege_normal(eigene=(), zuletzt=()):
+    """Titel fuer normale Clips: zuerst der Titel aus der Liste (eigene), dann deine besten Titel ohne Jumpscare -
+    kuerzlich benutzte nach hinten."""
+    out, seen = [], set()
+    for t in list(eigene) + [t for t, _v in TITEL_NORMAL]:
+        t = (t or "").strip()
+        if t and t.lower() not in seen:
+            seen.add(t.lower())
+            out.append(t)
+    recent = {str(x).lower() for x in zuletzt or ()}
+    first = [t for t in out[:len([e for e in eigene if e])]]
+    rest = [t for t in out[len(first):]]
+    rest.sort(key=lambda t: t.lower() in recent)
+    return first + rest
