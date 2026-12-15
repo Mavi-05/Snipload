@@ -489,7 +489,7 @@ def run(out_path):
     def kurz_ton():
         # Vorschlaege: Ton des Original-Shorts im Stream-Teil wiederfinden; ein Stueck im Stream stumm
         import numpy as np
-        from . import kurzton
+        from . import autoclips, kurzton
         rng = np.random.default_rng(7)
         sr = kurzton.SR
         t = np.arange(30 * sr) / sr
