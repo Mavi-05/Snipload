@@ -14,7 +14,7 @@ naechste freie Nummer.
 gelten fuer das fertig gebaute Video. Die Clown-Bausteine liegen nur auf dem eigenen PC (Einstellungsordner/clown).
 Eine neuere Liste kann als memes.json im Ordner _vorschlaege liegen (siehe memes.py)."""
 
-UPDATED = "2026-12-16T00:30:00"
+UPDATED = "2026-12-16T01:00:00"
 
 _CLOWN = [
     {"id": "7507627007669210375", "nr": 1, "views": 142800000, "date": "2025-05-23", "at": 6.3, "duration": 11.1, "text": "Schneeball fällt von der Brücke ins Wasser"},
@@ -221,7 +221,8 @@ _NORMAL = [
     {"id": "7589326110270278934", "nr": 22, "author": "empratormc", "views": 7700000, "date": "2025-12-29", "at": 22.1, "duration": 23.5,
      "art": "schock", "titel": "he was not ready for this...", "text": "Kies-Glitch und dann der Warden"},
     {"id": "7595697380217851144", "nr": 23, "author": "scliffmc", "views": 46200000, "date": "2026-01-15", "at": 35.4, "duration": 40.0,
-     "art": "trocken", "titel": "at least he didn't overreact...", "text": "Riesenkanone - Ueberreaktion"},
+     "art": "trocken", "titel": "at least he didn't overreact...", "text": "Riesenkanone - Ueberreaktion",
+     "reaktion": "Starrt bloed - Nuke"},   # seine Facecam aus deinem Short "is that a spectral arrow nuke"
     {"id": "7653554534781881630", "nr": 24, "author": "bigak_28", "views": 1000000, "date": "2026-06-20", "at": 5.3, "duration": 15.7,
      "art": "staunen", "titel": "if bro had your motivation...", "text": "Welt voller Bauten"},
     {"id": "7681694788432842006", "nr": 25, "author": "evil_panda_mc1", "views": 1100000, "date": "2026-09-04", "at": 2.9, "duration": 10.2,

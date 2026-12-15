@@ -89,6 +89,8 @@ def _clean_item(raw, url_tpl):
         out["art"] = str(raw.get("art"))[:20]
     if raw.get("titel"):
         out["titel"] = re.sub(r"\s+", " ", str(raw.get("titel"))).strip()[:120]
+    if raw.get("reaktion"):     # feste Facecam aus deiner Sammlung (Name), z. B. aus einem aehnlichen Short von dir
+        out["reaktion"] = re.sub(r"\s+", " ", str(raw.get("reaktion"))).strip()[:120]
     top = _num(raw.get("top"))
     if top is not None and 0.0 <= top <= 0.3:
         out["top"] = top

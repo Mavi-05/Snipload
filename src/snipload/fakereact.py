@@ -30,12 +30,18 @@ import tempfile
 from . import finish, jumpscare, tools, zuschauen
 from .util import NO_WINDOW, clean_env
 
-W, H, CAM_H, MEME_H, FPS = jumpscare.W, jumpscare.H, jumpscare.CAM_H, jumpscare.MEME_H, jumpscare.FPS
+W, H, FPS = jumpscare.W, jumpscare.H, jumpscare.FPS
+# Aufbau wie in deinen Shorts (gemessen an "is that a spectral arrow nuke"): Facecam 1080x616, darunter 160 px schwarzer
+# Balken mit dem Titel in der Mitte, ab 776 der Clip
+CAM_H = 616
+MEME_H = H - CAM_H      # 1304: Balken + Clip
+BAND_H = 160            # schwarzer Balken zwischen Facecam und Clip - dort sitzt dein Titel, mittig
 DELAY = 0.30            # so lange nach dem Hoehepunkt faengt seine Reaktion an
 VOICE_DB = -4.0         # sein Ausruf etwas leiser als der Clip
-BAND_H = 170            # schwarzer Balken zwischen Facecam und Clip - dort sitzt dein Titel (wie in deinen Shorts)
 ARTEN = ("staunen", "lachen", "grinsen", "schock", "fassungslos", "cringe", "aww", "traurig", "nachdenklich", "trocken")
-# "trocken": er reagiert gar nicht, guckt nur (bloed) weiter - kurz nach dem Hoehepunkt ist Schluss
+# "trocken": er reagiert gar nicht, guckt nur (bloed) weiter - kurz nach dem Hoehepunkt ist Schluss. Facecams mit
+# "art": "trocken" sind echte Aufnahmen davon (z. B. aus deinem Nuke-Short): die laufen ganz normal, "einsatz" ist dann
+# die Stelle, die auf den Hoehepunkt des Clips faellt. Fehlen die, nimmt er von anderen Reaktionen das stille Zuschauen davor.
 # Was passt, wenn die gewuenschte Art fehlt
 NAECHSTE = {"staunen": ["schock", "fassungslos"], "schock": ["staunen", "fassungslos"],
             "fassungslos": ["schock", "staunen"], "lachen": ["grinsen", "fassungslos"], "grinsen": ["lachen", "aww"],
@@ -157,6 +163,8 @@ def kandidaten(reacts, art, used=(), seed=None, pick_id=None, need=0.0, wait=0.0
     if pick_id:
         add([x for x in reacts if x["id"] == pick_id])
     rnd = random.Random(seed)
+    # echtes "nur Gucken" ist keine Reaktion - fuer andere Arten nur, wenn man es selbst auswaehlt
+    reacts = [x for x in reacts if x["art"] != "trocken" or art == "trocken" or x["id"] == pick_id] or list(reacts)
     good = [x for x in reacts if x["stars"] >= 2] or list(reacts)
     nah = [art] + [a for a in NAECHSTE.get(art, []) if a != art]
     weiter_weg = []
@@ -213,19 +221,23 @@ def pick(reacts, art, used=(), seed=None, pick_id=None, need=0.0, wait=0.0):
 
 
 def trocken(reacts, dur, used=(), seed=None, pick_id=None):
-    """Fuer "trocken" (er guckt nur): von jeder Reaktion nur das stille Zuschauen davor - die laengsten zuerst (dann ist
-    alles echt), die Reaktion selbst kommt nie ins Bild."""
+    """Fuer "trocken" (er guckt nur): zuerst echte Aufnahmen davon ("art": "trocken" in der Sammlung), sonst von jeder
+    Reaktion nur das stille Zuschauen davor - die laengsten zuerst (dann ist alles echt), die Reaktion selbst kommt nie
+    ins Bild."""
     rnd = random.Random(seed)
     out = []
     for r in reacts:
         if r["stars"] < 2 and r["id"] != pick_id:
             continue
+        if r["art"] == "trocken":                         # echte Aufnahme: laeuft normal, Einsatz = Hoehepunkt
+            out.append(dict(r, ton="mute"))
+            continue
         e2 = r["einsatz"] - 0.45                          # Schluss kurz bevor er reagiert
         if e2 - r.get("vorlauf", 0.0) < 1.0:
             continue
-        out.append(dict(r, einsatz=e2, nach=e2, weiter=False, ton="mute", art="trocken"))
+        out.append(dict(r, einsatz=e2, nach=e2, weiter=False, ton="mute", art="trocken", nur_vorlauf=True))
     rnd.shuffle(out)
-    out.sort(key=lambda x: (x["id"] != pick_id, x["id"] in used,
+    out.sort(key=lambda x: (x["id"] != pick_id, bool(x.get("nur_vorlauf")), x["id"] in used,
                             not (x["einsatz"] - x.get("vorlauf", 0.0) >= dur - 0.05),
                             -min(x["einsatz"] - x.get("vorlauf", 0.0), dur)))
     return out
@@ -260,27 +272,26 @@ def choose(meme, reacts, art, used=(), seed=None, pick_id=None, tries=6, cancell
     mdur = _f(meme.get("dur"), 0.0) or 0.0
     need = max(0.0, mdur - t_on)
     if art == "trocken":
-        order = trocken(reacts, mdur, used, seed, pick_id)  # schon nach "alles echt" sortiert
+        order = trocken(reacts, mdur, used, seed, pick_id)  # echte zuerst, dann nach "alles echt" sortiert
     else:
         order = kandidaten(reacts, art, used, seed, pick_id, need=need, wait=t_on)
-        if pick_id and order and order[0]["id"] == pick_id:
-            order = order[:1]                              # selbst ausgesucht: genau die
-        else:
-            # zuerst die, bei denen alles echt ist (Vorlauf reicht fuers ganze Warten, danach laeuft es echt bis zum
-            # Ende)
-            nah = {art, *NAECHSTE.get(art, [])}
+    if pick_id and order and order[0]["id"] == pick_id:
+        order = order[:1]                                  # selbst ausgesucht (oder fuer den Clip festgelegt): genau die
+    elif art != "trocken":
+        # zuerst die, bei denen alles echt ist (Vorlauf reicht fuers ganze Warten, danach laeuft es echt bis zum Ende)
+        nah = {art, *NAECHSTE.get(art, [])}
 
-            def echt(x):
-                return (x["einsatz"] - x.get("vorlauf", 0.0) >= t_on - 0.05
-                        and x.get("nach", x["ende"]) - x["einsatz"] >= need - 0.05)
-            head = [x for x in order if x["art"] in nah and x["id"] not in used and echt(x)]
-            order = head + [x for x in order if x not in head]
+        def echt(x):
+            return (x["einsatz"] - x.get("vorlauf", 0.0) >= t_on - 0.05
+                    and x.get("nach", x["ende"]) - x["einsatz"] >= need - 0.05)
+        head = [x for x in order if x["art"] in nah and x["id"] not in used and echt(x)]
+        order = head + [x for x in order if x not in head]
     best, err, again = None, None, None
     recent = set(recent or ()) - {pick_id}
 
     def planned(r):
         s = plan(meme, r)
-        trk = zuschauen.plan_track(ff, r, s["t_on"], s["d"], ",".join(jumpscare._cam_filter(r["w"], r["h"])))
+        trk = zuschauen.plan_track(ff, r, s["t_on"], s["d"], cam_vf(r["w"], r["h"]))
         for key in ("parts", "jumps", "missing", "reuse", "pad_pre"):
             s[key] = trk.get(key, 0.0)
         s["quality"] = quality(s, mdur)
@@ -313,6 +324,11 @@ def choose(meme, reacts, art, used=(), seed=None, pick_id=None, tries=6, cancell
     return best
 
 
+def cam_vf(w, h):
+    """Facecam (w x h) randlos auf 1080 x CAM_H (Mitte bleibt)."""
+    return ",".join(jumpscare._cover(w, h, W, CAM_H, 0.5)) or "null"      # schon genau so gross: unveraendert
+
+
 def _meme_filter(w, h, top_frac=None, box=None, band=BAND_H):
     """Clip unten randlos unter dem schwarzen Balken (band Pixel hoch, dort steht der Titel); top_frac = so viel der
     Bildhoehe oben weg (Text im Clip, den der Titel ersetzt); box = (x, y, w, h) Inhalt ohne schwarze Balken des Clips."""
@@ -337,7 +353,7 @@ def plan(meme, r):
     at = max(0.3, float(meme["at"]))
     t_on = at + DELAY                          # hier faengt seine Reaktion an (Zeit im Short)
     mdur = _f(meme.get("dur"), 0.0) or (t_on + length(r))
-    if r.get("art") == "trocken":              # er reagiert nicht: seine Reaktion kaeme erst nach dem Ende
+    if r.get("nur_vorlauf"):                   # nur gucken: seine Reaktion kaeme erst nach dem Ende
         return {"meme": meme, "react": r, "d": round(mdur, 3), "t_on": round(mdur, 3)}
     d = mdur
     if not r.get("weiter"):
@@ -360,14 +376,14 @@ def render(segs, out_path, progress=None, cancelled=None, allow_hw=True, band=BA
         for k, s in enumerate(segs):
             r = s["react"]
             prog(0.02 + 0.33 * k / n_seg, "Facecam")
-            cam_vf = ",".join(jumpscare._cam_filter(r["w"], r["h"]))
+            vf_cam = cam_vf(r["w"], r["h"])
             try:
                 if not s.get("parts"):                      # noch nicht geplant (choose plant schon)
-                    trk = zuschauen.plan_track(ff, r, s["t_on"], s["d"], cam_vf)
+                    trk = zuschauen.plan_track(ff, r, s["t_on"], s["d"], vf_cam)
                     for key in ("parts", "jumps", "missing", "reuse", "pad_pre"):
                         s[key] = trk.get(key, 0.0)
                 cams[k] = os.path.join(tmp, f"s{k}_cam.mkv")
-                zuschauen.write_track(ff, r["path"], s["parts"], cams[k], cam_vf, W, CAM_H, FPS, jumpscare.INTER,
+                zuschauen.write_track(ff, r["path"], s["parts"], cams[k], vf_cam, W, CAM_H, FPS, jumpscare.INTER,
                                       cancelled)
             except zuschauen.TexturError as ex:
                 if cancelled and cancelled():

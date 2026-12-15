@@ -53,6 +53,7 @@ def _popen(args, **kw):
 
 
 def _gray(ff, path, a, b, vf, w, h):
+    vf = vf or "null"                           # Facecam hat schon genau die Groesse: kein Ausschnitt noetig
     span = ["-t", f"{b - a:.3f}"] if b is not None else []
     p = _popen([ff, "-hide_banner", "-v", "error", "-ss", f"{a:.3f}", *span, "-i", path, "-an",
                 "-vf", vf + f",fps={A_FPS},scale={w}:{h},format=gray", "-f", "rawvideo", "-pix_fmt", "gray", "-"],
@@ -472,6 +473,7 @@ class _Reader:
     def __init__(self, ff, path, start, nframes, vf, w, h, fps):
         self.size, self.w, self.h = w * h * 3, w, h
         s = max(0.0, start)
+        vf = vf or "null"
         self.pad = int(round((s - start) * fps))            # vor dem Dateianfang: erstes Bild wiederholen
         self.p = _popen([ff, "-hide_banner", "-v", "error", "-ss", f"{s:.4f}", "-i", path, "-an", "-vf",
                          f"{vf},fps={fps},format=bgr24", "-frames:v", str(max(1, nframes)), "-f", "rawvideo",

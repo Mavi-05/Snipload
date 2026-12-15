@@ -1480,6 +1480,18 @@ class Backend:
         lib = self._facecam_lib()
         return lib, (fakereact.reactions(lib["items"]) if lib.get("found") else [])
 
+    @staticmethod
+    def _fest_reaktion(it, reacts):
+        """Feste Reaktion fuer einen Clip ("reaktion" in memes_data: Name in der Facecam-Sammlung) -> ihre id, wenn es
+        sie in deiner Sammlung gibt (sonst None: dann sucht Snipload selbst aus)."""
+        want = str(it.get("reaktion") or "").strip().lower()
+        if not want:
+            return None
+        for r in reacts:
+            if want in (r["name"].strip().lower(), r["id"].strip().lower()):
+                return r["id"]
+        return None
+
     def _fake_render(self, items, reaction=None, ae=None):
         """Normale Clips: oben schaut er still zu, beim Hoehepunkt reagiert er passend (Fake-Reaction)."""
         lib, reacts = self._fake_reactions()
@@ -1519,13 +1531,15 @@ class Backend:
                 except (RuntimeError, OSError, subprocess.SubprocessError):
                     prep = {"path": path, "at": float(at), "dur": dur, "segs": None}
                 box = memecut.letterbox(prep["path"])          # schwarze Balken im Clip kommen weg
-                # die passenden Reaktionen durchprobieren, bis eine ohne sichtbare Uebergaenge reicht
+                # die passenden Reaktionen durchprobieren, bis eine ohne sichtbare Uebergaenge reicht - ausser du hast
+                # eine ausgesucht oder fuer den Clip gibt es eine feste (z. B. deine Facecam aus dem aehnlichen Short)
                 t.set(0.3 + 0.12 * (k + 0.5) / n, _("Choosing the reaction …"))
+                pick = (reaction if n == 1 else None) or self._fest_reaktion(it, reacts)
                 try:
                     seg = fakereact.choose({"path": prep["path"], "at": prep["at"], "dur": prep["dur"],
                                             "top": it.get("top"), "box": box, "id": it["id"], "label": label,
                                             "cut_segs": prep["segs"]}, reacts, art, used,
-                                           seed=f"{it['id']}{time.time():.0f}", pick_id=reaction if n == 1 else None,
+                                           seed=f"{it['id']}{time.time():.0f}", pick_id=pick,
                                            cancelled=lambda: t.cancelled, recent=recent)
                 except fakereact.FakeError as ex:
                     if t.cancelled:

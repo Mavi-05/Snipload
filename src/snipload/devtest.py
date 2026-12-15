@@ -580,6 +580,30 @@ def run(out_path):
             raise RuntimeError(f"Ergebnis: {p}")
         if seg.get("missing", 0) > 0.05 or len(seg.get("parts") or []) < 2:
             raise RuntimeError(f"Warten: {seg.get('parts')} fehlt {seg.get('missing')}")
+        # Aufbau wie in seinen Shorts: Facecam bis 616, dann 160 px schwarzer Balken (Titel), ab 776 der Clip
+        fr = subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-ss", "5", "-i", dst, "-frames:v", "1",
+                             "-vf", "format=gray", "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True,
+                            creationflags=NO_WINDOW, env=clean_env()).stdout
+        if len(fr) >= 1080 * 1920:
+            rows = [sum(fr[y * 1080:(y + 1) * 1080:7]) / len(fr[y * 1080:(y + 1) * 1080:7]) for y in range(1920)]
+            cam_h, band = fakereact.CAM_H, fakereact.BAND_H
+            if max(rows[cam_h + 4:cam_h + band - 4]) > 6 or rows[cam_h - 6] < 10 or rows[cam_h + band + 6] < 10:
+                raise RuntimeError(f"Balken: Facecam {rows[cam_h - 6]:.0f}, Balken {max(rows[cam_h + 4:cam_h + band - 4]):.0f}, "
+                                   f"Clip {rows[cam_h + band + 6]:.0f}")
+        # Facecam, die schon genau so gross ist, geht auch (kein leerer Filter)
+        if fakereact.cam_vf(1080, fakereact.CAM_H) != "null":
+            raise RuntimeError(f"Facecam-Filter: {fakereact.cam_vf(1080, fakereact.CAM_H)!r}")
+        # echtes "nur gucken" (z. B. seine Facecam aus dem Nuke-Short): fest fuer den Clip, laeuft normal (Einsatz =
+        # Hoehepunkt), bei anderen Arten nie von selbst
+        lib2 = lib + [{"id": "t", "path": cam, "name": "Starrt", "dur": 12.0, "w": 640, "h": 360, "stars": 3,
+                       "fake": {"art": "trocken", "ruhig": [[0.5, 11.5]], "vorlauf": 0.5, "einsatz": 8.0, "ende": 8.5,
+                                "nach": 11.5, "ton": "mute"}}]
+        reacts2 = fakereact.reactions(lib2)
+        if any(x["id"] == "t" for x in fakereact.kandidaten(reacts2, "lachen")):
+            raise RuntimeError("Nur-Gucken bei Lachen")
+        seg2 = fakereact.choose({"path": meme, "at": 7.0, "dur": 10.0}, reacts2, "trocken", pick_id="t")
+        if seg2["react"]["id"] != "t" or abs(seg2["t_on"] - 7.3) > 1e-6 or abs(seg2["d"] - 10.0) > 1e-6:
+            raise RuntimeError(f"Nur gucken: {seg2['react']['id']} t_on {seg2['t_on']} d {seg2['d']}")
         # zu lange Clips kuerzen (Mitte raus, nach dem Hoehepunkt nicht ewig weiter), schwarze Balken im Clip erkennen
         from . import memecut
         pl = memecut.plan(20.0, 30.0, [], "schock")
