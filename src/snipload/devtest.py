@@ -609,7 +609,26 @@ def run(out_path):
             raise RuntimeError(f"Video: {info}")
         if not stories.status(cfg, st)["video"]:
             raise RuntimeError("Stand: kein Video")
-        return f"{len(st['shots'])} Szenen, {dur:.1f} s, 1080x1920"
+        # eine Aufnahme der ganzen Story (Roblox-Regisseur): 1,5 s schwarz, weisser Blitz, dann die Story
+        take = os.path.join(d, "clips", "take.mp4")
+        subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+                        "-f", "lavfi", "-i", "color=c=black:s=640x360:r=30:d=1.5",
+                        "-f", "lavfi", "-i", "color=c=white:s=640x360:r=30:d=0.25",
+                        "-f", "lavfi", "-i", f"testsrc2=s=640x360:r=30:d={want + 1:.2f}",
+                        "-filter_complex", "[0:v][1:v][2:v]concat=n=3:v=1:a=0[v]", "-map", "[v]",
+                        "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", take],
+                       check=True, creationflags=NO_WINDOW, env=clean_env())
+        sync = storycut.flash_end(take)
+        if sync is None or abs(sync - 1.75) > 0.1:
+            raise RuntimeError(f"Blitz nicht gefunden: {sync}")
+        out2 = storycut.cut(cfg, st["id"], allow_hw=False)
+        r = subprocess.run([tools.find_tool("ffprobe") or "ffprobe", "-v", "error", "-show_entries",
+                            "format=duration", "-of", "csv=p=0", out2],
+                           capture_output=True, text=True, creationflags=NO_WINDOW, env=clean_env())
+        dur2 = float((r.stdout or "0").strip() or 0)
+        if abs(dur2 - want) > 0.25:
+            raise RuntimeError(f"eine Aufnahme: {dur2} s statt {want:.1f}")
+        return f"{len(st['shots'])} Szenen, {dur:.1f} s, 1080x1920; eine Aufnahme ab Blitz {sync:.2f} s"
     step("Roblox-Stories: Video schneiden", story_schnitt)
 
     def meme_text():

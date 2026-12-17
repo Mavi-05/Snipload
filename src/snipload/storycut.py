@@ -52,6 +52,58 @@ class CutError(Exception):
     pass
 
 
+def take_path(folder):
+    """Eine Aufnahme der ganzen Story aus Roblox (der Regisseur schneidet selbst) - clips/take.mp4"""
+    for ext in (".mp4", ".mov", ".mkv"):
+        p = os.path.join(folder, "clips", "take" + ext)
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def flash_end(path, ff=None, limit=12.0):
+    """Ende des weissen Blitzes am Anfang der Aufnahme (dort beginnt die Story) in Sekunden, sonst None."""
+    ff = ff or tools.find_tool("ffmpeg")
+    if not ff:
+        return None
+    r = subprocess.run([ff, "-hide_banner", "-nostdin", "-t", f"{limit:.1f}", "-i", path, "-vf",
+                        "scale=32:18,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-",
+                        "-an", "-f", "null", "-"], capture_output=True, text=True, creationflags=NO_WINDOW,
+                       env=clean_env())
+    t, frames = None, []
+    for line in (r.stdout or "").splitlines():
+        if "pts_time:" in line:
+            try:
+                t = float(line.split("pts_time:")[1].split()[0])
+            except ValueError:
+                t = None
+        elif "YAVG=" in line and t is not None:
+            try:
+                frames.append((t, float(line.split("YAVG=")[1])))
+            except ValueError:
+                pass
+    white = False
+    for t, y in frames:
+        if y >= 225:
+            white = True
+        elif white:
+            return t
+    return None
+
+
+def take_sync(folder, take):
+    """Startzeit der Story in der Aufnahme: aus clips/take.json ({"sync": s}), sonst ueber den Blitz."""
+    meta = os.path.join(folder, "clips", "take.json")
+    try:
+        with open(meta, encoding="utf-8") as f:
+            v = json.load(f).get("sync")
+        if v is not None:
+            return float(v)
+    except (OSError, ValueError):
+        pass
+    return flash_end(take) or 0.0
+
+
 def clip_path(folder, k):
     for ext in (".mp4", ".mov", ".mkv"):
         p = os.path.join(folder, "clips", f"shot_{k + 1:02d}{ext}")
@@ -119,6 +171,8 @@ def _load(cfg, sid):
 def missing(cfg, sid):
     """Nummern der Einstellungen, deren Roblox-Aufnahme noch fehlt (nur die, die im Video vorkommen)."""
     _s, d, _v, _w, _t, tl = _load(cfg, sid)
+    if take_path(d):
+        return []
     return [k + 1 for k, _a, _b in tl if not clip_path(d, k)]
 
 
@@ -126,7 +180,8 @@ def cut(cfg, sid, progress=None, cancelled=None, placeholders=False, allow_hw=No
     """Fertiges Video in den Story-Ordner (Dateiname = Titel). -> Pfad"""
     story, d, voice, words, total, tl = _load(cfg, sid)
     prog = progress or (lambda p, l=None: None)
-    gone = [k + 1 for k, _a, _b in tl if not clip_path(d, k)]
+    take = take_path(d)
+    gone = [] if take else [k + 1 for k, _a, _b in tl if not clip_path(d, k)]
     if gone and not placeholders:
         raise CutError(_("Roblox scenes missing: {list}").format(list=", ".join(str(m) for m in gone)))
     ff = tools.find_tool("ffmpeg")
@@ -144,7 +199,19 @@ def cut(cfg, sid, progress=None, cancelled=None, placeholders=False, allow_hw=No
             f.write(captions.build_ass(caption_words(words), STYLE, W, H))
         args, flt = [], []
         shots = story.get("shots") or []
-        for n, (k, t0, t1) in enumerate(tl):
+        if take:
+            # eine Aufnahme: ab dem Blitz die ganze Laenge, Mitte als 9:16
+            sync = take_sync(d, take)
+            iw, ih, cdur = _probe(take)
+            cw = min(iw, int(round(ih * 9 / 16 / 2)) * 2)
+            x = int(round((iw - cw) / 4)) * 2
+            pad = max(0.0, total - max(0.0, cdur - sync)) + 0.1
+            args += ["-i", take]
+            flt.append(f"[0:v]trim=start={sync:.3f},setpts=PTS-STARTPTS,fps={FPS},"
+                       f"tpad=stop_mode=clone:stop_duration={pad:.3f},trim=duration={total:.3f},setpts=PTS-STARTPTS,"
+                       f"crop={cw}:{ih}:{x}:0,scale={W}:{H}:flags=lanczos,setsar=1,format=yuv420p[v0]")
+            tl = [(0, 0.0, total)]
+        for n, (k, t0, t1) in enumerate([] if take else tl):
             dur = t1 - t0
             p = clip_path(d, k)
             if p:

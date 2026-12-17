@@ -742,6 +742,12 @@ local function camFor(spec)
 			local right = toB:Cross(Vector3.new(0, 1, 0)).Unit
 			local p = H - toB * (1.7 * s) + right * ((spec.shoulder or 0.55) * s) + Vector3.new(0, 0.15 * s, 0)
 			return CFrame.lookAt(p, HB - Vector3.new(0, 0.35 * B.scale, 0)), spec.fov or 45
+		elseif kind == "povprop" then
+			local pr = findProp(spec.prop)
+			if not pr then return nil end
+			local target = pr:IsA("Model") and pr:GetPivot().Position or pr.Position
+			local eye = H + fwd * 0.32 * s + Vector3.new(0, 0.08 * s, 0)
+			return CFrame.lookAt(eye, target), spec.fov or 45
 		elseif kind == "pov" then
 			local B = State.actors[spec.to]
 			local target = B and (headPos(B) - Vector3.new(0, 0.4 * B.scale, 0)) or (H + fwd * 5)
@@ -815,7 +821,7 @@ local function runCue(c, t)
 			if c.hold == false or c.hold == "" then
 				State.holds[c.actor .. ":" .. hand] = nil
 			else
-				State.holds[c.actor .. ":" .. hand] = {who = c.actor, prop = c.hold, hand = hand, off = c.off}
+				State.holds[c.actor .. ":" .. hand] = {who = c.actor, prop = c.hold, hand = hand, off = c.off, up = c.up}
 			end
 		end
 		if c.hat ~= nil then
@@ -894,7 +900,13 @@ local function update(t, dt)
 		local hand = A and A.model:FindFirstChild(h.hand)
 		if p and hand then
 			local off = h.off and (CFrame.new(h.off[1], h.off[2], h.off[3]) * CFrame.Angles(rad(h.off[4] or 0), rad(h.off[5] or 0), rad(h.off[6] or 0))) or CFrame.new(0, -0.35 * A.scale, -0.25 * A.scale)
-			setPropCF(p, hand.CFrame * off)
+			if h.up then
+				-- aufrecht vor dem Koerper (Blatt zeigt nicht mit der Hand mit), nur die Position kommt von der Hand
+				local rot = A.root.CFrame - A.root.CFrame.Position
+				setPropCF(p, CFrame.new(hand.Position) * rot * off)
+			else
+				setPropCF(p, hand.CFrame * off)
+			end
 		end
 	end
 	for p, f in pairs(State.follow) do

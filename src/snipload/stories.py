@@ -231,8 +231,10 @@ def _video_name(story):
 def status(cfg, story):
     d = story_dir(cfg, story["id"])
     clips = os.path.join(d, "clips")
-    n_clips = len([f for f in os.listdir(clips) if f.lower().endswith((".mp4", ".mov", ".mkv"))]) \
-        if os.path.isdir(clips) else 0
+    files = [f for f in os.listdir(clips) if f.lower().endswith((".mp4", ".mov", ".mkv"))] if os.path.isdir(clips) else []
+    n_clips = len(files)
+    if any(f.lower().startswith("take.") for f in files):     # eine Aufnahme der ganzen Story deckt alles ab
+        n_clips = len(story.get("shots") or [])
     video = os.path.join(d, _video_name(story))
     words = os.path.join(d, "words.json")
     dur = None
