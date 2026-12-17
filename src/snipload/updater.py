@@ -1,7 +1,12 @@
-"""Selbst-Update: neue Snipload-Version von GitHub-Releases holen und die exe austauschen.
+"""Selbst-Update: neue Snipload-Version holen und die exe austauschen.
+
+Zwei Quellen:
+- privat: eine neue Version im Ordner %APPDATA%\\Snipload\\privat-update (Snipload.exe + update.json) - nur auf diesem
+  PC, nie oeffentlich; wird beim Start und dann alle paar Minuten nachgesehen
+- oeffentlich: die neueste Release-Version auf GitHub
 
 Ablauf:
-1. check()    - fragt die neueste Release-Version ab (oeffentliche GitHub-API, ohne Anmeldung)
+1. check()    - erst der private Ordner, dann die neueste Release-Version (oeffentliche GitHub-API, ohne Anmeldung)
 2. download() - laedt Snipload.exe neben die laufende exe (Snipload.update.exe) und prueft Groesse/Hash
 3. install()  - startet ein kleines Hilfsskript, das wartet bis Snipload beendet ist, die exe ersetzt
                 und (auf Wunsch) die neue Version startet
@@ -17,7 +22,7 @@ import urllib.error
 import urllib.request
 
 from . import VERSION
-from .util import NO_WINDOW, IS_WIN, clean_env
+from .util import NO_WINDOW, IS_WIN, clean_env, config_dir
 from .i18n import _
 
 REPO = "Mavi-05/Snipload"
@@ -60,6 +65,39 @@ class UpdateError(Exception):
     pass
 
 
+def privat_dir():
+    """Hier landen private Versionen (nur fuer diesen PC): Snipload.exe + update.json."""
+    return os.path.join(config_dir(), "privat-update")
+
+
+def check_privat():
+    """Neuere private Version im Ordner privat-update? -> info (wie check) oder None. Wird gerade noch geschrieben
+    (Groesse passt noch nicht), gilt sie noch nicht."""
+    if FROZEN and not BUILD_KNOWN:
+        return None
+    d = privat_dir()
+    exe, meta = os.path.join(d, ASSET), os.path.join(d, "update.json")
+    try:
+        with open(meta, encoding="utf-8") as f:
+            data = json.load(f)
+        size = os.path.getsize(exe)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    ver = str(data.get("version") or "").strip().lstrip("vV")
+    if not ver or not is_newer(ver, current_version()):
+        return None
+    try:
+        want = int(data.get("size") or 0)
+    except (TypeError, ValueError):
+        want = 0
+    if want and want != size:
+        return None
+    return {"version": ver, "notes": str(data.get("notes") or "").strip(), "url": None, "local": exe, "size": size,
+            "sha256": str(data.get("sha256") or "").lower() or None, "page": None}
+
+
 def check(timeout=12):
     """Gibt ein dict mit version, notes, url, size, sha256, page zurueck - oder None, wenn aktuell.
 
@@ -67,6 +105,9 @@ def check(timeout=12):
     """
     if FROZEN and not BUILD_KNOWN:  # ohne Build-Nummer wuerde jede Version als "neuer" gelten
         raise UpdateError(_("This Snipload version doesn't know its build number – please download it once by hand from GitHub."))
+    mine = check_privat()                  # eine private Version (nur fuer dich) geht vor
+    if mine:
+        return mine
     req = urllib.request.Request(API, headers=UA)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -112,10 +153,32 @@ def download(info, progress=None, cancelled=lambda: False):
     """Laedt die neue exe herunter. progress(frac) wird regelmaessig aufgerufen. Gibt den Pfad zurueck."""
     dst = staged_path()
     part = dst + ".part"
-    req = urllib.request.Request(info["url"], headers={"User-Agent": UA["User-Agent"],
-                                                       "Accept": "application/octet-stream"})
     h = hashlib.sha256()
     got = 0
+    if info.get("local"):                  # private Version: nur kopieren
+        try:
+            with open(info["local"], "rb") as r, open(part, "wb") as f:
+                total = info.get("size") or os.path.getsize(info["local"])
+                while True:
+                    if cancelled():
+                        raise UpdateError(_("Cancelled."))
+                    chunk = r.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    f.write(chunk)
+                    h.update(chunk)
+                    got += len(chunk)
+                    if progress and total:
+                        progress(min(1.0, got / total))
+        except UpdateError:
+            _rm(part)
+            raise
+        except OSError:
+            _rm(part)
+            raise UpdateError(_("Downloading the update failed. Check your internet connection."))
+        return _finish(info, part, dst, got, h)
+    req = urllib.request.Request(info["url"], headers={"User-Agent": UA["User-Agent"],
+                                                       "Accept": "application/octet-stream"})
     try:
         with urllib.request.urlopen(req, timeout=30) as r, open(part, "wb") as f:
             total = int(r.headers.get("Content-Length") or info.get("size") or 0)
@@ -136,6 +199,11 @@ def download(info, progress=None, cancelled=lambda: False):
     except Exception:
         _rm(part)
         raise UpdateError(_("Downloading the update failed. Check your internet connection."))
+    return _finish(info, part, dst, got, h)
+
+
+def _finish(info, part, dst, got, h):
+    """Geladene exe pruefen (Groesse, Pruefsumme, echte exe) und bereitlegen."""
     if info.get("size") and got != info["size"]:
         _rm(part)
         raise UpdateError(_("The update arrived incomplete. Please try again."))

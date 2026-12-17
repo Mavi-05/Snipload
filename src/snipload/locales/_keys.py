@@ -823,4 +823,5 @@ KEYS = [
     'Shortening the clip …',  # 820
     'Sad – he only watches',  # 821
     'Donut watches sadly the whole time – the clip runs to the end.',  # 822
+    'Snipload {v} is ready – it installs itself when you close Snipload.',  # 823
 ]

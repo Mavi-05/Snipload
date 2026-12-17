@@ -786,4 +786,5 @@ T = {
     820: 'Encurtando o clipe …',
     821: 'Triste – ele só assiste',
     822: 'O Donut assiste triste o tempo todo – o clipe vai até o fim.',
+    823: 'O Snipload {v} está pronto – ele se instala sozinho quando você fechar o Snipload.',
 }

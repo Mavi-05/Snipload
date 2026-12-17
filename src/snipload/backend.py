@@ -175,6 +175,27 @@ class Backend:
             self.save()
             if updater.parse_version(updater.current_version()) >= updater.parse_version(after):
                 self.toast(_("Snipload has been updated to version {v}.").format(v=after), "success")
+        self._privat_watch()
+
+    def _privat_watch(self):
+        """Private Versionen (nur fuer dich, im Ordner privat-update): alle 2 Minuten nachsehen, eine neue gleich
+        bereitlegen - sie kommt beim Schliessen (oder Neustart ueber den Pfeil links) von selbst drauf."""
+        while True:
+            time.sleep(120)
+            try:
+                if not self.cfg.get("auto_update", True) or not updater.can_self_update():
+                    continue
+                if self.upd.get("state") in ("downloading", "checking"):
+                    continue
+                info = updater.check_privat()
+                have = (self.upd.get("info") or {}).get("version") if self.upd.get("state") == "ready" else None
+                if not info or (have and not updater.is_newer(info["version"], have)):
+                    continue
+                self.upd.update(state="available", info=info, error=None, path=None)
+                self.emit("update", self._upd_public())
+                self.api_update_download()
+            except Exception:  # noqa - beim naechsten Mal wieder
+                pass
 
     def api_set_cfg(self, key, value):
         self.cfg[key] = value
@@ -2062,6 +2083,9 @@ class Backend:
             try:
                 self.upd["path"] = updater.download(info, prog)
                 self.upd["state"] = "ready"
+                if info.get("local"):
+                    self.toast(_("Snipload {v} is ready – it installs itself when you close Snipload.").format(
+                        v=info.get("version")), "success")
             except updater.UpdateError as ex:
                 self.upd.update(state="error", error=str(ex))
             self.emit("update", self._upd_public())

@@ -786,4 +786,5 @@ T = {
     820: 'Klip kısaltılıyor …',
     821: 'Hüzünlü – sadece izliyor',
     822: 'Donut baştan sona üzgün izliyor – klip sonuna kadar oynar.',
+    823: 'Snipload {v} hazır – Snipload’u kapattığında kendiliğinden yüklenir.',
 }
