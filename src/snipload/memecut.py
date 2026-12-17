@@ -17,6 +17,7 @@ LEAD = 8.0            # so viel vor dem Hoehepunkt bleibt am Stueck
 MAX_AT = 13.0         # kommt der Hoehepunkt spaeter, wird gekuerzt
 TAIL = 5.0            # so lange laeuft es nach dem Hoehepunkt hoechstens weiter
 TAIL_TROCKEN = 1.6    # er reagiert nicht - kurz nach dem Hoehepunkt ist Schluss
+GANZ = ("traurig",)   # traurige Edits laufen mit ihrer Musik ganz durch - nie kuerzen
 SNAP = 1.6            # so weit darf ein Schnitt zu einem Schnitt im Clip wandern (s)
 MIN_SAVE_MID = 4.0    # aus der Mitte erst rausschneiden, wenn es mindestens so viel spart (s)
 MIN_SAVE_TAIL = 1.5   # hinten erst abschneiden, wenn es mindestens so viel spart (s)
@@ -93,6 +94,8 @@ def _snap(t, cuts, lo, hi):
 
 def plan(at, dur, cuts=(), art=None):
     """-> (Teile [(a, b)...], neuer Hoehepunkt) oder None (nichts zu kuerzen)."""
+    if art in GANZ:
+        return None
     tail = TAIL_TROCKEN if art == "trocken" else TAIL
     end = min(dur, at + tail)
     if art != "trocken" and end < dur:
@@ -134,6 +137,8 @@ def write(path, segs, out):
 def prepare(path, at, dur, art, tmp, name="clip"):
     """Zu langen Clip kuerzen (in tmp) -> {"path", "at", "dur", "segs"} - unveraendert, wenn nichts zu tun ist."""
     dur = float(dur or finish.probe(path).get("duration") or 0.0)
+    if art in GANZ:
+        return {"path": path, "at": float(at), "dur": dur, "segs": None}
     cuts = scene_cuts(path) if at > MAX_AT or dur - at > TAIL else []
     p = plan(float(at), dur, cuts, art)
     if not p:

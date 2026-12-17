@@ -14,7 +14,7 @@ naechste freie Nummer.
 gelten fuer das fertig gebaute Video. Die Clown-Bausteine liegen nur auf dem eigenen PC (Einstellungsordner/clown).
 Eine neuere Liste kann als memes.json im Ordner _vorschlaege liegen (siehe memes.py)."""
 
-UPDATED = "2026-12-16T01:00:00"
+UPDATED = "2026-12-17T12:00:00"
 
 _CLOWN = [
     {"id": "7507627007669210375", "nr": 1, "views": 142800000, "date": "2025-05-23", "at": 6.3, "duration": 11.1, "text": "Schneeball fällt von der Brücke ins Wasser"},
@@ -237,6 +237,44 @@ _NORMAL = [
 for _it in _NORMAL:
     _it["url"] = f"https://www.tiktok.com/@{_it['author']}/video/{_it['id']}"
 
+# Traurige Clips (YouTube Shorts): er guckt die ganze Zeit nur traurig zu - Technoblade lief bei dir jedes Mal (We miss u
+# technoblade 7,9 Mio., We miss technoblade 3,8 Mio., Long live technoblade 1,2 Mio.), dazu traurige Minecraft-Clips mit
+# vielen Aufrufen. Ausgesucht 17.12.2026: nur Clips ohne Facecam/Reaktion von anderen, die sich selbst erklaeren.
+_TRAURIG = [
+    {"id": "Za077qc_OCQ", "nr": 1, "author": "D2E EDITZ", "views": 14000000, "at": 30.0, "duration": 59,
+     "art": "traurig", "titel": "We miss u technoblade", "text": "Technoblade Never Dies - trauriger Edit (Love Me Not)"},
+    {"id": "LFU-zUBSw5o", "nr": 2, "author": "NovaGenTales", "views": 17000000, "at": 10.0, "duration": 20,
+     "art": "traurig", "titel": "We miss technoblade...", "text": "R.I.P Technoblade - sein Vater an der Tuer"},
+    {"id": "_sSYvDXy2n4", "nr": 3, "author": "ClipStorms", "views": 6100000, "at": 12.0, "duration": 25,
+     "art": "traurig", "titel": "Long live technoblade...", "text": "Technoblades letzte Worte"},
+    {"id": "jCxe1UGol0o", "nr": 4, "author": "Wholesome Wendy", "views": 25000000, "at": 15.0, "duration": 31,
+     "art": "traurig", "titel": "Technoblade never dies...", "text": "Technoblade Never Dies - Vater und Sohn"},
+    {"id": "WCRU0ptE7vc", "nr": 5, "author": "WaffwlWolf", "views": 6600000, "at": 18.0, "duration": 36,
+     "art": "traurig", "titel": "Legends never die...", "text": "Technoblade Tribute (The Nights) - Minecraft-Animation"},
+    {"id": "tKt0k35MlBg", "nr": 6, "author": "Jrokecraft", "views": 29000000, "at": 30.0, "duration": 60,
+     "art": "traurig", "titel": "I'm not crying, you are...", "text": "Traurige Minecraft-Geschichte"},
+    {"id": "6Uwl5eq-XPM", "nr": 7, "author": "FloTech", "views": 21000000, "at": 50.0, "duration": 60,
+     "art": "traurig", "titel": "He just wanted a friend...", "text": "Creeper-Freund - das Ende ist so traurig"},
+    {"id": "MGCV7mXSPMM", "nr": 8, "author": "fireydude", "views": 26000000, "at": 15.0, "duration": 30,
+     "art": "traurig", "titel": "This one still hurts...", "text": "Mod: Zeit zum Verabschieden"},
+    {"id": "Jyb_RY1zjQo", "nr": 9, "author": "JoeD", "views": 954000, "at": 9.0, "duration": 18,
+     "art": "traurig", "titel": "His last video...", "text": "Technoblades letztes Minecraft-Video"},
+    {"id": "pzaJe55GNNc", "nr": 10, "author": "Ro0oney", "views": 8200000, "at": 30.0, "duration": 59,
+     "art": "traurig", "titel": "His last message...", "text": "Technoblades letzte Nachricht im Dream SMP"},
+    {"id": "lVgjUWFSR6w", "nr": 11, "author": "GEVids", "views": 342000000, "at": 12.0, "duration": 24,
+     "art": "traurig", "titel": "Minecraft will never be the same...", "text": "Minecraft-Nostalgie"},
+    {"id": "j7rI4LBpx10", "nr": 12, "author": "I'm MineProZ", "views": 3700000, "at": 10.0, "duration": 20,
+     "art": "traurig", "titel": "When your friends don't play anymore...", "text": "Wenn deine Freunde nicht mehr spielen"},
+    {"id": "gFz282ZrRec", "nr": 13, "author": "Timer.", "views": 7900000, "at": 9.0, "duration": 18,
+     "art": "traurig", "titel": "He never got to say goodbye...", "text": "Tommy wollte Technoblade treffen"},
+    {"id": "Mnba-4qIsHI", "nr": 14, "author": "Jnxi editz", "views": 5700000, "at": 28.0, "duration": 57,
+     "art": "traurig", "titel": "Are you winning son...", "text": "Are you winning son - trauriger Technoblade-Edit"},
+    {"id": "HhH9sJeCzq8", "nr": 15, "author": "Firefly Edtx", "views": 24000000, "at": 25.0, "duration": 50,
+     "art": "traurig", "titel": "Legends never die...", "text": "Legend Never Die - Technoblade-Edit"},
+    {"id": "07Qm1VgaREc", "nr": 16, "author": "Karenel", "views": 24000000, "at": 18.0, "duration": 37,
+     "art": "traurig", "titel": "This one hurts...", "text": "Light In The Dark - traurige Minecraft-Animation"},
+]
+
 COLLECTIONS = [
     {"id": "evantan-clown", "title": "Clown-Jumpscares", "creator": "@itsevantan", "platform": "tiktok", "prefix": "Clown",
      "url": "https://www.tiktok.com/@itsevantan/video/{id}", "items": _CLOWN},
@@ -246,4 +284,6 @@ COLLECTIONS = [
      "url": "", "items": _EIGEN},
     {"id": "normale-clips", "title": "Normale Clips", "creator": "TikTok", "platform": "tiktok", "prefix": "Clip",
      "url": "", "kind": "fake", "items": _NORMAL},
+    {"id": "traurige-clips", "title": "Traurige Clips", "creator": "YouTube", "platform": "youtube", "prefix": "Traurig",
+     "url": "https://www.youtube.com/shorts/{id}", "kind": "fake", "items": _TRAURIG},
 ]

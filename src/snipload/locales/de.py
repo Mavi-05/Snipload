@@ -821,4 +821,6 @@ T = {
     818: 'Kein Titel – das Meme hat oben schon eigenen Text, deshalb kommt nur dein Watermark drauf.',
     819: 'Kein Titel – nur dein Watermark kommt drauf.',
     820: 'Kürze den Clip …',
+    821: 'Traurig – er guckt nur',
+    822: 'Donut guckt die ganze Zeit traurig zu – der Clip läuft bis zum Ende.',
 }

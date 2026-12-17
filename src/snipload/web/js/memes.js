@@ -124,7 +124,8 @@ function card(it, c) {
   th.append(src ? img(src) : h('span.mm-ph', icon('ghost')), h('span.sg-play', icon('play')));
   if (it.duration) th.append(h('span.tag.br', clock(it.duration)));
   const fake = c.kind === 'fake';
-  if (it.at != null) th.append(fake ? h('span.tag.tl.mm-at', icon('sparkles'), t('Highlight at {time}', { time: secs(it.at) }))
+  if (fake && it.art === 'traurig') th.append(h('span.tag.tl.mm-at', icon('heart-crack'), t('Sad – he only watches')));
+  else if (it.at != null) th.append(fake ? h('span.tag.tl.mm-at', icon('sparkles'), t('Highlight at {time}', { time: secs(it.at) }))
     : h('span.tag.tl.mm-at', icon('zap'), t('Jumpscare at {time}', { time: secs(it.at) })));
   if (it.eigen) th.append(h('span.tag.bl.mm-own', icon('wand-sparkles'), t('Own clown')));
   if (it.ohne_titel) th.append(h('span.tag.mm-notitle', { title: t('After Effects: no title, only your watermark') }, icon('type'), t('Only watermark')));
@@ -303,13 +304,18 @@ async function setState(it, state) {
 function watch(it, c) {
   if (it.eigen) { watchOwn(it, c); return; }
   const tiktok = /tiktok\.com\//.test(it.url);
+  const yt = !tiktok && /youtube\.com\/(shorts\/|watch)|youtu\.be\//.test(it.url);
   const player = tiktok ? h('div.mm-player', h('iframe', {
     src: `https://www.tiktok.com/embed/v2/${encodeURIComponent(it.id)}`, allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture',
     referrerPolicy: 'strict-origin-when-cross-origin', title: label(it, c),
+  })) : yt ? h('div.mm-player', h('iframe', {
+    src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(it.id)}?rel=0&playsinline=1`,
+    allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture', referrerPolicy: 'strict-origin-when-cross-origin',
+    title: label(it, c),
   })) : null;
   const info = h('div.sg-info',
     h('div.vcard-meta', [it.author ? h('span', '@' + it.author) : c.creator ? h('span', c.creator) : null, it.views ? h('span', t('{n} views', { n: compact(it.views) })) : null,
-      it.date ? h('span', day(it.date)) : null, it.at != null ? h('span.mm-at-text', c.kind === 'fake' ? t('Highlight at {time}', { time: secs(it.at) })
+      it.date ? h('span', day(it.date)) : null, it.at != null && it.art !== 'traurig' ? h('span.mm-at-text', c.kind === 'fake' ? t('Highlight at {time}', { time: secs(it.at) })
         : t('Jumpscare at {time}', { time: secs(it.at) })) : null]),
     h('div.sg-links',
       h('a', { onclick: () => api('open_url', { url: it.url }) }, icon('external-link'), t('Open in the browser')),
@@ -355,7 +361,8 @@ function selBar() {
     h('div.mm-selinfo',
       h('b', t('{n} selected', { n: ids.length })),
       h('span', ids.length > 1 ? t('One video, about {time}', { time: clock(guessSeconds(ids)) })
-        : (findItem(ids[0]) && findItem(ids[0])[1].kind === 'fake') ? t('Donut watches quietly and reacts right at the highlight.')
+        : (findItem(ids[0]) && findItem(ids[0])[1].kind === 'fake') ? (findItem(ids[0])[0].art === 'traurig'
+          ? t('Donut watches sadly the whole time – the clip runs to the end.') : t('Donut watches quietly and reacts right at the highlight.'))
         : t('Pick more memes for one video with several jumpscares'))),
     mine ? progressBox() : h('div.grow'),
     mine ? null : Btn(t('Clear'), { kind: 'ghost', sm: true, onclick: () => { V.sel = []; paint(); } }),

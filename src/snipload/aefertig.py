@@ -48,6 +48,13 @@ TITEL_NORMAL = [
     ("minecraft craziest build hacks...", 1_200_000), ("how did he do that...", 1_100_000),
     ("Does that make sense?", 153_561), ("What just happened...", 53_673),
 ]
+# Traurige Clips (er guckt nur traurig zu): deine traurigen Titel nach Aufrufen, dann neue im selben Stil (ohne Emoji -
+# in deiner Vorlage war das Herz nie Teil des Titels)
+TITEL_TRAURIG = [
+    ("We miss u technoblade", 7_900_000), ("We miss technoblade...", 3_800_000), ("Long live technoblade...", 1_200_000),
+    ("He only had one dream...", 978_000), ("He just wanted to play...", 0), ("Legends never die...", 0),
+    ("This one still hurts...", 0), ("I'm not crying, you are...", 0), ("He never got to say goodbye...", 0),
+]
 NICHT_ANGST = "bro im not scared of {}..."      # dein Spinnen-Titel (893.192 Aufrufe) - passt auf jedes Tier
 
 # Tier im Meme-Text (deutsch) -> englisch, Mehrzahl
@@ -416,11 +423,11 @@ JSX = r"""// Snipload: Short in deiner After-Effects-Vorlage fertig machen (Vide
 """
 
 
-def vorschlaege_normal(eigene=(), zuletzt=()):
-    """Titel fuer normale Clips: zuerst der Titel aus der Liste (eigene), dann deine besten Titel ohne Jumpscare -
-    kuerzlich benutzte nach hinten."""
+def vorschlaege_normal(eigene=(), zuletzt=(), liste=None):
+    """Titel fuer normale Clips: zuerst der Titel aus der Liste (eigene), dann deine besten Titel ohne Jumpscare (bzw.
+    liste, z. B. die traurigen) - kuerzlich benutzte nach hinten."""
     out, seen = [], set()
-    for t in list(eigene) + [t for t, _v in TITEL_NORMAL]:
+    for t in list(eigene) + [t for t, _v in (TITEL_NORMAL if liste is None else liste)]:
         t = (t or "").strip()
         if t and t.lower() not in seen:
             seen.add(t.lower())

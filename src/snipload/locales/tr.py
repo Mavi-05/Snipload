@@ -784,4 +784,6 @@ T = {
     818: 'Başlık yok – memenin üstünde zaten yazı var, bu yüzden sadece filigranın eklenir.',
     819: 'Başlık yok – sadece filigranın eklenir.',
     820: 'Klip kısaltılıyor …',
+    821: 'Hüzünlü – sadece izliyor',
+    822: 'Donut baştan sona üzgün izliyor – klip sonuna kadar oynar.',
 }

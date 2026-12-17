@@ -1572,8 +1572,10 @@ class Backend:
             self.save()
             if self.server:
                 self.server.allow(folder)
+            traurig = all(it.get("art") == "traurig" for _c, it in items)
             titles = aefertig.vorschlaege_normal([it.get("titel") for _c, it in items if it.get("titel")],
-                                                 self.cfg.get("ae_titles") or [])
+                                                 self.cfg.get("ae_titles") or [],
+                                                 aefertig.TITEL_TRAURIG if traurig else None)
             plain = self._plain_name(items)
             band = [fakereact.CAM_H, fakereact.CAM_H + band_h] if band_h else None   # dort sitzt der Titel, mittig
             ae_done, ae_error = None, None

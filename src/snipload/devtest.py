@@ -604,8 +604,28 @@ def run(out_path):
         seg2 = fakereact.choose({"path": meme, "at": 7.0, "dur": 10.0}, reacts2, "trocken", pick_id="t")
         if seg2["react"]["id"] != "t" or abs(seg2["t_on"] - 7.3) > 1e-6 or abs(seg2["d"] - 10.0) > 1e-6:
             raise RuntimeError(f"Nur gucken: {seg2['react']['id']} t_on {seg2['t_on']} d {seg2['d']}")
-        # zu lange Clips kuerzen (Mitte raus, nach dem Hoehepunkt nicht ewig weiter), schwarze Balken im Clip erkennen
+        # traurige Clips: er guckt die ganze Aufnahme lang nur zu ("ganz"), reicht sie knapp nicht, laeuft sie etwas
+        # langsamer statt sich zu wiederholen; nie bei anderen Arten von selbst, der Clip wird nie gekuerzt
         from . import memecut
+        lib3 = lib + [{"id": "s", "path": cam, "name": "Traurig", "dur": 12.0, "w": 640, "h": 360, "stars": 3,
+                       "fake": {"art": "traurig", "ganz": True, "ruhig": [[0.5, 11.5]], "vorlauf": 0.5, "einsatz": 11.5,
+                                "ende": 11.8, "nach": 11.8, "ton": "mute"}}]
+        reacts3 = fakereact.reactions(lib3)
+        if any(x["id"] == "s" for x in fakereact.kandidaten(reacts3, "staunen")):
+            raise RuntimeError("Traurig bei Staunen")
+        seg3 = fakereact.choose({"path": meme, "at": 3.0, "dur": 10.0}, reacts3, "traurig")
+        if seg3["react"]["id"] != "s" or abs(seg3["t_on"] - 10.0) > 1e-6 or not 0.9 < seg3.get("tempo", 1) < 1.0 \
+                or seg3.get("reuse", 0) > 0.05:
+            raise RuntimeError(f"Traurig: {seg3['react']['id']} t_on {seg3['t_on']} tempo {seg3.get('tempo')} "
+                               f"reuse {seg3.get('reuse')}")
+        dst3 = os.path.join(work, "fake_traurig.mp4")
+        fakereact.render([seg3], dst3, allow_hw=False)
+        d3 = float(finish.probe(dst3).get("duration") or 0)
+        if abs(d3 - 10.0) > 0.15:
+            raise RuntimeError(f"Traurig: {d3:.2f} s")
+        if memecut.prepare(meme, 1.0, 10.0, "traurig", work, name="t")["segs"] is not None:
+            raise RuntimeError("Traurig gekuerzt")
+        # zu lange Clips kuerzen (Mitte raus, nach dem Hoehepunkt nicht ewig weiter), schwarze Balken im Clip erkennen
         pl = memecut.plan(20.0, 30.0, [], "schock")
         if not pl or pl[0] != [(0.0, 3.0), (12.0, 25.0)] or abs(pl[1] - 11.0) > 1e-6:
             raise RuntimeError(f"Kuerzen: {pl}")

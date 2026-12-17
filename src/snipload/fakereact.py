@@ -129,7 +129,8 @@ def reactions(lib_items):
                     "einsatz": ein, "ende": end, "pool": pool, "vorlauf": vor, "nach": nach, "weiter": weiter,
                     "ruhe": round(sum(b - a for a, b in pool), 2), "gesicht": _box(fk.get("gesicht")),
                     "ruhe_vor": round(sum(min(b, ein - 0.25) - a for a, b in pool if a < ein - 0.25), 2),
-                    "ton": "voice" if fk.get("ton") == "voice" else "mute", "stars": int(_f(it.get("stars"), 2) or 2)})
+                    "ton": "voice" if fk.get("ton") == "voice" else "mute", "stars": int(_f(it.get("stars"), 2) or 2),
+                    "ganz": bool(fk.get("ganz"))})     # ganze Aufnahme ist Zuschauen (z. B. traurig), keine Reaktion
     return out
 
 
@@ -163,8 +164,10 @@ def kandidaten(reacts, art, used=(), seed=None, pick_id=None, need=0.0, wait=0.0
     if pick_id:
         add([x for x in reacts if x["id"] == pick_id])
     rnd = random.Random(seed)
-    # echtes "nur Gucken" ist keine Reaktion - fuer andere Arten nur, wenn man es selbst auswaehlt
-    reacts = [x for x in reacts if x["art"] != "trocken" or art == "trocken" or x["id"] == pick_id] or list(reacts)
+    # echtes "nur Gucken" (trocken, oder die ganze Aufnahme lang traurig) ist keine Reaktion - fuer andere Arten nur,
+    # wenn man es selbst auswaehlt
+    reacts = [x for x in reacts if x["id"] == pick_id or not (x.get("ganz") or (x["art"] == "trocken" and art != "trocken"))
+              ] or list(reacts)
     good = [x for x in reacts if x["stars"] >= 2] or list(reacts)
     nah = [art] + [a for a in NAECHSTE.get(art, []) if a != art]
     weiter_weg = []
@@ -227,7 +230,7 @@ def trocken(reacts, dur, used=(), seed=None, pick_id=None):
     rnd = random.Random(seed)
     out = []
     for r in reacts:
-        if r["stars"] < 2 and r["id"] != pick_id:
+        if (r["stars"] < 2 or r.get("ganz")) and r["id"] != pick_id:     # traurig gucken passt nicht zu trocken
             continue
         if r["art"] == "trocken":                         # echte Aufnahme: laeuft normal, Einsatz = Hoehepunkt
             out.append(dict(r, ton="mute"))
@@ -241,6 +244,44 @@ def trocken(reacts, dur, used=(), seed=None, pick_id=None):
                             not (x["einsatz"] - x.get("vorlauf", 0.0) >= dur - 0.05),
                             -min(x["einsatz"] - x.get("vorlauf", 0.0), dur)))
     return out
+
+
+def traurig(reacts, dur, used=(), seed=None, pick_id=None):
+    """Fuer traurige Clips: er guckt die ganze Zeit nur traurig zu (Facecams mit "ganz" in der Sammlung, ruhige Stellen
+    ohne Reden und ohne Augen-hin-und-her) - die mit dem meisten Material zuerst, dann muss sich am wenigsten
+    wiederholen. Gibt es keine, das stille Zuschauen vor anderen Reaktionen (wie bei "trocken")."""
+    rnd = random.Random(seed)
+    out = [dict(r, ton="mute") for r in reacts
+           if r.get("ganz") and (r["art"] == "traurig" or r["id"] == pick_id) and (r["stars"] >= 2 or r["id"] == pick_id)]
+    rnd.shuffle(out)
+    out.sort(key=lambda x: (x["id"] != pick_id, x["id"] in used, -min(x["ruhe"], dur)))
+    if not out:
+        out = trocken([r for r in reacts if not r.get("ganz")], dur, used, seed, pick_id)
+    return out
+
+
+TEMPO_MIN = 0.78        # so viel langsamer darf seine Facecam laufen, wenn sie fuer einen langen traurigen Clip nicht reicht
+
+
+def tempo(r, d):
+    """Reicht die Aufnahme (er guckt die ganze Zeit nur zu) nicht fuer d Sekunden, laeuft sie etwas langsamer - das sieht
+    man bei einem ruhigen Gesicht nicht, eine Wiederholung schon. 1.0 = normal."""
+    if not r.get("ganz") or d <= 0:
+        return 1.0
+    have = float(r.get("ruhe_vor") or 0.0) - 1.0       # etwas Luft fuer die Uebergaenge
+    return 1.0 if have >= d else round(max(TEMPO_MIN, have / d), 3)
+
+
+def stelle(r, need, seed=None):
+    """Bei "ganz" (er guckt die ganze Aufnahme lang nur zu): ist sie laenger als noetig, nicht immer dasselbe Stueck vom
+    Ende nehmen, sondern eine zufaellige Stelle darin - so sehen mehrere Shorts mit derselben Facecam nicht gleich aus."""
+    if not r.get("ganz"):
+        return r
+    room = r["einsatz"] - r.get("vorlauf", 0.0) - need - 0.5
+    if room < 0.5:
+        return r
+    ein = r["einsatz"] - random.Random(seed).uniform(0.0, room)
+    return dict(r, einsatz=round(ein, 3), ende=round(ein + 0.3, 3), nach=round(ein + 0.3, 3))
 
 
 JUMP_OK = zuschauen.JUMP_OK     # Uebergaenge bis hier sieht man kaum (Einheit: so viel bewegt er sich in 1 s von selbst)
@@ -273,11 +314,13 @@ def choose(meme, reacts, art, used=(), seed=None, pick_id=None, tries=6, cancell
     need = max(0.0, mdur - t_on)
     if art == "trocken":
         order = trocken(reacts, mdur, used, seed, pick_id)  # echte zuerst, dann nach "alles echt" sortiert
+    elif art == "traurig":
+        order = traurig(reacts, mdur, used, seed, pick_id)  # guckt die ganze Zeit nur traurig zu
     else:
         order = kandidaten(reacts, art, used, seed, pick_id, need=need, wait=t_on)
     if pick_id and order and order[0]["id"] == pick_id:
         order = order[:1]                                  # selbst ausgesucht (oder fuer den Clip festgelegt): genau die
-    elif art != "trocken":
+    elif art not in ("trocken", "traurig"):
         # zuerst die, bei denen alles echt ist (Vorlauf reicht fuers ganze Warten, danach laeuft es echt bis zum Ende)
         nah = {art, *NAECHSTE.get(art, [])}
 
@@ -291,7 +334,9 @@ def choose(meme, reacts, art, used=(), seed=None, pick_id=None, tries=6, cancell
 
     def planned(r):
         s = plan(meme, r)
-        trk = zuschauen.plan_track(ff, r, s["t_on"], s["d"], cam_vf(r["w"], r["h"]))
+        s["tempo"] = tempo(r, s["d"])
+        r = stelle(r, s["d"] * s["tempo"], f"{seed}{r['id']}")
+        trk = zuschauen.plan_track(ff, r, s["t_on"] * s["tempo"], s["d"] * s["tempo"], cam_vf(r["w"], r["h"]))
         for key in ("parts", "jumps", "missing", "reuse", "pad_pre"):
             s[key] = trk.get(key, 0.0)
         s["quality"] = quality(s, mdur)
@@ -353,7 +398,7 @@ def plan(meme, r):
     at = max(0.3, float(meme["at"]))
     t_on = at + DELAY                          # hier faengt seine Reaktion an (Zeit im Short)
     mdur = _f(meme.get("dur"), 0.0) or (t_on + length(r))
-    if r.get("nur_vorlauf"):                   # nur gucken: seine Reaktion kaeme erst nach dem Ende
+    if r.get("nur_vorlauf") or r.get("ganz"):  # nur gucken: seine Reaktion kaeme erst nach dem Ende (bzw. es gibt keine)
         return {"meme": meme, "react": r, "d": round(mdur, 3), "t_on": round(mdur, 3)}
     d = mdur
     if not r.get("weiter"):
@@ -379,7 +424,8 @@ def render(segs, out_path, progress=None, cancelled=None, allow_hw=True, band=BA
             vf_cam = cam_vf(r["w"], r["h"])
             try:
                 if not s.get("parts"):                      # noch nicht geplant (choose plant schon)
-                    trk = zuschauen.plan_track(ff, r, s["t_on"], s["d"], vf_cam)
+                    s["tempo"] = tempo(r, s["d"])
+                    trk = zuschauen.plan_track(ff, r, s["t_on"] * s["tempo"], s["d"] * s["tempo"], vf_cam)
                     for key in ("parts", "jumps", "missing", "reuse", "pad_pre"):
                         s[key] = trk.get(key, 0.0)
                 cams[k] = os.path.join(tmp, f"s{k}_cam.mkv")
@@ -410,10 +456,12 @@ def render(segs, out_path, progress=None, cancelled=None, allow_hw=True, band=BA
                 vf.append(f"tpad=stop_mode=clone:stop_duration={d - mdur + 0.3:.3f}")
             vf += [f"trim=duration={d:.3f}", "setpts=PTS-STARTPTS"]
             graph.append(f"[{im}:v]" + ",".join(vf) + f"[mv{k}]")
-            # Facecam oben (fertige Spur: Warten, Reaktion, Weiterschauen)
-            pad = float(s.get("pad_pre") or 0.0)             # Notfall: zu wenig ruhiges Material vorne
+            # Facecam oben (fertige Spur: Warten, Reaktion, Weiterschauen) - bei langen traurigen Clips etwas langsamer
+            tp = float(s.get("tempo") or 1.0)
+            slow = f"setpts=(PTS-STARTPTS)/{tp:.4f}," if tp < 0.999 else ""
+            pad = float(s.get("pad_pre") or 0.0) / tp       # Notfall: zu wenig ruhiges Material vorne
             hold = f"tpad=start_mode=clone:start_duration={pad:.3f}," if pad > 0.01 else ""
-            graph.append(f"[{ic}:v]fps={FPS},setsar=1,format=yuv420p,{hold}tpad=stop_mode=clone:stop_duration=1,"
+            graph.append(f"[{ic}:v]{slow}fps={FPS},setsar=1,format=yuv420p,{hold}tpad=stop_mode=clone:stop_duration=1,"
                          f"trim=duration={d:.3f},setpts=PTS-STARTPTS[cv{k}]")
             graph.append(f"[cv{k}][mv{k}]vstack=inputs=2,setsar=1,format=yuv420p[v{k}]")
             # Ton: der Clip durchgehend, sein Ausruf nur bei "voice" (nur der Ausruf, nicht was er danach sagt)

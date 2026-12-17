@@ -784,4 +784,6 @@ T = {
     818: 'Sem título – o meme já tem texto em cima, então só vai a sua marca d’água.',
     819: 'Sem título – só vai a sua marca d’água.',
     820: 'Encurtando o clipe …',
+    821: 'Triste – ele só assiste',
+    822: 'O Donut assiste triste o tempo todo – o clipe vai até o fim.',
 }

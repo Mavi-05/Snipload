@@ -784,4 +784,6 @@ T = {
     818: 'Pas de titre – le mème a déjà du texte en haut, donc seul ton filigrane est ajouté.',
     819: 'Pas de titre – seul ton filigrane est ajouté.',
     820: 'Raccourcissement du clip …',
+    821: 'Triste – il regarde seulement',
+    822: 'Donut regarde tristement tout du long – le clip va jusqu’au bout.',
 }
