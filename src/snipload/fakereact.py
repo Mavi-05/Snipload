@@ -307,7 +307,7 @@ def quality(s, mdur=None):
     return (0 if clean else 1, round(pen, 2))
 
 
-def choose(meme, reacts, art, used=(), seed=None, pick_id=None, tries=6, cancelled=None, recent=()):
+def choose(meme, reacts, art, used=(), seed=None, pick_id=None, tries=10, cancelled=None, recent=()):
     """Reaktion fuer einen Clip aussuchen UND die Facecam-Spur planen: die passenden der Reihe nach durchprobieren, die
     erste ohne sichtbare Uebergaenge nehmen (sonst die mit den wenigsten/kleinsten). recent = in den letzten Videos
     benutzt: nur, wenn keine andere sauber passt (Abwechslung). -> Abschnitt fuer render() (mit fertigem Plan).

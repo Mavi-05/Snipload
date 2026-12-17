@@ -49,8 +49,8 @@ PCA_K = 48            # Hauptkomponenten je Bild
 MORPH_BAD = 2.0       # so viel % des Bildes erklaert die Bewegung nicht (Hand woanders ...) -> harter Schnitt
 XF_MAX = 20           # groessere Spruenge bekommen eine laengere, langsamere Ueberblendung (Bilder bei 60 fps)
 EDGE = 5              # so viele Analysebilder vor/nach einem Uebergang muessen sauber sein (dort wird ueberblendet)
-SEAM_K = 3.0          # Sprung-Schnitt in der Aufnahme: von einem Bild zum naechsten so viel mal mehr als sonst ...
-SEAM_NB = 2.2         # ... und so viel mehr als direkt davor und danach (echte Bewegung ist weich)
+SEAM_K = 2.5          # Sprung-Schnitt in der Aufnahme: von einem Bild zum naechsten so viel mal mehr als sonst ...
+SEAM_NB = 2.0         # ... und so viel mehr als direkt davor und danach (echte Bewegung ist weich)
 COPY_TAU = 2.0        # Kopie: zwei Bilder im Abstand >= COPY_MIN so aehnlich wie sonst zwei direkt hintereinander
 COPY_MIN = 1.0        # so lange (s) muss ein kopiertes Stueck mindestens sein
 COPY_CORR = 0.5       # ... und die Bewegung darin muss an beiden Stellen gleich laufen (Korrelation)
@@ -58,10 +58,10 @@ COPY_MOT = 2.0        # ... und es muss sich darin etwas bewegen (sonst ist es n
 BIG = 3.0             # Bewegung (ueber 5 Bilder gemittelt) ab so viel mal normal = deutliche Kopfbewegung
 JITTER = 0.25         # kleine Zufallsunterschiede bei der Auswahl - sonst entsteht beim Wiederverwenden ein Muster
 PP_MINRUN = 3.5       # Vor-und-Zurueck (nur ruhiges Material): so lange laeuft er mindestens in eine Richtung (s)
-PP_MIN_PATH = 5.0     # ... und so lang muss der ruhige Weg sein - sonst faellt das Umdrehen auf
+PP_MIN_PATH = 3.0     # ... und so lang muss der ruhige Weg sein - sonst faellt das Umdrehen auf
 PP_REUSE_W = 0.35     # so viel zaehlt eine Sekunde, die rueckwaerts/nochmal laeuft (ruhig, ohne Ruck - sieht man kaum)
 PP_TURN_GAP = 1.2     # so weit (s) weg von einem Uebergang im Weg wird umgedreht
-CACHE_VER = 3
+CACHE_VER = 4
 
 
 class TexturError(Exception):
@@ -267,7 +267,7 @@ def analyse(ff, r, cam_vf):
     try:
         st = os.stat(path)
         sig = [CACHE_VER, os.path.abspath(path), st.st_size, int(st.st_mtime), cam_vf, r.get("gesicht"), r.get("w"),
-               r.get("h"), A_FPS, SW, SH, MW, MH, PCA_K]
+               r.get("h"), A_FPS, SW, SH, MW, MH, PCA_K, SEAM_K, SEAM_NB, COPY_TAU, COPY_MIN, COPY_CORR, COPY_MOT, BIG]
         cpath = os.path.join(_cache_dir(), hashlib.sha1(json.dumps(sig).encode("utf-8")).hexdigest()[:24] + ".npz")
         with np.load(cpath) as z:
             Z, Zm = z["Z"], z["Zm"]
