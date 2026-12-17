@@ -300,11 +300,18 @@ def quality(s, mdur=None):
     miss = float(s.get("missing") or 0.0)
     again = float(s.get("reuse") or 0.0)
     # ruhiges Material, das vor und zurueck laeuft, sieht man kaum - eine Schleife vorwaerts schon eher
-    w_again = zuschauen.PP_REUSE_W if s.get("pingpong") else zuschauen.REUSE_W
-    pen = 6.0 * short + 6.0 * miss + w_again * again + sum(zuschauen.jump_cost(j) for j in jumps) \
-        + 0.35 * sum(1 for j in jumps if j > 0)
-    if s.get("pingpong") and s.get("pp_len"):
-        pen += zuschauen.pp_passes(sum(abs(b - a) for a, b in s.get("parts") or []), float(s["pp_len"]))
+    # (reuse_pp: nur so viel davon lief vor und zurueck, der Rest kam vorwaerts nochmal)
+    if s.get("pingpong"):
+        a_pp = again if s.get("reuse_pp") is None else min(again, float(s["reuse_pp"]))
+    else:
+        a_pp = 0.0
+    pen = 6.0 * short + 6.0 * miss + zuschauen.PP_REUSE_W * a_pp + zuschauen.REUSE_W * (again - a_pp) \
+        + sum(zuschauen.jump_cost(j) for j in jumps) + 0.35 * sum(1 for j in jumps if j > 0)
+    if s.get("pingpong") and s.get("pp_pen") is not None:
+        pen += float(s["pp_pen"])                       # schon fuer jeden Vor-und-zurueck-Teil einzeln gerechnet
+    elif s.get("pingpong") and s.get("pp_len"):
+        pp_sum = s.get("pp_sum") or sum(abs(b - a) for a, b in s.get("parts") or [])
+        pen += zuschauen.pp_passes(float(pp_sum), float(s["pp_len"]))
     clean = short <= 0.1 and miss <= 0.05 and again <= 0.5 and all(j <= JUMP_OK for j in jumps)
     return (0 if clean else 1, round(pen, 2))
 
@@ -346,8 +353,10 @@ def choose(meme, reacts, art, used=(), seed=None, pick_id=None, tries=10, cancel
         s["tempo"] = tempo(r, s["d"], ff)
         trk = zuschauen.plan_track(ff, r, s["t_on"] * s["tempo"], s["d"] * s["tempo"], cam_vf(r["w"], r["h"]),
                                    seed=f"{seed}{r['id']}")
-        for key in ("parts", "jumps", "missing", "reuse", "pad_pre", "xf", "pingpong", "pp_len"):
+        for key in ("parts", "jumps", "missing", "reuse", "pad_pre", "xf", "pingpong", "pp_len", "pp_sum"):
             s[key] = trk.get(key, 0.0)
+        s["reuse_pp"] = trk.get("reuse_pp")                # None: alles Doppelte lief vor und zurueck (bei pingpong)
+        s["pp_pen"] = trk.get("pp_pen")
         s["quality"] = quality(s, mdur)
         return s
 
@@ -439,7 +448,7 @@ def render(segs, out_path, progress=None, cancelled=None, allow_hw=True, band=BA
                         s[key] = trk.get(key, 0.0)
                 cams[k] = os.path.join(tmp, f"s{k}_cam.mkv")
                 zuschauen.write_track(ff, r["path"], s["parts"], cams[k], vf_cam, W, CAM_H, FPS, jumpscare.INTER,
-                                      cancelled, xf=s.get("xf") or None)
+                                      cancelled, xf=s.get("xf") or None, src_dur=_f(r.get("dur"), 0.0) or None)
             except zuschauen.TexturError as ex:
                 if cancelled and cancelled():
                     raise FakeError("abgebrochen")

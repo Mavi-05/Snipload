@@ -48,6 +48,8 @@ CALM_AFTER = 2.5      # so lange nach dem Ende der Reaktion hat er sich wieder b
 PCA_K = 48            # Hauptkomponenten je Bild
 MORPH_BAD = 2.0       # so viel % des Bildes erklaert die Bewegung nicht (Hand woanders ...) -> harter Schnitt
 XF_MAX = 20           # groessere Spruenge bekommen eine laengere, langsamere Ueberblendung (Bilder bei 60 fps)
+XF_LONG = 48          # Sprung ueber JUMP_OK (nur, wenn es nicht anders geht, z. B. nach der Reaktion zurueck ins ruhige
+XF_LONG_MAX = 72      # Zuschauen): langsam morphen (0,8-1,2 s) - wirkt wie ein Gesichtsausdruck, der nachlaesst
 EDGE = 5              # so viele Analysebilder vor/nach einem Uebergang muessen sauber sein (dort wird ueberblendet)
 SEAM_K = 2.5          # Sprung-Schnitt in der Aufnahme: von einem Bild zum naechsten so viel mal mehr als sonst ...
 SEAM_NB = 2.0         # ... und so viel mehr als direkt davor und danach (echte Bewegung ist weich)
@@ -685,12 +687,52 @@ def plan_track(ff, r, t_on, d, cam_vf, seed=None):
             best = res
     if best is None:
         raise TexturError("Facecam zu kurz")
-    return best[1]
+    res = best[1]
+    if res.get("xf"):
+        res["xf"] = _xf_frei(S, res["parts"], res["xf"])
+    return res
 
 
 def _xf(jumps):
-    """Ueberblendung je Uebergang: kleine Spruenge kurz, groessere laenger (wirkt wie eine langsame Kopfbewegung)"""
-    return [int(min(XF_MAX, max(XF_FRAMES, round(XF_FRAMES + 8 * (j - 0.5))))) for j in jumps]
+    """Ueberblendung je Uebergang: kleine Spruenge kurz, groessere laenger (wirkt wie eine langsame Kopfbewegung);
+    ein grosser Sprung (sonst ging es nicht) ganz langsam, so sieht es aus, als ob sein Gesicht sich entspannt"""
+    out = []
+    for j in jumps:
+        if j > JUMP_OK:
+            out.append(int(min(XF_LONG_MAX, round(XF_LONG + 8 * (j - JUMP_OK)))))
+        else:
+            out.append(int(min(XF_MAX, max(XF_FRAMES, round(XF_FRAMES + 8 * (j - 0.5))))))
+    return out
+
+
+def _xf_frei(S, parts, xf):
+    """Beim Ueberblenden laeuft Teil i noch etwas weiter und Teil i+1 faengt etwas frueher an: liegt dort ein
+    Sprung-Schnitt der Datei, kaeme er als Zucken ins Bild - dann die Ueberblendung so weit kuerzen."""
+    if S is None or not xf:
+        return xf
+    cuts = np.array([(c + 1) / A_FPS for c in S.get("cuts", [])], dtype=float)
+    if not len(cuts):
+        return xf
+    out = list(xf)
+    for i in range(min(len(out), len(parts) - 1)):
+        a, b = parts[i]
+        a2, b2 = parts[i + 1]
+        if b >= a:
+            nx = cuts[cuts > b + 1e-6]
+            room_a = (nx.min() - b) if len(nx) else 1e9
+        else:
+            pv = cuts[cuts < b - 1e-6]
+            room_a = (b - pv.max()) if len(pv) else 1e9
+        if b2 >= a2:
+            pv = cuts[cuts < a2 - 1e-6]
+            room_b = (a2 - pv.max()) if len(pv) else 1e9
+        else:
+            nx = cuts[cuts > a2 + 1e-6]
+            room_b = (nx.min() - a2) if len(nx) else 1e9
+        lim = int(2 * max(0.0, min(room_a, room_b) - 1.0 / A_FPS) * 60)
+        if out[i] > lim:
+            out[i] = lim
+    return out
 
 
 def _plan_one(ff, r, t_on, d, Z, Zm, S, ganz, seed):
@@ -756,8 +798,9 @@ def _plan_core(T, S, r, t_on, d, ein, vorlauf, nach, need_post, seed):
                 all(j <= JUMP_OK for j in best[1]["jumps"]):
             break                                          # Wiederholungen nur, wenn sonst etwas fehlt oder ruckt
         T.reset(gap, long_w, seed)
-        res = _build(T, r, t_on, d, ein, vorlauf, nach, need_pre, need_post, use_flex)
-        res["xf"] = _xf(res["jumps"])
+        res = _build(T, r, t_on, d, ein, vorlauf, nach, need_pre, need_post, use_flex, S=S, seed=seed)
+        if "xf" not in res:
+            res["xf"] = _xf(res["jumps"])
         score = plan_score(res)
         if best is None or score < best[0]:
             best = (score, res)
@@ -765,7 +808,7 @@ def _plan_core(T, S, r, t_on, d, ein, vorlauf, nach, need_post, seed):
         return best
     n_pre = int(best[1].get("n_pre", 0))
     pre_bad = best[1].get("pad_pre", 0) > 0.05 or any(j > JUMP_OK for j in best[1]["jumps"][:n_pre]) \
-        or best[1]["reuse"] > 0.5
+        or best[1]["reuse"] - float(best[1].get("reuse_pp") or 0.0) > 0.5
     if not pre_bad:
         return best
     # reicht das ruhige Material fuers Warten nicht ohne Ruck: ruhiger Weg vor und zurueck, der beim Echten ankommt
@@ -778,6 +821,8 @@ def _plan_core(T, S, r, t_on, d, ein, vorlauf, nach, need_post, seed):
     jumps, xf = list(pre["jumps"]), list(pre["xf"])
     missing, reuse = pre["missing"], pre["reuse"]
     score = pp[0]
+    reuse_pp = pre["reuse"]
+    pp_pen = pp_passes(sum(abs(b - a) for a, b in pre["parts"]), float(pre.get("pp_len") or 1e9))
     if need_post:
         # danach weiterschauen: frisch planen (das Echte und das Warten sind schon gezeigt)
         T.reset(REUSE_GAP, LONG_W, seed)
@@ -793,18 +838,42 @@ def _plan_core(T, S, r, t_on, d, ein, vorlauf, nach, need_post, seed):
         flex = max(0, min(int(FLEX * A_FPS), x - T.idx(r["ende"] + 0.3)))
         T.jumps = []
         ex, post, left = T.after(x, need, flex, pos=t_on + (nach - ein))
-        parts.append((real0, T.time(ex)))
-        for a, b in post:
-            parts.append((T.time(a), T.time(b)))
-        jumps += list(T.jumps)
-        xf += _xf(T.jumps)
-        missing = round(missing + max(0, left) / A_FPS, 2)
-        reuse = round(reuse + T.reused / A_FPS, 2)
-        score += 6.0 * max(0, left) / A_FPS + REUSE_W * T.reused / A_FPS + sum(jump_cost(j) for j in T.jumps) \
+        fwd = 6.0 * max(0, left) / A_FPS + REUSE_W * T.reused / A_FPS + sum(jump_cost(j) for j in T.jumps) \
             + 0.35 * len(T.jumps)
+        q = None
+        if any(j > JUMP_OK for j in T.jumps[1:]):
+            fj, fr, fpost, fleft, fex = list(T.jumps), T.reused, post, left, ex
+            pq = _plan_pp_post(T, S, x, need / A_FPS, seed, pos=t_on + (nach - ein),
+                               blocks=[(real0, nach)] + [(min(a, b), max(a, b)) for a, b in parts], flex=flex)
+            if pq is not None and pq[0] < fwd:
+                q = pq
+            else:
+                T.jumps, T.reused, post, left, ex = fj, fr, fpost, fleft, fex
+        if q is not None:
+            parts.append((real0, T.time(q[1]["exit"])))
+            parts += q[1]["parts"]
+            jumps += q[1]["jumps"]
+            xf += q[1]["xf"]
+            missing = round(missing + q[1]["missing"], 2)
+            reuse = round(reuse + q[1]["reuse"], 2)
+            reuse_pp = round(reuse_pp + q[1]["reuse"], 2)
+            pp_pen += pp_passes(q[1]["pp_sum"], q[1]["pp_len"])
+            score += q[0]
+        else:
+            parts.append((real0, T.time(ex)))
+            for a, b in post:
+                parts.append((T.time(a), T.time(b)))
+            jumps += list(T.jumps)
+            xf += _xf(T.jumps)
+            missing = round(missing + max(0, left) / A_FPS, 2)
+            reuse = round(reuse + T.reused / A_FPS, 2)
+            score += fwd
     else:
         parts.append((real0, r1))
-    res = {"parts": parts, "jumps": jumps, "xf": xf, "missing": missing, "reuse": reuse, "pad_pre": 0.0}
+    # das Warten davor (und ggf. das Weiterschauen danach) laeuft vor und zurueck: so auch bewerten (fakereact.quality)
+    res = {"parts": parts, "jumps": jumps, "xf": xf, "missing": missing, "reuse": reuse, "pad_pre": 0.0,
+           "pingpong": True, "pp_len": pre.get("pp_len", 0.0), "reuse_pp": reuse_pp,
+           "pp_sum": round(sum(abs(b - a) for a, b in pre["parts"]), 2), "pp_pen": round(pp_pen, 3)}
     if score < best[0]:
         return score, res
     return best
@@ -1085,6 +1154,8 @@ def plan_warten(ff, r, real_from, real_to, lead_end, need, cam_vf, pool, seed=No
     out = dict(res)
     out["real_from"] = rf
     out.setdefault("reuse", 0.0)
+    if out.get("xf"):
+        out["xf"] = _xf_frei(S, out["parts"], out["xf"])
     return out
 
 
@@ -1098,12 +1169,19 @@ def jump_cost(j):
 
 
 def plan_score(res):
-    """kleiner = besser: fehlendes Material, Wiederholungen, grosse Spruenge, viele Spruenge"""
-    return round(6.0 * res["missing"] + REUSE_W * res.get("reuse", 0.0) + sum(jump_cost(j) for j in res["jumps"])
-                 + 0.35 * len(res["jumps"]), 3)
+    """kleiner = besser: fehlendes Material, Wiederholungen, grosse Spruenge, viele Spruenge (was vor und zurueck
+    laeuft - reuse_pp - zaehlt weniger, dafuer die Durchgaenge ueber den ruhigen Weg)"""
+    rpp = min(float(res.get("reuse_pp") or 0.0), float(res.get("reuse", 0.0)))
+    sc = 6.0 * res["missing"] + REUSE_W * (res.get("reuse", 0.0) - rpp) + PP_REUSE_W * rpp \
+        + sum(jump_cost(j) for j in res["jumps"]) + 0.35 * len(res["jumps"])
+    if res.get("pp_pen") is not None:
+        sc += float(res["pp_pen"])
+    elif res.get("pingpong") and res.get("pp_len") and res.get("pp_sum"):
+        sc += pp_passes(float(res["pp_sum"]), float(res["pp_len"]))
+    return round(sc, 3)
 
 
-def _build(T, r, t_on, d, ein, vorlauf, nach, need_pre, need_post, use_flex):
+def _build(T, r, t_on, d, ein, vorlauf, nach, need_pre, need_post, use_flex, S=None, seed=None):
     real0 = max(vorlauf, ein - t_on)
     real1 = ein + (d - t_on)
     T.block(real0, min(real1, nach))
@@ -1116,18 +1194,99 @@ def _build(T, r, t_on, d, ein, vorlauf, nach, need_pre, need_post, use_flex):
         real0 = T.time(entry)
         pad_pre = max(0, left) / A_FPS                     # fehlt vorne: dort steht das erste Bild kurz (Reaktion bleibt im Takt)
         missing += pad_pre
+    pre_s = [(T.time(a), T.time(b)) for a, b in pre]
     if need_post:
         x = min(T.n - 1, T.idx(nach))
         need = int(round((real1 - nach) * A_FPS))
         flex = max(0, min(int(FLEX * A_FPS), x - T.idx(r["ende"] + 0.3))) if use_flex else 0
+        nj, reused0 = len(T.jumps), T.reused
         ex, post, left = T.after(x, need, flex, pos=t_on + (nach - ein))
+        pj = T.jumps[nj:]
+        if S is not None and any(j > JUMP_OK for j in pj[1:]):
+            # vorwaerts geht es nur mit mehreren sichtbaren Spruengen weiter: einmal ins ruhige Zuschauen, dort vor
+            # und zurueck (das Echte und das Warten davor nicht nochmal)
+            jumps0 = list(T.jumps[:nj])
+            fwd = sum(jump_cost(j) for j in pj) + 0.35 * len(pj) + 6.0 * max(0, left) / A_FPS \
+                + REUSE_W * (T.reused - reused0) / A_FPS
+            snap = (list(T.jumps), T.reused)
+            pp = _plan_pp_post(T, S, x, need / A_FPS, seed, pos=t_on + (nach - ein),
+                               blocks=[(real0, nach)] + pre_s, flex=flex)
+            T.jumps, T.reused = snap                       # T ist danach neu gemischt - fuer vorwaerts gilt das alte
+            if pp is not None and pp[0] < fwd:
+                q = pp[1]
+                parts = pre_s + [(real0, T.time(q["exit"]))] + q["parts"]
+                xf = _xf(jumps0) + q["xf"]
+                missing += q["missing"]
+                reuse = reused0 / A_FPS + q["reuse"]
+                return {"parts": parts, "jumps": jumps0 + q["jumps"], "xf": xf, "missing": round(missing, 2),
+                        "reuse": round(reuse, 2), "pad_pre": round(pad_pre, 3), "n_pre": len(pre),
+                        "pingpong": True, "pp_len": q["pp_len"], "pp_sum": q["pp_sum"], "reuse_pp": q["reuse"],
+                        "pp_pen": round(pp_passes(q["pp_sum"], q["pp_len"]), 3)}
         real1 = T.time(ex)
         missing += max(0, left) / A_FPS
     elif real1 > nach:
         real1 = nach
-    parts = [(T.time(a), T.time(b)) for a, b in pre] + [(real0, real1)] + [(T.time(a), T.time(b)) for a, b in post]
+    parts = pre_s + [(real0, real1)] + [(T.time(a), T.time(b)) for a, b in post]
     return {"parts": parts, "jumps": list(T.jumps), "missing": round(missing, 2), "reuse": round(T.reused / A_FPS, 2),
             "pad_pre": round(pad_pre, 3), "n_pre": len(pre)}
+
+
+def _plan_pp_post(T, S, x, need_s, seed, pos=0.0, blocks=(), flex=0):
+    """Weiterschauen NACH dem Echten (letztes echtes Bild x), wenn es vorwaerts nur mit mehreren sichtbaren Spruengen
+    weiterginge: einmal (langsam ueberblendet) ins ruhige Zuschauen - sein Gesicht entspannt sich nach der Reaktion -
+    und dort ein ruhiger Weg ohne sichtbare Uebergaenge, der vor und zurueck laeuft. -> (score, res) oder None
+    res: "parts" (Sekunden, ab dem Einstieg), "jumps"/"xf" (der erste: vom Echten in den Weg), "missing", "reuse",
+    "pp_len", "pp_sum" (so lang laeuft es insgesamt)"""
+    import random
+    need = int(round(need_s * A_FPS))
+    if need <= 0:
+        return None
+    T.reset(1e9, LONG_W, "pfad-nach")
+    for a, b in blocks:
+        T.block(a, b)
+    ex, first, _left = T.after(x, min(need, int(PP_MIN_PATH * A_FPS)), flex, pos=pos)
+    if not first:
+        return None
+    need_s += (x - ex) / A_FPS                               # etwas frueher raus aus dem Echten: entsprechend mehr
+    need = int(round(need_s * A_FPS))
+    j0 = T.jumps[0]
+    s0, s1 = first[0]
+    _ex2, more, _left2 = T.after(s1, need + int(30 * A_FPS), 0, pos=pos + (s1 - s0) / A_FPS, max_jump=JUMP_OK)
+    pj = list(T.jumps[1:])
+    path_i = [(s0, s1)] + list(more)
+    short = int((PP_TURN_GAP + 0.3) * A_FPS)
+    while len(path_i) > 1 and (path_i[-1][1] - path_i[-1][0]) < short:    # kurze Stuecke hinten weg
+        path_i.pop()
+        pj.pop()
+    path = [(T.time(a), T.time(b)) for a, b in path_i]
+    Lp = sum(y - x0 for x0, y in path)
+    if Lp < min(need_s, PP_MIN_PATH) - 1e-6:
+        return None
+    sm = S.get("sm")
+    U = [0.0]
+    for x0, y in path:
+        U.append(U[-1] + (y - x0))
+
+    def calm(u):
+        for k in range(len(path)):
+            if U[k] - 1e-9 <= u <= U[k + 1] + 1e-9:
+                if (u - U[k] < PP_TURN_GAP and k > 0) or (U[k + 1] - u < PP_TURN_GAP and k < len(path) - 1):
+                    return 5.0
+                fr = int(round((path[k][0] + u - U[k]) * A_FPS))
+                if sm is not None and 0 <= fr < len(sm):
+                    return float(np.mean(sm[max(0, fr - 3):min(len(sm), fr + 4)]))
+                return 1.0
+        return 1.0
+    rnd = random.Random(f"{seed}|ppn")
+    runs = _pp_runs(Lp, need_s, calm, rnd, start_dir=1)
+    parts, jumps, xf = _pp_parts(path, pj, runs)
+    total = sum(abs(y - x0) for x0, y in parts)
+    res = {"parts": parts, "jumps": [j0] + jumps, "xf": _xf([j0]) + xf,
+           "missing": round(max(0.0, need_s - total), 2), "reuse": round(max(0.0, total - Lp), 2),
+           "pp_len": round(Lp, 2), "pp_sum": round(total, 2), "exit": ex}
+    score = round(6.0 * res["missing"] + PP_REUSE_W * res["reuse"] + sum(jump_cost(j) for j in res["jumps"])
+                  + 0.35 * sum(1 for j in res["jumps"] if j > 0) + pp_passes(total, Lp), 3)
+    return score, res
 
 
 # ------------------------------------------------------------------ Schreiben (mit Bewegungs-Ueberblendung)
@@ -1241,10 +1400,11 @@ class _RevReader:
         self.buf = []
 
 
-def write_track(ff, path, parts, out, vf, w, h, fps, enc, cancelled=None, xf=None):
+def write_track(ff, path, parts, out, vf, w, h, fps, enc, cancelled=None, xf=None, src_dur=None):
     """Teile (a, b) der Datei hintereinander als Video schreiben (b < a: dieses Stueck rueckwaerts); an jedem Uebergang
     Bewegungs-Ueberblendung (xf[i] Bilder bei 60 fps, sonst XF_FRAMES; 0 = direkt weiter, z. B. beim Umdrehen; oder ein
-    harter Schnitt, wenn die Bewegung den Unterschied nicht erklaert). -> Anzahl Bilder"""
+    harter Schnitt, wenn die Bewegung den Unterschied nicht erklaert). src_dur: Laenge der Datei (dann laeuft keine
+    Ueberblendung ueber Anfang oder Ende hinaus, wo nur noch ein stehendes Bild kaeme). -> Anzahl Bilder"""
     import cv2
     n = len(parts)
     lens = [max(1, int(round(abs(b - a) * fps))) for a, b in parts]
@@ -1252,6 +1412,14 @@ def write_track(ff, path, parts, out, vf, w, h, fps, enc, cancelled=None, xf=Non
     xf = list(xf or [])
     hj = [min(int(round((xf[i] if i < len(xf) else XF_FRAMES) * fps / 60.0)) // 2, lens[i] // 2, lens[i + 1] // 2)
           for i in range(n - 1)]
+    if src_dur:
+        for i in range(n - 1):
+            a, b = parts[i]
+            a2, b2 = parts[i + 1]
+            room_a = (src_dur - b) if b >= a else b            # hinter dem Ende von Teil i (rueckwaerts: davor)
+            room_b = a2 if b2 >= a2 else (src_dur - a2)        # vor dem Anfang von Teil i+1
+            room = int(max(0.0, min(room_a, room_b) - 0.02) * fps)
+            hj[i] = min(hj[i], room)
     gy, gx = np.mgrid[0:h, 0:w].astype(np.float32)
     grid = np.dstack([gx, gy])
     p = _popen([ff, "-hide_banner", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}",

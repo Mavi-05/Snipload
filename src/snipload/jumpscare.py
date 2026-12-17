@@ -586,7 +586,8 @@ def _cam_track(ff, s, tmp, tag, cancelled=None):
     if pl["missing"] > 0.3:
         raise JumpscareError("zu wenig ruhiges Material")
     out = os.path.join(tmp, f"{tag}_cam.mkv")
-    zuschauen.write_track(ff, r["path"], pl["parts"], out, vf, W, CAM_H, FPS, INTER, cancelled, xf=pl["xf"])
+    zuschauen.write_track(ff, r["path"], pl["parts"], out, vf, W, CAM_H, FPS, INTER, cancelled, xf=pl["xf"],
+                          src_dur=r.get("dur") or None)
     s["cam_plan"] = pl
     return out
 
