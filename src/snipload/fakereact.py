@@ -299,8 +299,10 @@ def quality(s, mdur=None):
     short = max(0.0, float(mdur or s["d"]) - s["d"])
     miss = float(s.get("missing") or 0.0)
     again = float(s.get("reuse") or 0.0)
-    pen = 6.0 * short + 6.0 * miss + zuschauen.REUSE_W * again + sum(zuschauen.jump_cost(j) for j in jumps) \
-        + 0.35 * len(jumps)
+    # ruhiges Material, das vor und zurueck laeuft, sieht man kaum - eine Schleife vorwaerts schon eher
+    w_again = zuschauen.PP_REUSE_W if s.get("pingpong") else zuschauen.REUSE_W
+    pen = 6.0 * short + 6.0 * miss + w_again * again + sum(zuschauen.jump_cost(j) for j in jumps) \
+        + 0.35 * sum(1 for j in jumps if j > 0)
     clean = short <= 0.1 and miss <= 0.05 and again <= 0.5 and all(j <= JUMP_OK for j in jumps)
     return (0 if clean else 1, round(pen, 2))
 
@@ -342,7 +344,7 @@ def choose(meme, reacts, art, used=(), seed=None, pick_id=None, tries=6, cancell
         s["tempo"] = tempo(r, s["d"], ff)
         trk = zuschauen.plan_track(ff, r, s["t_on"] * s["tempo"], s["d"] * s["tempo"], cam_vf(r["w"], r["h"]),
                                    seed=f"{seed}{r['id']}")
-        for key in ("parts", "jumps", "missing", "reuse", "pad_pre", "xf"):
+        for key in ("parts", "jumps", "missing", "reuse", "pad_pre", "xf", "pingpong"):
             s[key] = trk.get(key, 0.0)
         s["quality"] = quality(s, mdur)
         return s

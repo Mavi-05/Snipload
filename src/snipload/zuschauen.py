@@ -854,15 +854,17 @@ def _calm_path(T, a, b, need):
     und davor weiter, aber nur ueber Uebergaenge, die man nicht sieht (<= JUMP_OK). -> (Teile [(i, j), ...], Spruenge)"""
     T.reset(1e9, LONG_W, "pfad")
     T.mark(a, b, 0.0)
-    ex, post, _left = T.after(b, need, 0, pos=0.0, max_jump=JUMP_OK)
-    entry, pre, _left2 = T.before(a, need, 0, pos=0.0, max_jump=JUMP_OK)
+    flex = max(0, min(int(FLEX * A_FPS), (b - a) // 3))
+    ex, post, _left = T.after(b, need, flex, pos=0.0, max_jump=JUMP_OK)
+    entry, pre, _left2 = T.before(a, need, flex, pos=0.0, max_jump=JUMP_OK)
     jumps = list(T.jumps)
     parts = pre + [(entry, ex)] + post
     # kurze Stuecke an den Enden weglassen: dort wuerde beim Vor und Zurueck gleich zweimal ueberblendet
-    while len(parts) > 1 and (parts[-1][1] - parts[-1][0]) < 2.0 * A_FPS:
+    short = int((PP_TURN_GAP + 0.3) * A_FPS)
+    while len(parts) > 1 and (parts[-1][1] - parts[-1][0]) < short:
         parts.pop()
         jumps.pop()
-    while len(parts) > 1 and (parts[0][1] - parts[0][0]) < 2.0 * A_FPS:
+    while len(parts) > 1 and (parts[0][1] - parts[0][0]) < short:
         parts.pop(0)
         jumps.pop(0)
     return parts, jumps
@@ -986,7 +988,7 @@ def _plan_pp_end(T, S, x, need_s, seed, block=None):
     if not pre:
         return None
     pj = list(T.jumps)                                       # pj[-1]: Uebergang vom Weg ins Echte
-    while len(pre) > 1 and (pre[0][1] - pre[0][0]) < 2.0 * A_FPS:   # kurze Stuecke am Anfang weg
+    while len(pre) > 1 and (pre[0][1] - pre[0][0]) < int((PP_TURN_GAP + 0.3) * A_FPS):   # kurze Stuecke vorne weg
         pre.pop(0)
         pj.pop(0)
     path = [(T.time(a), T.time(b)) for a, b in pre]
