@@ -443,10 +443,12 @@ def plan(memes_in, reacts, pick=None, start=0):
 
         def cost(x, need=needs[i]):
             fill = max(0.0, need - x["lead"])
-            turns = fill / max(0.5, x["calm_end"] - x["ab"])      # wie oft das ruhige Stueck durchlaufen wird
-            # doppelt in einem Video ist besser als ein kurzes Stueck zwanzigmal hin und her
+            calm = max(0.5, x["calm_end"] - x["ab"])
+            turns = fill / calm                                   # wie oft das ruhige Stueck durchlaufen wird
+            # doppelt in einem Video ist besser als ein kurzes Stueck oft hin und her (das sieht man) - reicht das
+            # ruhige Material fuers Warten gar nicht, kommt die Reaktion nur, wenn es keine andere gibt
             return (0.5 * fill + 0.3 * max(0.0, turns - 1.0) + 3.0 * (top - x["stars"]) + 1.5 * rank[x["id"]]
-                    + (12.0 if x["id"] in used else 0.0))
+                    + (12.0 if x["id"] in used else 0.0) + (25.0 if fill > 0.3 and fill > 2.0 * calm else 0.0))
         r = min(pool, key=cost)
         used.add(r["id"])
         assign[i] = r
@@ -572,6 +574,23 @@ def _filler(ff, r, need, tmp, tag):
     return out
 
 
+def _cam_track(ff, s, tmp, tag, cancelled=None):
+    """Facecam fuer einen Abschnitt als fertige Spur: s["filler"] Sekunden Warten, dann ab s["fc_from"] das Echte bis
+    zum Ende der Reaktion (zuschauen.plan_warten / write_track)."""
+    from . import zuschauen
+    r = s["react"]
+    vf = ",".join(_cam_filter(r["w"], r["h"])) or "null"
+    pool = [(r["ab"], r["calm_end"])] if r["calm_end"] - r["ab"] >= 0.3 else []
+    pl = zuschauen.plan_warten(ff, {"path": r["path"], "w": r["w"], "h": r["h"], "id": r["id"]}, s["fc_from"],
+                               r["ende"] + 0.15, r["schrei"] - 0.35, s["filler"], vf, pool, seed=f"{tag}{r['id']}")
+    if pl["missing"] > 0.3:
+        raise JumpscareError("zu wenig ruhiges Material")
+    out = os.path.join(tmp, f"{tag}_cam.mkv")
+    zuschauen.write_track(ff, r["path"], pl["parts"], out, vf, W, CAM_H, FPS, INTER, cancelled, xf=pl["xf"])
+    s["cam_plan"] = pl
+    return out
+
+
 # ------------------------------------------------------------------ Rendern
 def _encoder(allow_hw):
     name, args = tools.video_encoder(allow_hw)
@@ -590,11 +609,18 @@ def render(segs, out_path, progress=None, cancelled=None, allow_hw=True):
     prog = progress or (lambda p, label=None: None)
     tmp = tempfile.mkdtemp(prefix="snipload_js_")
     try:
-        fill = {}
+        fill, cams = {}, {}
         for k, s in enumerate(segs):
-            if s["filler"] > 0.02:
-                prog(0.02, "Vorlauf")
-                fill[k] = _filler(ff, s["react"], s["filler"], tmp, f"s{k}")
+            r = s["react"]
+            prog(0.02, "Vorlauf")
+            # Facecam-Spur: Warten (aus ruhigen Stuecken, ohne Sprung und ohne Schleife) + das Echte bis zum Ende.
+            # Ist im echten Vorlauf ein Sprung-Schnitt, faengt das Echte danach an - so sieht man nie einen Ruck.
+            try:
+                cams[k] = _cam_track(ff, s, tmp, f"s{k}", cancelled)
+            except Exception:  # noqa - wie frueher (vor und zurueck im ruhigen Stueck)
+                cams[k] = None
+                if s["filler"] > 0.02:
+                    fill[k] = _filler(ff, r, s["filler"], tmp, f"s{k}")
             if cancelled and cancelled():
                 raise JumpscareError("abgebrochen")
         args, graph, outs, n_in = [], [], [], 0
@@ -610,8 +636,12 @@ def render(segs, out_path, progress=None, cancelled=None, allow_hw=True):
             args += ["-ss", f"{s['fc_from']:.3f}", "-t", f"{fc_len:.3f}", "-i", r["path"]]
             ic = n_in
             n_in += 1
-            iff = None
-            if k in fill:
+            iff = itr = None
+            if cams.get(k):
+                args += ["-i", cams[k]]
+                itr = n_in
+                n_in += 1
+            elif k in fill:
                 args += ["-i", fill[k]]
                 iff = n_in
                 n_in += 1
@@ -624,7 +654,10 @@ def render(segs, out_path, progress=None, cancelled=None, allow_hw=True):
             graph.append(f"[{im}:v]" + ",".join(vf) + f"[mv{k}]")
             # Facecam oben (mit Ping-Pong-Vorlauf, wenn noetig)
             cf = _cam_filter(r["w"], r["h"]) + [f"fps={FPS}", "setsar=1", "format=yuv420p"]
-            if iff is not None:
+            if itr is not None:                                   # fertige Spur (Warten + Echtes)
+                graph.append(f"[{itr}:v]fps={FPS},setsar=1,format=yuv420p,tpad=stop_mode=clone:stop_duration=1,"
+                             f"trim=duration={d:.3f},setpts=PTS-STARTPTS[cv{k}]")
+            elif iff is not None:
                 graph.append(f"[{ic}:v]" + ",".join(cf) + f"[cc{k}]")
                 graph.append(f"[{iff}:v]fps={FPS},setsar=1,format=yuv420p[cf{k}]")
                 graph.append(f"[cf{k}][cc{k}]concat=n=2:v=1:a=0,trim=duration={d:.3f},setpts=PTS-STARTPTS[cv{k}]")

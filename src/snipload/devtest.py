@@ -12,6 +12,25 @@ import time
 import traceback
 
 
+# Testbild statt einer Facecam: ruhiger Hintergrund mit Bildrauschen und zwei Flaechen, die meist stillstehen und sich ab
+# und zu bewegen (wie ein Kopf) - kein sich wiederholendes Muster (testsrc wiederholt sich: das waeren "Kopien")
+FACECAM_TEST = ("color=c=0x406080:s=640x360:r=60:d={d}[bg];color=c=0xE0C090:s=90x90:r=60:d={d}[b1];"
+                "color=c=0x202020:s=50x50:r=60:d={d}[b2];"
+                "[bg][b1]overlay=x='260+80*tanh(8*(t-1.5))+50*tanh(6*(t-3.1))-70*tanh(7*(t-6.4))+40*tanh(9*(t-8.7))':"
+                "y='140+45*tanh(7*(t-2.4))-60*tanh(6*(t-5.0))+35*tanh(8*(t-9.1))':eval=frame[v1];"
+                "[v1][b2]overlay=x='120+25*tanh(5*(t-0.8))-30*tanh(7*(t-7.3))':y='60+20*tanh(6*(t-4.4))':eval=frame,"
+                "noise=alls=14:allf=t[out0]")
+
+
+# ... und eine ruhige Facecam fuer die Fake-Reaction: sitzt still (nur Bildrauschen), bei 4,6-5,9 s die "Reaktion"
+FACECAM_RUHIG = ("color=c=0x406080:s=640x360:r=60:d={d}[bg];color=c=0xE0C090:s=90x90:r=60:d={d}[b1];"
+                 "color=c=0x202020:s=50x50:r=60:d={d}[b2];"
+                 "[bg][b1]overlay=x='260+70*if(between(t,4.6,5.0),(t-4.6)/0.4,if(between(t,5.0,5.5),1,"
+                 "if(between(t,5.5,5.9),(5.9-t)/0.4,0)))':y='140+40*if(between(t,4.6,5.0),(t-4.6)/0.4,"
+                 "if(between(t,5.0,5.5),1,if(between(t,5.5,5.9),(5.9-t)/0.4,0)))':eval=frame[v1];"
+                 "[v1][b2]overlay=x=120:y=60,noise=alls=14:allf=t[out0]")
+
+
 def run(out_path):
     lines = []
 
@@ -552,7 +571,7 @@ def run(out_path):
         meme = os.path.join(work, "fake meme.mp4")
         cam = os.path.join(work, "fake cam.mp4")
         for out, src, aud in ((meme, "testsrc2=s=540x960:r=30:d=10", "sine=f=440:d=10"),
-                              (cam, "testsrc=s=640x360:r=60:d=12", "sine=f=660:d=12")):
+                              (cam, FACECAM_RUHIG.format(d=12), "sine=f=660:d=12")):
             r = subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", src, "-f", "lavfi",
                                 "-i", aud, "-shortest", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
                                 "-c:a", "aac", out], capture_output=True, creationflags=NO_WINDOW, env=clean_env())
@@ -614,8 +633,8 @@ def run(out_path):
         if any(x["id"] == "s" for x in fakereact.kandidaten(reacts3, "staunen")):
             raise RuntimeError("Traurig bei Staunen")
         seg3 = fakereact.choose({"path": meme, "at": 3.0, "dur": 10.0}, reacts3, "traurig")
-        if seg3["react"]["id"] != "s" or abs(seg3["t_on"] - 10.0) > 1e-6 or not 0.9 < seg3.get("tempo", 1) < 1.0 \
-                or seg3.get("reuse", 0) > 0.05:
+        if seg3["react"]["id"] != "s" or abs(seg3["t_on"] - 10.0) > 1e-6 or not 0.8 <= seg3.get("tempo", 1) <= 1.0 \
+                or seg3.get("reuse", 0) > 0.05 or seg3.get("missing", 0) > 0.05:
             raise RuntimeError(f"Traurig: {seg3['react']['id']} t_on {seg3['t_on']} tempo {seg3.get('tempo')} "
                                f"reuse {seg3.get('reuse')}")
         dst3 = os.path.join(work, "fake_traurig.mp4")
@@ -642,6 +661,61 @@ def run(out_path):
         return (f"{p['w']}x{p['h']} {p['duration']:.1f} s, {len(seg['parts'])} Teile, Reaktion bei {seg['t_on']} s "
                 f"({res['encoder']})")
     step("Normale Clips: Fake-Reaction schneiden", fake_reaction)
+
+    def facecam_struktur():
+        # Facecams aus fertigen Shorts sind oft schon geschnitten: Sprung-Schnitte und kopierte Stuecke (Schleifen).
+        # Beides muss erkannt werden - ueber einen Schnitt laeuft nie ein Stueck, was kopiert ist, zaehlt als doppelt.
+        from . import zuschauen, fakereact
+        base = os.path.join(work, "schleife roh.mp4")
+        r = subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+                            FACECAM_TEST.format(d=10), "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
+                            "-pix_fmt", "yuv420p", base], capture_output=True, creationflags=NO_WINDOW, env=clean_env())
+        if r.returncode != 0:
+            raise RuntimeError(r.stderr.decode("utf-8", "replace")[-300:])
+        parts = []
+        for k, (a, b) in enumerate([(0.0, 4.0), (0.0, 4.0), (6.0, 10.0)]):   # Schleife (4 s zweimal), dann Sprung
+            pth = os.path.join(work, f"schleife {k}.mp4")
+            r = subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{a}", "-i", base, "-t",
+                                f"{b - a}", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt",
+                                "yuv420p", pth], capture_output=True, creationflags=NO_WINDOW, env=clean_env())
+            if r.returncode != 0:
+                raise RuntimeError(r.stderr.decode("utf-8", "replace")[-300:])
+            parts.append(pth)
+        lst = os.path.join(work, "schleife.txt")
+        with open(lst, "w", encoding="utf-8") as f:
+            for pth in parts:
+                f.write("file '" + pth.replace("\\", "/").replace("'", "'\\''") + "'\n")
+        cam = os.path.join(work, "schleife.mp4")
+        r = subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst,
+                            "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", cam], capture_output=True,
+                           creationflags=NO_WINDOW, env=clean_env())
+        if r.returncode != 0:
+            raise RuntimeError(r.stderr.decode("utf-8", "replace")[-300:])
+        rr = {"path": cam, "w": 640, "h": 360, "id": "schleife"}
+        Z, _Zm, S = zuschauen.analyse(ffmpeg, rr, fakereact.cam_vf(640, 360))
+        cuts = sorted(round((int(c) + 1) / zuschauen.A_FPS, 2) for c in S["cuts"])
+        if not any(abs(c - 4.0) < 0.1 for c in cuts) or not any(abs(c - 8.0) < 0.1 for c in cuts):
+            raise RuntimeError(f"Schnitte nicht erkannt: {cuts}")
+        lags = {int(b) - int(a) for a, b in zip(S["pa"], S["pb"])}
+        if not any(abs(L - 4 * zuschauen.A_FPS) <= 2 for L in lags):
+            raise RuntimeError(f"Kopie nicht erkannt (Abstaende {sorted(lags)[:8]})")
+        # sauberer echter Teil: endet er bei 7 s, faengt er nach dem Schnitt bei 4 s an (davor waere es doppelt)
+        st = zuschauen.sauber_bis(S, 0.0, 7.0)
+        if not 4.0 <= st <= 4.5:
+            raise RuntimeError(f"sauberer Teil ab {st}")
+        # ganze Zeit nur zugucken: kein Stueck ueber einen Schnitt
+        lib = [{"id": "g", "path": cam, "name": "Schleife", "dur": 12.0, "w": 640, "h": 360, "stars": 3,
+                "fake": {"art": "traurig", "ganz": True, "ruhig": [[0.2, 11.8]], "vorlauf": 0.2, "einsatz": 11.8,
+                         "ende": 11.9, "nach": 11.9, "ton": "mute"}}]
+        reacts = fakereact.reactions(lib)
+        meme = os.path.join(work, "fake meme.mp4")
+        seg = fakereact.choose({"path": meme, "at": 3.0, "dur": 10.0}, reacts, "traurig", pick_id="g")
+        for a, b in seg["parts"]:
+            lo, hi = min(a, b), max(a, b)
+            if any(lo + 0.02 < c < hi - 0.02 for c in cuts):
+                raise RuntimeError(f"Stueck {a:.2f}-{b:.2f} geht ueber einen Schnitt ({cuts})")
+        return f"Schnitte {cuts}, Kopie im Abstand 4 s, {len(seg['parts'])} Stuecke ohne Schnitt"
+    step("Facecams: Schnitte und Schleifen erkennen", facecam_struktur)
 
     log("ENDE")
     return 0

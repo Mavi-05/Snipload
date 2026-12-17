@@ -260,28 +260,33 @@ def traurig(reacts, dur, used=(), seed=None, pick_id=None):
     return out
 
 
-TEMPO_MIN = 0.78        # so viel langsamer darf seine Facecam laufen, wenn sie fuer einen langen traurigen Clip nicht reicht
+TEMPO_MIN = 0.8         # so viel langsamer darf seine Facecam laufen, wenn sie fuer einen langen traurigen Clip nicht reicht
 
 
-def tempo(r, d):
-    """Reicht die Aufnahme (er guckt die ganze Zeit nur zu) nicht fuer d Sekunden, laeuft sie etwas langsamer - das sieht
-    man bei einem ruhigen Gesicht nicht, eine Wiederholung schon. 1.0 = normal."""
+def tempo(r, d, ff=None):
+    """Er guckt die ganze Zeit nur zu ("ganz"): reicht die laengste saubere Strecke seiner Aufnahme (ohne Sprung-Schnitt,
+    ohne Doppeltes) knapp nicht fuer d Sekunden, laeuft sie etwas langsamer - dann ist alles echt, am Stueck. Das sieht
+    man bei einem ruhigen Gesicht nicht, eine Wiederholung oder einen Uebergang schon. Reicht auch das nicht, so viel
+    langsamer, dass weniger zusammengesetzt werden muss. 1.0 = normal."""
     if not r.get("ganz") or d <= 0:
         return 1.0
-    have = float(r.get("ruhe_vor") or 0.0) - 1.0       # etwas Luft fuer die Uebergaenge
-    return 1.0 if have >= d else round(max(TEMPO_MIN, have / d), 3)
+    have, longest = float(r.get("ruhe_vor") or 0.0), 0.0
+    if ff:
+        try:
+            have, longest = zuschauen.material(ff, r, cam_vf(r["w"], r["h"]))
+        except Exception:  # noqa - ohne Analyse wie frueher
+            pass
+    if longest >= d - 0.05:
+        return 1.0
+    if longest >= TEMPO_MIN * d:
+        return round(longest / d - 0.005, 3)          # gerade so langsam, dass alles echt am Stueck laeuft
+    t = have / 1.3 / d
+    return 1.0 if t >= 1.0 else round(max(TEMPO_MIN, t), 3)
 
 
 def stelle(r, need, seed=None):
-    """Bei "ganz" (er guckt die ganze Aufnahme lang nur zu): ist sie laenger als noetig, nicht immer dasselbe Stueck vom
-    Ende nehmen, sondern eine zufaellige Stelle darin - so sehen mehrere Shorts mit derselben Facecam nicht gleich aus."""
-    if not r.get("ganz"):
-        return r
-    room = r["einsatz"] - r.get("vorlauf", 0.0) - need - 0.5
-    if room < 0.5:
-        return r
-    ein = r["einsatz"] - random.Random(seed).uniform(0.0, room)
-    return dict(r, einsatz=round(ein, 3), ende=round(ein + 0.3, 3), nach=round(ein + 0.3, 3))
+    """(alt) Stelle in einer "ganz"-Aufnahme - sucht jetzt zuschauen.plan_track selbst aus (nur saubere Strecken)."""
+    return r
 
 
 JUMP_OK = zuschauen.JUMP_OK     # Uebergaenge bis hier sieht man kaum (Einheit: so viel bewegt er sich in 1 s von selbst)
@@ -334,10 +339,10 @@ def choose(meme, reacts, art, used=(), seed=None, pick_id=None, tries=6, cancell
 
     def planned(r):
         s = plan(meme, r)
-        s["tempo"] = tempo(r, s["d"])
-        r = stelle(r, s["d"] * s["tempo"], f"{seed}{r['id']}")
-        trk = zuschauen.plan_track(ff, r, s["t_on"] * s["tempo"], s["d"] * s["tempo"], cam_vf(r["w"], r["h"]))
-        for key in ("parts", "jumps", "missing", "reuse", "pad_pre"):
+        s["tempo"] = tempo(r, s["d"], ff)
+        trk = zuschauen.plan_track(ff, r, s["t_on"] * s["tempo"], s["d"] * s["tempo"], cam_vf(r["w"], r["h"]),
+                                   seed=f"{seed}{r['id']}")
+        for key in ("parts", "jumps", "missing", "reuse", "pad_pre", "xf"):
             s[key] = trk.get(key, 0.0)
         s["quality"] = quality(s, mdur)
         return s
@@ -424,13 +429,13 @@ def render(segs, out_path, progress=None, cancelled=None, allow_hw=True, band=BA
             vf_cam = cam_vf(r["w"], r["h"])
             try:
                 if not s.get("parts"):                      # noch nicht geplant (choose plant schon)
-                    s["tempo"] = tempo(r, s["d"])
+                    s["tempo"] = tempo(r, s["d"], ff)
                     trk = zuschauen.plan_track(ff, r, s["t_on"] * s["tempo"], s["d"] * s["tempo"], vf_cam)
-                    for key in ("parts", "jumps", "missing", "reuse", "pad_pre"):
+                    for key in ("parts", "jumps", "missing", "reuse", "pad_pre", "xf"):
                         s[key] = trk.get(key, 0.0)
                 cams[k] = os.path.join(tmp, f"s{k}_cam.mkv")
                 zuschauen.write_track(ff, r["path"], s["parts"], cams[k], vf_cam, W, CAM_H, FPS, jumpscare.INTER,
-                                      cancelled)
+                                      cancelled, xf=s.get("xf") or None)
             except zuschauen.TexturError as ex:
                 if cancelled and cancelled():
                     raise FakeError("abgebrochen")
