@@ -508,7 +508,28 @@ def run(out_path):
         if '"ohne_titel": true' not in src2 or '"name": "Hitting every sports ball"' not in src2 or "titel.enabled = false" not in src2:
             raise RuntimeError("Auftrag ohne Titel")
         os.remove(job2["skript"])
-        return f"{v[0]} | {len(src)} Zeichen Skript, ohne Titel geht"
+        # Titel im schwarzen Balken: grosse Schrift, Balken eng drumherum; lange Titel zweizeilig; passt in einen
+        # vorhandenen Balken (anderer Titel nach dem Schneiden)
+        from . import titelmass
+        l1 = titelmass.layout("This one still hurts...")
+        l2 = titelmass.layout("When your friends don't play anymore...")
+        l3 = titelmass.layout("When your friends don't play anymore...", band_h=l1["band_h"])
+        if len(l1["zeilen"]) != 1 or not (88 <= l1["groesse"] <= 100) or not (100 <= l1["band_h"] <= 140):
+            raise RuntimeError(f"Titel eine Zeile: {l1}")
+        if len(l2["zeilen"]) != 2 or l2["groesse"] < 80 or l2["band_h"] <= l1["band_h"]:
+            raise RuntimeError(f"Titel zwei Zeilen: {l2}")
+        if l3["band_h"] != l1["band_h"] or titelmass.hoehe(len(l3["zeilen"]), l3["groesse"]) > l1["band_h"] + 1:
+            raise RuntimeError(f"Titel im vorhandenen Balken: {l3}")
+        if abs(titelmass.breite("This one still hurts...", 65) - 656) > 8:          # so breit misst After Effects
+            raise RuntimeError(f"Titelbreite: {titelmass.breite('This one still hurts...', 65):.0f}")
+        job3 = aefertig.auftrag(vid, "This one still hurts...", exe, start=lambda e, a: seen.append(a),
+                                band=[616, 616 + l1["band_h"]])
+        src3 = open(job3["skript"], encoding="utf-8").read()
+        if '"zeilen": ["This one still hurts..."]' not in src3 or "imBalken(" not in src3:
+            raise RuntimeError("Auftrag mit Balken")
+        os.remove(job3["skript"])
+        return (f"{v[0]} | {len(src)} Zeichen Skript, ohne Titel geht | Balken {l1['band_h']} px, Schrift "
+                f"{l1['groesse']}, lang: {len(l2['zeilen'])} Zeilen")
     step("After Effects: Titel und Auftrag", ae_fertig)
 
     def meme_text():
@@ -599,7 +620,7 @@ def run(out_path):
             raise RuntimeError(f"Ergebnis: {p}")
         if seg.get("missing", 0) > 0.05 or len(seg.get("parts") or []) < 2:
             raise RuntimeError(f"Warten: {seg.get('parts')} fehlt {seg.get('missing')}")
-        # Aufbau wie in seinen Shorts: Facecam bis 616, dann 160 px schwarzer Balken (Titel), ab 776 der Clip
+        # Aufbau wie in seinen Shorts: Facecam bis 616, dann der schwarze Balken (Titel), darunter der Clip
         fr = subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-ss", "5", "-i", dst, "-frames:v", "1",
                              "-vf", "format=gray", "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True,
                             creationflags=NO_WINDOW, env=clean_env()).stdout

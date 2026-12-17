@@ -17,7 +17,7 @@ import uuid
 import webbrowser
 
 from . import (APP, aefertig, autoclips, captions, chat, editors, eigenclown, eigentext, facecam, facefind, fakereact, finish, i18n, jumpscare, memecut,
-               memes, pastshorts, search, suggestions, tools, updater, upscale)
+               memes, pastshorts, search, suggestions, titelmass, tools, updater, upscale)
 from .i18n import _
 from .jobs import Job, JobQueue
 from .server import ApiError
@@ -1575,9 +1575,14 @@ class Backend:
             auto = (self.cfg.get("ae_auto", True) if ae is None else bool(ae)) and self._ae_open()
             hi = 0.8 if auto else 1.0
             # normale Clips bekommen deinen Titel in einem schwarzen Balken (wie in deinen Shorts) - ausser du willst
-            # ohne Titel, dann auch ohne Balken
+            # ohne Titel, dann auch ohne Balken. Der Balken passt genau um den Titel (grosse Schrift, ein- oder
+            # zweizeilig), deshalb steht der Titel schon vor dem Schneiden fest
             ohne = any(self._ohne_titel(it, auto=False) for _c, it in items)
-            band_h = 0 if ohne else fakereact.BAND_H
+            traurig = all(it.get("art") == "traurig" for _c, it in items)
+            titles = aefertig.vorschlaege_normal([it.get("titel") for _c, it in items if it.get("titel")],
+                                                 self.cfg.get("ae_titles") or [],
+                                                 aefertig.TITEL_TRAURIG if traurig else None)
+            band_h = 0 if (ohne or not titles) else titelmass.band_hoehe(titles[0])
             t.set(0.43, _("Cutting the video …"))
             try:
                 res = fakereact.render(segs, out, lambda p, label=None: t.set(0.43 + (hi - 0.43) * p),
@@ -1593,10 +1598,6 @@ class Backend:
             self.save()
             if self.server:
                 self.server.allow(folder)
-            traurig = all(it.get("art") == "traurig" for _c, it in items)
-            titles = aefertig.vorschlaege_normal([it.get("titel") for _c, it in items if it.get("titel")],
-                                                 self.cfg.get("ae_titles") or [],
-                                                 aefertig.TITEL_TRAURIG if traurig else None)
             plain = self._plain_name(items)
             band = [fakereact.CAM_H, fakereact.CAM_H + band_h] if band_h else None   # dort sitzt der Titel, mittig
             ae_done, ae_error = None, None

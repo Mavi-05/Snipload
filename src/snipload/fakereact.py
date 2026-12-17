@@ -31,11 +31,12 @@ from . import finish, jumpscare, tools, zuschauen
 from .util import NO_WINDOW, clean_env
 
 W, H, FPS = jumpscare.W, jumpscare.H, jumpscare.FPS
-# Aufbau wie in deinen Shorts (gemessen an "is that a spectral arrow nuke"): Facecam 1080x616, darunter 160 px schwarzer
-# Balken mit dem Titel in der Mitte, ab 776 der Clip
+# Aufbau wie in deinen Shorts: Facecam 1080x616, darunter der schwarze Balken mit dem Titel genau in der Mitte (so
+# hoch wie der Titel es braucht: grosse Schrift, eng drumherum - titelmass.band_hoehe), darunter der Clip
 CAM_H = 616
 MEME_H = H - CAM_H      # 1304: Balken + Clip
-BAND_H = 160            # schwarzer Balken zwischen Facecam und Clip - dort sitzt dein Titel, mittig
+BAND_H = 120            # schwarzer Balken zwischen Facecam und Clip - dort sitzt dein Titel, mittig (passt sich
+#                         beim Schneiden dem Titel an: titelmass.band_hoehe, eine Zeile meist 100-140 px)
 DELAY = 0.30            # so lange nach dem Hoehepunkt faengt seine Reaktion an
 VOICE_DB = -4.0         # sein Ausruf etwas leiser als der Clip
 ARTEN = ("staunen", "lachen", "grinsen", "schock", "fassungslos", "cringe", "aww", "traurig", "nachdenklich", "trocken")

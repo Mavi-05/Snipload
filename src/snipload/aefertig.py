@@ -22,6 +22,7 @@ import re
 import time
 import uuid
 
+from . import titelmass
 from .util import config_dir
 
 # Deine Jumpscare-Titel, beste zuerst (Aufrufe auf YouTube)
@@ -67,7 +68,7 @@ TIERE = [
 ]
 VORLAGE_KOMP = "he did nothing wrong"
 ORDNER_PROJEKT = "Snipload Shorts"
-MAX_BREITE = 960                                 # Titel hoechstens so breit (Pixel), sonst etwas kleinere Schrift
+MAX_BREITE = titelmass.BREITE                    # Titel hoechstens so breit (Pixel), sonst etwas kleinere Schrift
 
 
 class AeError(Exception):
@@ -150,15 +151,19 @@ def ordner():
 def skript(video, titel, name, ergebnis, vorlage_datei=None, vorlage_komp=None, ziel_ordner=None, rendern=True,
            band=None):
     """Das After-Effects-Skript fuer einen Auftrag (rendern=False: nur in der Vorlage oeffnen; titel leer: ohne Titel,
-    nur das Watermark; band = [oben, unten] in Pixeln bei 1920 Hoehe: dort steht der Titel, mittig)."""
+    nur das Watermark; band = [oben, unten] in Pixeln bei 1920 Hoehe: dort steht der Titel - so gross, wie er in den
+    Balken passt, ein- oder zweizeilig, genau mittig)."""
     if not re.match(r"^[A-Za-z]:[\\/]", str(video)):
         video = os.path.abspath(video)
+    band = [float(band[0]), float(band[1])] if band and len(band) == 2 and band[1] > band[0] else None
+    lay = titelmass.layout(titel, band_h=band[1] - band[0]) if (band and titel) else None
     args = {"video": str(video).replace("\\", "/"), "titel": titel or "", "ohne_titel": not titel, "name": name,
             "rendern": bool(rendern),
             "ergebnis": ergebnis.replace("\\", "/"), "vorlage_datei": (vorlage_datei or "").replace("\\", "/"),
             "vorlage_komp": vorlage_komp or VORLAGE_KOMP, "ziel_ordner": (ziel_ordner or "").replace("\\", "/"),
-            "projektordner": ORDNER_PROJEKT, "max_breite": MAX_BREITE,
-            "band": [float(band[0]), float(band[1])] if band and len(band) == 2 else None}
+            "projektordner": ORDNER_PROJEKT, "max_breite": MAX_BREITE, "band": band,
+            "zeilen": lay["zeilen"] if lay else None, "groesse": lay["groesse"] if lay else None,
+            "cap_k": titelmass.CAP_K, "pad_k": titelmass.PAD_K, "lead_k": titelmass.LEAD_K}
     return JSX.replace("__ARGS__", json.dumps(args, ensure_ascii=True))
 
 
@@ -272,19 +277,61 @@ JSX = r"""// Snipload: Short in deiner After-Effects-Vorlage fertig machen (Vide
         return null;
     }
     function q(s) { return '"' + String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"'; }
-    // Titel genau mittig in den schwarzen Balken (waagerecht und senkrecht) - wie in deinen Shorts
-    function mittig(L, c, t) {
+    // Titel im schwarzen Balken: so gross, wie er hineinpasst (Snipload hat Zeilen und Groesse schon ausgerechnet,
+    // hier wird genau nachgemessen), dann genau mittig - waagerecht nach der Breite, senkrecht von der Oberkante der
+    // Grossbuchstaben bis zur Grundlinie (Unterlaengen wie bei g/y zaehlen nicht, sonst saesse er zu hoch)
+    function imBalken(L, c, t) {
+        var st = L.property("Source Text");
+        var tr = L.property("ADBE Transform Group");
+        var pos = tr.property("ADBE Position"), anc = tr.property("ADBE Anchor Point"), sc = tr.property("ADBE Scale");
+        var sv = sc.value, sx = sv[0] / 100, sy = sv[1] / 100;
+        var f = c.height / 1920.0;
+        var b0 = A.band[0] * f, b1 = A.band[1] * f, bh = b1 - b0;
+        var maxw = A.max_breite * c.width / 1080.0;
+        function setz(text, size) {
+            var d = st.value;
+            d.text = text;
+            d.fontSize = size;
+            try { d.autoLeading = false; d.leading = size * A.lead_k; } catch (eL) {}
+            st.setValue(d);
+        }
+        setz("H", 100);                                     // Hoehe der Grossbuchstaben dieser Schrift messen
+        var rh = L.sourceRectAtTime(t, false);
+        var capK = (rh.top < 0 && rh.height > 20) ? -rh.top / 100 : A.cap_k;
+        var n = A.zeilen.length, text = A.zeilen.join("\r"), size = A.groesse * f, r = null, k, q, cap, need;
+        for (k = 0; k < 8; k++) {
+            setz(text, size);
+            r = L.sourceRectAtTime(t, false);
+            cap = capK * size;
+            need = (cap + (n - 1) * A.lead_k * size + 2 * A.pad_k * cap) * sy;
+            q = 1;
+            if (r.width * sx > maxw) q = Math.min(q, maxw / (r.width * sx));
+            if (need > bh + 0.5) q = Math.min(q, bh / need);
+            if (q >= 0.997) break;
+            size = Math.floor(size * q * 10) / 10;
+        }
+        // Zeilenabstand so messen, wie After Effects ihn setzt (Grundlinie der zweiten Zeile), dann der echte Text
+        var lead = A.lead_k * size;
+        if (n > 1) {
+            setz("H\rH", size);
+            var r2 = L.sourceRectAtTime(t, false);
+            if (r2.height > 0) lead = r2.top + r2.height;
+            setz(text, size);
+            r = L.sourceRectAtTime(t, false);
+        }
+        // senkrecht: von der Oberkante der Schrift (Grossbuchstaben/Oberlaengen) bis zur Grundlinie der letzten Zeile
+        // genau in die Mitte - Unterlaengen (g, y, p) haengen darunter, wie man es liest
         try {
-            var tr = L.property("ADBE Transform Group");
-            var pos = tr.property("ADBE Position"), anc = tr.property("ADBE Anchor Point"), sc = tr.property("ADBE Scale");
-            if (pos.dimensionsSeparated || pos.numKeys > 0 || L.parent) return;
-            var r = L.sourceRectAtTime(t, false), p = pos.value, a = anc.value, s = sc.value;
-            var cx = p[0] + (r.left + r.width / 2 - a[0]) * s[0] / 100;
-            var cy = p[1] + (r.top + r.height / 2 - a[1]) * s[1] / 100;
-            var f = c.height / 1920.0;
-            var dx = c.width / 2 - cx, dy = (A.band[0] + A.band[1]) / 2 * f - cy;
-            pos.setValue(p.length > 2 ? [p[0] + dx, p[1] + dy, p[2]] : [p[0] + dx, p[1] + dy]);
+            if (!(pos.dimensionsSeparated || pos.numKeys > 0 || L.parent)) {
+                var p = pos.value, a = anc.value;
+                var mitteL = (r.top + (n - 1) * lead) / 2;                // Mitte im Text (0 = Grundlinie 1. Zeile)
+                var cy = p[1] + (mitteL - a[1]) * sy;
+                var cx = p[0] + (r.left + r.width / 2 - a[0]) * sx;
+                var dx = c.width / 2 - cx, dy = (b0 + b1) / 2 - cy;
+                pos.setValue(p.length > 2 ? [p[0] + dx, p[1] + dy, p[2]] : [p[0] + dx, p[1] + dy]);
+            }
         } catch (eM) {}
+        return { breite: Math.round(r.width * sx), schrift: Math.round(size * 10) / 10 };
     }
     // Waechter fuer das Rendern im Hintergrund: laeuft jede Sekunde, meldet das Ende und beendet sich dann selbst
     function waechter(ziel, erg, key) {
@@ -352,21 +399,26 @@ JSX = r"""// Snipload: Short in deiner After-Effects-Vorlage fertig machen (Vide
         } else {
             if (titel.outPoint < laenge) titel.outPoint = c.duration;
             var st = titel.property("Source Text");
-            var td = st.value;
-            var groesse = td.fontSize;
-            td.text = A.titel;
-            st.setValue(td);
             var tz = Math.max(titel.inPoint, 0.5);
-            var r = titel.sourceRectAtTime(tz, false);
-            if (r.width > A.max_breite) {
-                td = st.value;
-                td.fontSize = Math.floor(groesse * A.max_breite / r.width);
+            if (A.band && A.zeilen && A.zeilen.length) {
+                var fit = imBalken(titel, c, tz);
+                breite = fit.breite;
+                schrift = fit.schrift;
+            } else {
+                var td = st.value;
+                var groesse = td.fontSize;
+                td.text = A.titel;
                 st.setValue(td);
-                r = titel.sourceRectAtTime(tz, false);
+                var r = titel.sourceRectAtTime(tz, false);
+                if (r.width > A.max_breite) {
+                    td = st.value;
+                    td.fontSize = Math.floor(groesse * A.max_breite / r.width);
+                    st.setValue(td);
+                    r = titel.sourceRectAtTime(tz, false);
+                }
+                breite = Math.round(r.width);
+                schrift = st.value.fontSize;
             }
-            breite = Math.round(r.width);
-            schrift = st.value.fontSize;
-            if (A.band) mittig(titel, c, tz);
         }
 
         if (!A.rendern) {
