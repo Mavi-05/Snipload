@@ -159,29 +159,30 @@ function Kit.buildFace(head, skin)
 	return g
 end
 
--- Ausdruecke: Augen, Brauen (Winkel links/rechts, Hoehe), Mund, Extras
+-- Ausdruecke: Augen, Brauen (Winkel links/rechts im Uhrzeigersinn, Hoehe), Mund, Extras.
+-- Brauen: links positiv / rechts negativ = innere Enden runter (boese); umgekehrt = innere Enden hoch (besorgt).
 local EXPR = {
 	calm = {eyes = "normal", brows = {0, 0, 0.27}, mouth = "Smile"},
 	happy = {eyes = "normal", brows = {-6, 6, 0.24}, mouth = "D"},
 	proud = {eyes = "arc", brows = {-8, 8, 0.23}, mouth = "Smile"},
 	laugh = {eyes = "arc", brows = {-8, 8, 0.23}, mouth = "D", blush = true},
-	nervous = {eyes = "small", brows = {14, -14, 0.25}, mouth = "Teeth", sweat = true},
-	fakesmile = {eyes = "arc", brows = {12, -12, 0.24}, mouth = "Teeth", sweat = true},
+	nervous = {eyes = "small", brows = {-14, 14, 0.25}, mouth = "Teeth", sweat = true},
+	fakesmile = {eyes = "arc", brows = {-12, 12, 0.24}, mouth = "Teeth", sweat = true},
 	shocked = {eyes = "wide", brows = {-4, 4, 0.18}, mouth = "O"},
-	scared = {eyes = "wide", brows = {16, -16, 0.2}, mouth = "Wavy", sweat = true},
-	panic = {eyes = "wide", brows = {18, -18, 0.19}, mouth = "Open", sweat = true},
-	suspicious = {eyes = "squint", brows = {-18, 4, 0.29}, mouth = "Flat"},
-	angry = {eyes = "normal", brows = {-22, 22, 0.29}, mouth = "Frown"},
-	sad = {eyes = "normal", brows = {18, -18, 0.26}, mouth = "Frown"},
-	cry = {eyes = "normal", brows = {20, -20, 0.25}, mouth = "Wavy", tears = true},
-	smug = {eyes = "squint", brows = {-4, 12, 0.25}, mouth = "Smirk"},
-	sly = {eyes = "squint", brows = {-14, -2, 0.27}, mouth = "Smirk"},
+	scared = {eyes = "wide", brows = {-16, 16, 0.2}, mouth = "Wavy", sweat = true},
+	panic = {eyes = "wide", brows = {-18, 18, 0.19}, mouth = "Open", sweat = true},
+	suspicious = {eyes = "squint", brows = {18, 4, 0.29}, mouth = "Flat"},
+	angry = {eyes = "normal", brows = {22, -22, 0.29}, mouth = "Frown"},
+	sad = {eyes = "normal", brows = {-18, 18, 0.26}, mouth = "Frown"},
+	cry = {eyes = "normal", brows = {-20, 20, 0.25}, mouth = "Wavy", tears = true},
+	smug = {eyes = "squint", brows = {6, -6, 0.25}, mouth = "Smirk"},
+	sly = {eyes = "squint", brows = {14, 2, 0.27}, mouth = "Smirk"},
 	excited = {eyes = "normal", brows = {-8, 8, 0.21}, mouth = "D", blush = true},
-	confused = {eyes = "normal", brows = {12, -2, 0.25}, mouth = "Wavy"},
+	confused = {eyes = "normal", brows = {-12, 2, 0.25}, mouth = "Wavy"},
 	blank = {eyes = "small", brows = {0, 0, 0.25}, mouth = "Flat"},
-	whisper = {eyes = "normal", brows = {10, -10, 0.25}, mouth = "O"},
-	strict = {eyes = "squint", brows = {-14, 14, 0.29}, mouth = "Flat"},
-	sheepish = {eyes = "normal", brows = {16, -16, 0.25}, mouth = "Teeth", blush = true},
+	whisper = {eyes = "normal", brows = {-10, 10, 0.25}, mouth = "O"},
+	strict = {eyes = "squint", brows = {14, -14, 0.29}, mouth = "Flat"},
+	sheepish = {eyes = "normal", brows = {-16, 16, 0.25}, mouth = "Teeth", blush = true},
 }
 Kit.EXPR = EXPR
 
