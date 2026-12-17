@@ -74,8 +74,10 @@ PICKS = {
     "other": [("FrS6cKLB1wg4WYgPa9GW", "Wyatt - Seasoned Mentor", True),                  # Nachfolger von Bill
               ("6WwXjDDEMyNmFG95zycZ", "Eldrin - Crisp British Baritone", True)],         # Nachfolger von George
 }
-TEMPOS = (1.0, 1.05, 1.1, 1.15, 1.2)
-TEMPO_DEFAULT = 1.1                     # Story-Shorts erzaehlen eher schnell
+TEMPOS = (1.0, 1.05, 1.1, 1.15, 1.2, 1.25)
+TEMPO_DEFAULT = "auto"                  # so schnell, dass es wie bei den grossen Story-Kanaelen klingt
+TARGET_WPS = 3.5                        # Woerter je Sekunde (die grossen Story-Shorts: 3,7-4,0)
+TEMPO_MAX = 1.25                        # schneller klingt es gepresst
 
 # --------------------------------------------------------------------------------------------- Stories
 # Zeilen: (Rolle, Text). [whispers] usw. sind Regieanweisungen fuer die Stimme (eleven_v3), sie stehen nicht im Bild.
@@ -86,10 +88,12 @@ STORIES = [
         "title": "I hid my report card in the freezer 🧊",
         "set": "kitchen",
         "lines": [
-            ("narrator", "I shoved my report card behind the frozen peas and slammed the freezer shut. "
-                         "When I turned around, Dad was standing right behind me."),
+            # Aufhaenger wie bei den grossen Story-Kanaelen: der erste Satz verspricht den Twist, verraet ihn aber nicht
+            ("narrator", "I hid my report card in the freezer, and somehow my dad ended up in more trouble than me."),
+            ("narrator", "I shoved it behind the frozen peas and slammed the freezer shut. When I turned around, "
+                         "Dad was standing right behind me."),
             ("dad", "What are you hiding?"),
-            ("narrator", "Nothing! I said that way too fast."),
+            ("narrator", "[nervous] Nothing! I said that way too fast."),
             ("narrator", "My report card had a giant red F in math, and Dad had one rule. One F, and my gaming PC "
                          "goes to the basement. For a month."),
             ("dad", "Good. Because tonight, I'm making my famous homemade ice cream."),
@@ -101,7 +105,7 @@ STORIES = [
             ("sister", "I want a popsicle!"),
             ("narrator", "She yanked the freezer open, and the corner of my report card was sticking out right "
                          "next to her face. She looked at it. She looked at me. Then she held out her hand."),
-            ("sister", "Five dollars."),
+            ("sister", "[mischievously] Five dollars."),
             ("narrator", "I paid her. My whole allowance. Gone. And then the front door opened."),
             ("mom", "Who wants to help me with the groceries?"),
             ("narrator", "She had three bags of frozen food, and the freezer was already full. So she started "
@@ -109,7 +113,7 @@ STORIES = [
             ("narrator", "[whispers] I couldn't breathe."),
             ("narrator", "She shook the bag, and a paper fell out. But it wasn't mine. It was yellow, wrinkled, "
                          "and really, really old."),
-            ("mom", "Math... F? Mark Miller... nineteen ninety-six?"),
+            ("mom", "Math... F? Mark Dawson... nineteen ninety-six?"),
             ("narrator", "Dad turned completely white."),
             ("dad", "I can explain."),
             ("mom", "You hid your report card in the freezer... for thirty years?"),
@@ -117,40 +121,46 @@ STORIES = [
                          "to his."),
             ("narrator", "Mom looked at the two F's. Then at us."),
             ("mom", "Both of you. Kitchen table. Fractions. Now."),
-            ("narrator", "And that's how I spent the whole night doing math with my dad. Honestly? He was worse "
-                         "at it than me."),
+            # Pointe mit Rueckgriff auf Papas Regel vom Anfang
+            ("narrator", "That night, Dad had to follow his own rule. One F, and the PC goes to the basement."),
+            ("narrator", "So now our PCs are down there together. And honestly? He's worse at fractions than me."),
         ],
         "shots": [
-            {"line": 0, "shot": "freezer_close", "do": "kid pushes the paper behind the peas, door shuts"},
-            {"line": 0, "at": 0.62, "shot": "ots_dad", "do": "kid turns around, dad right behind him"},
-            {"line": 1, "shot": "dad_close", "do": "dad, arms crossed, suspicious"},
-            {"line": 2, "shot": "kid_close", "do": "kid, nervous smile"},
-            {"line": 3, "shot": "insert_card", "do": "the report card, big red F in math"},
-            {"line": 3, "at": 0.55, "shot": "kid_close", "do": "kid gulps"},
-            {"line": 4, "shot": "dad_close", "do": "dad puts on a chef hat, proud"},
-            {"line": 5, "shot": "wide", "do": "dad reaches for the freezer, kid jumps in front of it"},
-            {"line": 6, "shot": "kid_close", "do": "kid, huge fake smile"},
-            {"line": 7, "shot": "wide", "do": "kid with the ice tray, kicks the freezer shut"},
-            {"line": 7, "at": 0.7, "shot": "door", "do": "little sister walks in"},
-            {"line": 8, "shot": "sister_close", "do": "sister, excited"},
-            {"line": 9, "shot": "freezer_open", "do": "freezer open, paper corner sticks out next to her face"},
-            {"line": 9, "at": 0.6, "shot": "kid_close", "do": "kid panics"},
-            {"line": 10, "shot": "sister_close", "do": "sister holds out her hand"},
-            {"line": 11, "shot": "insert_money", "do": "kid hands over the money"},
-            {"line": 11, "at": 0.7, "shot": "door", "do": "front door opens"},
-            {"line": 12, "shot": "mom_door", "do": "mom with grocery bags"},
-            {"line": 13, "shot": "freezer_wide", "do": "mom pulls food out of the freezer, it piles up"},
-            {"line": 14, "shot": "kid_close", "do": "kid frozen, sweating"},
-            {"line": 15, "shot": "insert_old_card", "do": "a yellow old paper falls out of the peas"},
-            {"line": 16, "shot": "mom_close", "do": "mom reads the paper, confused"},
-            {"line": 17, "shot": "dad_close", "do": "dad's face turns white"},
-            {"line": 18, "shot": "dad_close", "do": "dad, sheepish"},
-            {"line": 19, "shot": "mom_close", "do": "mom, unbelieving"},
-            {"line": 20, "shot": "kid_close", "do": "kid laughs"},
-            {"line": 20, "at": 0.5, "shot": "insert_two_cards", "do": "the kid's card slides out next to dad's"},
-            {"line": 21, "shot": "wide", "do": "mom looks at the two cards, then at both"},
-            {"line": 22, "shot": "mom_close", "do": "mom points at the table"},
-            {"line": 23, "shot": "table_night", "do": "night: kid and dad at the table doing math, dad confused"},
+            {"line": 0, "shot": "insert_card", "do": "the report card with the red F slides into the freezer"},
+            {"line": 0, "at": 0.55, "shot": "dad_close", "do": "dad, shocked, sweating (flash-forward)"},
+            {"line": 1, "shot": "freezer_close", "do": "kid pushes the paper behind the peas, door shuts"},
+            {"line": 1, "at": 0.62, "shot": "ots_dad", "do": "kid turns around, dad right behind him"},
+            {"line": 2, "shot": "dad_close", "do": "dad, arms crossed, suspicious"},
+            {"line": 3, "shot": "kid_close", "do": "kid, nervous smile"},
+            {"line": 4, "shot": "insert_card", "do": "the report card, big red F in math"},
+            {"line": 4, "at": 0.55, "shot": "kid_close", "do": "kid gulps"},
+            {"line": 5, "shot": "dad_close", "do": "dad puts on a chef hat, proud"},
+            {"line": 6, "shot": "wide", "do": "dad reaches for the freezer, kid jumps in front of it"},
+            {"line": 7, "shot": "kid_close", "do": "kid, huge fake smile"},
+            {"line": 8, "shot": "wide", "do": "kid with the ice tray, kicks the freezer shut"},
+            {"line": 8, "at": 0.7, "shot": "door", "do": "little sister walks in"},
+            {"line": 9, "shot": "sister_close", "do": "sister, excited"},
+            {"line": 10, "shot": "freezer_open", "do": "freezer open, paper corner sticks out next to her face"},
+            {"line": 10, "at": 0.6, "shot": "kid_close", "do": "kid panics"},
+            {"line": 11, "shot": "sister_close", "do": "sister holds out her hand"},
+            {"line": 12, "shot": "insert_money", "do": "kid hands over the money"},
+            {"line": 12, "at": 0.7, "shot": "door", "do": "front door opens"},
+            {"line": 13, "shot": "mom_door", "do": "mom with grocery bags"},
+            {"line": 14, "shot": "freezer_wide", "do": "mom pulls food out of the freezer, it piles up"},
+            {"line": 15, "shot": "kid_close", "do": "kid frozen, sweating"},
+            {"line": 16, "shot": "insert_old_card", "do": "a yellow old paper falls out of the peas"},
+            {"line": 17, "shot": "mom_close", "do": "mom reads the paper, confused"},
+            {"line": 18, "shot": "dad_close", "do": "dad's face turns white"},
+            {"line": 19, "shot": "dad_close", "do": "dad, sheepish"},
+            {"line": 20, "shot": "mom_close", "do": "mom, unbelieving"},
+            {"line": 21, "shot": "kid_close", "do": "kid laughs"},
+            {"line": 21, "at": 0.5, "shot": "insert_two_cards", "do": "the kid's card slides out next to dad's"},
+            {"line": 22, "shot": "wide", "do": "mom looks at the two cards, then at both"},
+            {"line": 23, "shot": "mom_close", "do": "mom points at the table"},
+            {"line": 24, "shot": "table_night", "do": "night: kid and dad at the kitchen table with math homework"},
+            {"line": 24, "at": 0.5, "shot": "basement_stairs", "do": "dad carries his PC down the basement stairs, sad"},
+            {"line": 25, "shot": "basement_pcs", "do": "two PCs side by side in the basement"},
+            {"line": 25, "at": 0.55, "shot": "table_night", "do": "dad stares at a fraction, kid shakes his head"},
         ],
     },
 ]
@@ -606,11 +616,24 @@ def make_voice(cfg, sid, key, cast, progress=None, cancelled=None, tempo=None):
 
 
 def _tempo_ok(tempo):
+    """"auto" oder ein Faktor zwischen 0,85 und 1,3."""
+    if tempo is None or str(tempo).strip().lower() == "auto":
+        return "auto"
     try:
         t = float(tempo)
     except (TypeError, ValueError):
-        t = TEMPO_DEFAULT
+        return "auto"
     return round(min(1.3, max(0.85, t)), 3)
+
+
+def _auto_tempo(words):
+    """Faktor, mit dem die Stimme auf TARGET_WPS kommt (nie langsamer als gesprochen, hoechstens TEMPO_MAX)."""
+    if len(words) < 3:
+        return 1.0
+    span = float(words[-1]["t1"]) - float(words[0]["t0"])
+    if span <= 0.5:
+        return 1.0
+    return round(min(TEMPO_MAX, max(1.0, TARGET_WPS / (len(words) / span))), 3)
 
 
 def _atempo(src, dst, tempo):
@@ -640,12 +663,15 @@ def set_tempo(cfg, sid, tempo):
         shutil.copyfile(wpath, wraw)
     with open(wraw, encoding="utf-8") as f:
         words = json.load(f)
+    auto = tempo == "auto"
+    if auto:
+        tempo = _auto_tempo(words)
     _atempo(raw, voice, tempo)
     out = [dict(w, t0=round(w["t0"] / tempo, 3), t1=round(w["t1"] / tempo, 3)) for w in words]
     with open(wpath, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False)
     with open(os.path.join(d, "tempo.json"), "w", encoding="utf-8") as f:
-        json.dump({"tempo": tempo}, f)
+        json.dump({"tempo": tempo, "auto": auto}, f)
     return tempo
 
 
@@ -683,9 +709,12 @@ def sample(cfg, key, role, vid, tempo=None):
     d = os.path.join(base_dir(cfg), "_proben")
     os.makedirs(d, exist_ok=True)
     raw = os.path.join(d, f"{role}_{vid}_{h}.mp3")
-    out = os.path.join(d, f"{role}_{vid}_{h}_x{tempo:.2f}.mp3")
-    if os.path.isfile(out):
-        return out
+    wfile = raw + ".json"
+    if tempo == "auto" and os.path.isfile(raw) and os.path.isfile(wfile):
+        with open(wfile, encoding="utf-8") as f:
+            tempo = _auto_tempo(json.load(f))
+    if tempo != "auto" and os.path.isfile(os.path.join(d, f"{role}_{vid}_{h}_x{tempo:.2f}.mp3")):
+        return os.path.join(d, f"{role}_{vid}_{h}_x{tempo:.2f}.mp3")
     if not os.path.isfile(raw):
         def once():
             try:
@@ -713,7 +742,18 @@ def sample(cfg, key, role, vid, tempo=None):
             raise StoryError("ElevenLabs: no audio")
         with open(raw, "wb") as f:
             f.write(audio)
-    _atempo(raw, out, tempo)
+        chars, t0, t1 = _alignment(res)
+        with open(wfile, "w", encoding="utf-8") as f:
+            json.dump(words_from_chars(chars, t0, t1), f)
+    if tempo == "auto":
+        try:
+            with open(wfile, encoding="utf-8") as f:
+                tempo = _auto_tempo(json.load(f))
+        except Exception:
+            tempo = 1.0
+    out = os.path.join(d, f"{role}_{vid}_{h}_x{tempo:.2f}.mp3")
+    if not os.path.isfile(out):
+        _atempo(raw, out, tempo)
     return out
 
 

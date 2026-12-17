@@ -97,9 +97,9 @@ function castBox() {
       cur ? play : null, cur ? probe : null), { hint: r.desc });
   });
   const fmtX = x => { try { return new Intl.NumberFormat(S.lang, { minimumFractionDigits: 1, maximumFractionDigits: 2 }).format(x) + '×'; } catch (_) { return x + '×'; } };
-  const tempos = (V.data.tempos || [1, 1.05, 1.1, 1.15, 1.2]).map(x => [x, fmtX(x)]);
-  const tempo = Row(t('Speed'), Select(tempos, V.data.tempo || 1.1, v => api('story_tempo', { tempo: v })
-    .then(r => { V.data.tempo = r.tempo; V.data.stories = r.stories; paint(); }).catch(e => toast(e.message, 'error')), { style: { maxWidth: '120px' } }),
+  const tempos = [['auto', t('Decide automatically')], ...(V.data.tempos || [1, 1.05, 1.1, 1.15, 1.2, 1.25]).map(x => [x, fmtX(x)])];
+  const tempo = Row(t('Speed'), Select(tempos, V.data.tempo || 'auto', v => api('story_tempo', { tempo: v })
+    .then(r => { V.data.tempo = r.tempo; V.data.stories = r.stories; paint(); }).catch(e => toast(e.message, 'error')), { style: { maxWidth: '220px' } }),
     { hint: t('Changing the speed costs no credits.') });
   return Sec(t('Voices from ElevenLabs'),
     h('p.hint', { style: { marginBottom: '6px' } }, t('Each role keeps its voice in every story. Voices you add to your ElevenLabs account show up here too.'), ' ',

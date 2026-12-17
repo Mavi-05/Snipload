@@ -7,6 +7,7 @@ ein 9:16-Streifen herausgeschnitten, "focus" 0..1 sagt wo, Standard Mitte).
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -20,10 +21,31 @@ TAIL = 0.6            # nach dem letzten Wort steht das Bild noch so lange
 LEAD = 0.06           # Schnitt so viel vor dem ersten Wort der Zeile (wirkt im Takt)
 SKIP = 0.25           # so viel vom Anfang jeder Aufnahme weglassen (Roblox braucht einen Moment)
 
-# Untertitel wie bei den grossen Story-Shorts: immer ein Wort, weiss, dicker dunkler Rand, kurz aufpoppen
-STYLE = dict(captions.DEFAULT_STYLE, preset="story", font="Montserrat ExtraBold", size=6.2, color="#ffffff",
-             hl_mode="none", outline=11.0, outline_color="#000000", shadow=4.0, uppercase=False, pos=70.0,
+# Untertitel wie bei den grossen Story-Shorts: ein Wort (kurze Woerter paarweise), weiss, fett, weicher Schatten,
+# eher klein, bei etwa drei Vierteln der Hoehe
+STYLE = dict(captions.DEFAULT_STYLE, preset="story", font="Montserrat ExtraBold", size=4.6, color="#ffffff",
+             hl_mode="none", outline=7.0, outline_color="#000000", shadow=9.0, uppercase=False, pos=74.0,
              words=1, lines=1, anim="pop", word_pop=False)
+PAIR_MAX = 8          # zwei kurze Woerter zusammen ("I was", "in my", "a giant"), wenn zusammen hoechstens so lang
+
+
+def caption_words(words):
+    """Woerter fuer die Untertitel: kurze Woerter mit dem naechsten zusammen (nie ueber ein Satzende)."""
+    out, i = [], 0
+    while i < len(words):
+        w = dict(words[i])
+        if i + 1 < len(words):
+            n = words[i + 1]
+            a, b = w["w"], n["w"]
+            short = len(a.strip(".,!?\"'")) <= 3
+            if (short and len(a) + 1 + len(b) <= PAIR_MAX and not re.search(r"[.!?…:]$", a)
+                    and w.get("line") == n.get("line") and n["t0"] - w["t1"] < 0.25):
+                out.append({"w": a + " " + b, "t0": w["t0"], "t1": n["t1"]})
+                i += 2
+                continue
+        out.append({"w": w["w"], "t0": w["t0"], "t1": w["t1"]})
+        i += 1
+    return out
 
 
 class CutError(Exception):
@@ -119,7 +141,7 @@ def cut(cfg, sid, progress=None, cancelled=None, placeholders=False, allow_hw=No
         prog(0.03, _("Putting the story together …"))
         ass = os.path.join(tmp, "caps.ass")
         with open(ass, "w", encoding="utf-8") as f:
-            f.write(captions.build_ass([{"w": w["w"], "t0": w["t0"], "t1": w["t1"]} for w in words], STYLE, W, H))
+            f.write(captions.build_ass(caption_words(words), STYLE, W, H))
         args, flt = [], []
         shots = story.get("shots") or []
         for n, (k, t0, t1) in enumerate(tl):
