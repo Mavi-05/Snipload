@@ -303,6 +303,8 @@ def quality(s, mdur=None):
     w_again = zuschauen.PP_REUSE_W if s.get("pingpong") else zuschauen.REUSE_W
     pen = 6.0 * short + 6.0 * miss + w_again * again + sum(zuschauen.jump_cost(j) for j in jumps) \
         + 0.35 * sum(1 for j in jumps if j > 0)
+    if s.get("pingpong") and s.get("pp_len"):
+        pen += zuschauen.pp_passes(sum(abs(b - a) for a, b in s.get("parts") or []), float(s["pp_len"]))
     clean = short <= 0.1 and miss <= 0.05 and again <= 0.5 and all(j <= JUMP_OK for j in jumps)
     return (0 if clean else 1, round(pen, 2))
 
@@ -344,7 +346,7 @@ def choose(meme, reacts, art, used=(), seed=None, pick_id=None, tries=10, cancel
         s["tempo"] = tempo(r, s["d"], ff)
         trk = zuschauen.plan_track(ff, r, s["t_on"] * s["tempo"], s["d"] * s["tempo"], cam_vf(r["w"], r["h"]),
                                    seed=f"{seed}{r['id']}")
-        for key in ("parts", "jumps", "missing", "reuse", "pad_pre", "xf", "pingpong"):
+        for key in ("parts", "jumps", "missing", "reuse", "pad_pre", "xf", "pingpong", "pp_len"):
             s[key] = trk.get(key, 0.0)
         s["quality"] = quality(s, mdur)
         return s

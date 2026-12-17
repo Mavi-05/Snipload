@@ -61,7 +61,16 @@ PP_MINRUN = 3.5       # Vor-und-Zurueck (nur ruhiges Material): so lange laeuft 
 PP_MIN_PATH = 3.0     # ... und so lang muss der ruhige Weg sein - sonst faellt das Umdrehen auf
 PP_REUSE_W = 0.35     # so viel zaehlt eine Sekunde, die rueckwaerts/nochmal laeuft (ruhig, ohne Ruck - sieht man kaum)
 PP_TURN_GAP = 1.2     # so weit (s) weg von einem Uebergang im Weg wird umgedreht
+PP_PASS_W = 1.2       # je Durchgang ueber den ruhigen Weg (ab dem zweiten): ein kurzer Weg zehnmal faellt eher auf als ein
+                      # langer mit ein paar weichen Uebergaengen
 CACHE_VER = 4
+
+
+def pp_passes(total, path_len):
+    """Strafe fuer Vor und Zurueck: wie oft der ruhige Weg (path_len s) fuer total s durchlaufen wird, ab dem zweiten Mal"""
+    if not path_len or path_len <= 0:
+        return 0.0
+    return PP_PASS_W * max(0.0, total / path_len - 2.0)
 
 
 class TexturError(Exception):
@@ -971,9 +980,9 @@ def _plan_pp(T, S, first, d, seed):
     parts, jumps, xf = _pp_parts(path, pj, runs)
     total = sum(abs(y - x) for x, y in parts)
     res = {"parts": parts, "jumps": [j for j in jumps], "xf": xf, "missing": round(max(0.0, d - total), 2),
-           "reuse": round(max(0.0, total - Lp), 2), "pad_pre": 0.0, "pingpong": True}
+           "reuse": round(max(0.0, total - Lp), 2), "pad_pre": 0.0, "pingpong": True, "pp_len": round(Lp, 2)}
     score = round(6.0 * res["missing"] + PP_REUSE_W * res["reuse"] + sum(jump_cost(j) for j in jumps)
-                  + 0.35 * sum(1 for j in jumps if j > 0), 3)
+                  + 0.35 * sum(1 for j in jumps if j > 0) + pp_passes(total, Lp), 3)
     return score, res
 
 
@@ -1018,9 +1027,9 @@ def _plan_pp_end(T, S, x, need_s, seed, block=None):
     xf.append(_xf([pj[-1]])[0])
     total = sum(abs(y - x0) for x0, y in parts)
     res = {"parts": parts, "jumps": jumps, "xf": xf, "missing": round(max(0.0, need_s - total), 2),
-           "reuse": round(max(0.0, total - Lp), 2), "pingpong": True}
+           "reuse": round(max(0.0, total - Lp), 2), "pingpong": True, "pp_len": round(Lp, 2)}
     score = round(6.0 * res["missing"] + PP_REUSE_W * res["reuse"] + sum(jump_cost(j) for j in jumps)
-                  + 0.35 * sum(1 for j in jumps if j > 0), 3)
+                  + 0.35 * sum(1 for j in jumps if j > 0) + pp_passes(total, Lp), 3)
     return score, res
 
 
