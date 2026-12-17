@@ -73,19 +73,38 @@ function castBox() {
         Btn(t('Try again'), { sm: true, icon: 'refresh-cw', onclick: () => { V.voices = null; paint(); loadVoices(true); } }),
         disconnectBtn()));
   }
-  const opts = vo.voices.map(v => [v.id, v.desc ? `${v.name} – ${v.desc}` : v.name]);
+  const all = vo.voices || [];
   const rows = usedRoles().map(role => {
     const r = (V.data.roles || {})[role] || { label: role };
     const cur = (V.data.cast || {})[role] || '';
-    const voice = vo.voices.find(v => v.id === cur);
-    const play = Btn('', { sm: true, kind: 'ghost', icon: 'play', tip: t('Listen to this voice'), onclick: () => preview(voice && voice.preview) });
+    // erst die Vorschlaege fuer diese Rolle (der erste = meine Wahl), dann die anderen Vorschlaege, dann das Konto
+    const mine = all.filter(v => (v.pick || []).includes(role));
+    const more = all.filter(v => (v.pick || []).length && !(v.pick || []).includes(role));
+    const acct = all.filter(v => !(v.pick || []).length);
+    const label = (v, star) => (v.inf ? '∞ ' : '') + v.name + (star ? ' ★' : '') + (v.desc ? ` – ${v.desc}` : '');
+    const opts = [...mine.map((v, i) => [v.id, label(v, i === 0)]), ...more.map(v => [v.id, label(v)]), ...acct.map(v => [v.id, label(v)])];
+    if (cur && !opts.some(o => o[0] === cur)) opts.push([cur, cur]);
+    const play = Btn('', { sm: true, kind: 'ghost', icon: 'play', tip: t('Listen to this voice'),
+      onclick: e => busy(e.currentTarget, async () => {
+        try { const x = await api('story_preview', { voice: cur }); preview(x.url); } catch (err) { toast(err.message, 'error'); }
+      }) });
+    const probe = Btn(t('Try it'), { sm: true, kind: 'ghost', icon: 'audio-lines', tip: t("Hear this role's first line in this voice"),
+      onclick: e => busy(e.currentTarget, async () => {
+        try { const x = await api('story_sample', { role, voice: cur }); preview(x.url); } catch (err) { toast(err.message, 'error'); }
+      }) });
     return Row(r.label, h('div.hstack', { style: { gap: '6px', minWidth: '0' } },
-      Select(opts, cur, v => api('story_cast', { role, voice: v }).then(c => { V.data.cast = c; }).catch(e => toast(e.message, 'error')), { style: { maxWidth: '340px' } }),
-      voice && voice.preview ? play : null), { hint: r.desc });
+      Select(opts, cur, v => api('story_cast', { role, voice: v }).then(c => { V.data.cast = c; paint(); }).catch(e => toast(e.message, 'error')), { style: { maxWidth: '340px' } }),
+      cur ? play : null, cur ? probe : null), { hint: r.desc });
   });
+  const fmtX = x => { try { return new Intl.NumberFormat(S.lang, { minimumFractionDigits: 1, maximumFractionDigits: 2 }).format(x) + '×'; } catch (_) { return x + '×'; } };
+  const tempos = (V.data.tempos || [1, 1.05, 1.1, 1.15, 1.2]).map(x => [x, fmtX(x)]);
+  const tempo = Row(t('Speed'), Select(tempos, V.data.tempo || 1.1, v => api('story_tempo', { tempo: v })
+    .then(r => { V.data.tempo = r.tempo; V.data.stories = r.stories; paint(); }).catch(e => toast(e.message, 'error')), { style: { maxWidth: '120px' } }),
+    { hint: t('Changing the speed costs no credits.') });
   return Sec(t('Voices from ElevenLabs'),
-    h('p.hint', { style: { marginBottom: '6px' } }, t('Each role keeps its voice in every story. Voices you add to your ElevenLabs account show up here too.')),
-    rows,
+    h('p.hint', { style: { marginBottom: '6px' } }, t('Each role keeps its voice in every story. Voices you add to your ElevenLabs account show up here too.'), ' ',
+      t('Voices with ∞ come from ElevenLabs itself and stay available for good.')),
+    rows, tempo,
     h('div.hstack', { style: { marginTop: '10px', gap: '8px' } },
       Btn(t('Reload voices'), { sm: true, kind: 'ghost', icon: 'refresh-cw', onclick: () => { V.voices = null; paint(); loadVoices(true); } }),
       disconnectBtn()));
@@ -123,6 +142,8 @@ function storyCard(st) {
       icon: 'audio-lines', kind: s.voice ? 'ghost' : undefined, sm: true,
       onclick: () => makeVoice(st) }),
     s.voice ? Btn(V.playing === st.id ? t('Stop') : t('Listen'), { sm: true, kind: 'ghost', icon: V.playing === st.id ? 'pause' : 'play', onclick: () => listen(st) }) : null,
+    !task && s.voice && s.clips ? Btn(s.video ? t('Make the video again') : t('Make the video'), {
+      icon: 'clapperboard', kind: s.video ? 'ghost' : undefined, sm: true, onclick: () => makeVideo(st) }) : null,
     Btn(V.open.has(st.id) ? t('Hide the script') : t('Show the script'), { sm: true, kind: 'ghost', icon: 'file-text', onclick: () => { if (V.open.has(st.id)) V.open.delete(st.id); else V.open.add(st.id); paint(); } }),
     Btn('', { sm: true, kind: 'ghost', icon: 'folder-open', tip: t('Open the folder'), onclick: () => api('story_open', { id: st.id }).catch(e => toast(e.message, 'error')) }),
     s.video ? Btn(t('Show the video'), { sm: true, kind: 'ghost', icon: 'film', onclick: () => api('open_file', { path: s.video }).catch(e => toast(e.message, 'error')) }) : null);
@@ -150,6 +171,22 @@ async function makeVoice(st) {
       if (S.page === 'stories') paint();
     }, handle);
     toast(t('The voice is ready ({s}).', { s: secs(r && r.seconds) }), 'success');
+  } catch (e) { toast(e.message, 'error'); }
+  finally { delete V.tasks[st.id]; load(); }
+}
+
+async function makeVideo(st) {
+  const handle = {};
+  V.tasks[st.id] = { label: t('Putting the story together …'), progress: 0, handle };
+  paint();
+  try {
+    await runTask('story_cut', { id: st.id }, d => {
+      const x = V.tasks[st.id];
+      if (!x) return;
+      x.label = d.label || x.label; x.progress = d.progress || 0;
+      if (S.page === 'stories') paint();
+    }, handle);
+    toast(t('The video is ready.'), 'success');
   } catch (e) { toast(e.message, 'error'); }
   finally { delete V.tasks[st.id]; load(); }
 }

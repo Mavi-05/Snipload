@@ -20,6 +20,7 @@ import shutil
 import subprocess
 import tempfile
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from .i18n import _
@@ -31,18 +32,50 @@ MODEL_TTS = "eleven_multilingual_v2"    # Ersatz: Zeile fuer Zeile
 DIALOG_MAX = 1900                       # Zeichen je Dialog-Anfrage (ElevenLabs empfiehlt hoechstens 2000)
 LINE_GAP = 0.18                         # Pause zwischen zwei Zeilen beim Ersatzweg (Sekunden)
 
-# Rollen: Anzeigename, wer das ist, welche Stimmen von ElevenLabs gut passen (Namen der fertigen Stimmen)
+# Rollen: Anzeigename, wer das ist
 ROLES = {
-    "narrator": ("Narrator", "the kid who tells the story (about 12)", ["Will", "Liam", "Charlie", "Chris"]),
-    "dad": ("Dad", "the dad", ["Eric", "Brian", "Chris", "Roger", "Bill"]),
-    "mom": ("Mom", "the mom", ["Jessica", "Sarah", "Laura", "Matilda"]),
-    "sister": ("Little sister", "a little girl (about 7)", ["Gigi", "Lily", "Laura", "Aria"]),
-    "brother": ("Little brother", "a little boy (about 7)", ["Liam", "Will", "Charlie"]),
-    "friend": ("Best friend", "the narrator's best friend", ["Charlie", "Liam", "Will"]),
-    "teacher": ("Teacher", "a teacher", ["Alice", "Matilda", "George", "Daniel"]),
-    "grandma": ("Grandma", "the grandma", ["Matilda", "Alice", "Laura"]),
-    "other": ("Someone else", "any other character", ["George", "Daniel", "Callum"]),
+    "narrator": ("Narrator", "the kid who tells the story (about 12)"),
+    "dad": ("Dad", "the dad"),
+    "mom": ("Mom", "the mom"),
+    "sister": ("Little sister", "a little girl (about 7)"),
+    "brother": ("Little brother", "a little boy (about 7)"),
+    "friend": ("Best friend", "the narrator's best friend"),
+    "teacher": ("Teacher", "a teacher"),
+    "grandma": ("Grandma", "the grandma"),
+    "other": ("Someone else", "any other character"),
 }
+
+# Stimmen-Vorschlaege je Rolle (erste = Standard). Die alten Standardstimmen (Liam, Chris ...) laufen am 31.12.2026
+# aus und neue Konten haben sie gar nicht mehr. "inf" = Infinity-Stimme (ElevenLabs selbst, aus lizenzierten
+# Aufnahmen, bleibt fuer immer in der Bibliothek) - wichtig, damit der Kanal immer gleich klingt. Die anderen sind
+# Stimmen aus der Community-Bibliothek, die ihr Besitzer irgendwann zurueckziehen kann.
+#   (voice_id, Name in der Bibliothek, inf)
+PICKS = {
+    "narrator": [("ktkP7Nsj67dw2zcplQYt", "Lawrence - Bright and Informative", True),     # Nachfolger von Liam
+                 ("7QN34D2r3hCNwbOYIeK0", "Warren - Effortless and Cool", True),          # Nachfolger von Will
+                 ("AaOhDHYJ1XLZk74lXhdE", "Caleb - Trusted Guide", True),                 # Nachfolger von Chris
+                 ("hxPRa8HUuKYsm1kiWDEi", "Jake - Informative and Energetic", False),
+                 ("UGTtbzgh3HObxRjWaSpr", "Brian - Energetic, Lively, Storytelling", False)],
+    "dad": [("l7kNoIfnJKPg7779LI2t", "Eddie - Natural and Helpful", True),                # Nachfolger von Eric
+            ("gOupLcAkjEnguROwi4oS", "Darian - Warm Grounded Storyteller", True),         # Nachfolger von Roger
+            ("8dEUmyPMdDdK91vboYih", "Sawyer - Midnight Storyteller", True)],             # Nachfolger von Brian
+    "mom": [("QtY3JBOUKEB5xzrRfOKc", "Maisie - Friendly Casual Neighbor", True),          # Nachfolger von Matilda
+            ("OZ0L6eISlOejga3XjDFt", "Talia - Warm Soft Guide", True)],                   # Nachfolger von Sarah
+    "sister": [("g7LVvkPWALzPxOQbF6OE", "Jade - Upbeat and Natural", True),               # Nachfolger von Jessica
+               ("dvbL7qkNGZY1IqPGZAjM", "Elowen - Upbeat Modern Narrator", True)],        # Nachfolger von River
+    "brother": [("7QN34D2r3hCNwbOYIeK0", "Warren - Effortless and Cool", True),
+                ("hxPRa8HUuKYsm1kiWDEi", "Jake - Informative and Energetic", False)],
+    "friend": [("7QN34D2r3hCNwbOYIeK0", "Warren - Effortless and Cool", True),
+               ("AaOhDHYJ1XLZk74lXhdE", "Caleb - Trusted Guide", True)],
+    "teacher": [("fnYMz3F5gMEDGMWcH1ex", "Finley - Articulate Anchor", True),             # Nachfolger von Daniel
+                ("BFd5oBc2DDna33pSi4Gf", "Alicia - Polished Global Anchor", True)],       # Nachfolger von Alice
+    "grandma": [("22N9cF8z0o7y23njdyaY", "Florence - Atmospheric Storyteller", True),     # Nachfolger von Lily
+                ("QtY3JBOUKEB5xzrRfOKc", "Maisie - Friendly Casual Neighbor", True)],
+    "other": [("FrS6cKLB1wg4WYgPa9GW", "Wyatt - Seasoned Mentor", True),                  # Nachfolger von Bill
+              ("6WwXjDDEMyNmFG95zycZ", "Eldrin - Crisp British Baritone", True)],         # Nachfolger von George
+}
+TEMPOS = (1.0, 1.05, 1.1, 1.15, 1.2)
+TEMPO_DEFAULT = 1.1                     # Story-Shorts erzaehlen eher schnell
 
 # --------------------------------------------------------------------------------------------- Stories
 # Zeilen: (Rolle, Text). [whispers] usw. sind Regieanweisungen fuer die Stimme (eleven_v3), sie stehen nicht im Bild.
@@ -202,6 +235,7 @@ def status(cfg, story):
             dur = None
     vf = os.path.join(d, "voice.mp3")
     return {"folder": d, "voice": os.path.isfile(vf) and os.path.isfile(words), "voice_file": vf,
+            "tempo": story_tempo(cfg, story["id"]),
             "voice_s": dur, "clips": n_clips, "shots": len(story.get("shots") or []),
             "video": video if os.path.isfile(video) else None}
 
@@ -288,6 +322,10 @@ def _call(method, path, key, body=None, query=None, timeout=180):
             detail = (d.get("message") or d.get("status") or "") if isinstance(d, dict) else str(d or "")
         except Exception:
             detail = msg[:200]
+        low = (detail + " " + msg[:400]).lower()
+        if any(w in low for w in ("free tier", "free users", "free_users", "paid plan", "subscription", "upgrade")) \
+                and "quota" not in low and "credits" not in low:
+            raise StoryFatal(_("These voices only work through the API with a paid ElevenLabs plan (Starter is enough)."))
         if e.code == 401:
             raise StoryFatal(_("ElevenLabs doesn't accept the key. Copy it again from elevenlabs.io and save it."))
         if e.code in (402, 429) or "quota" in detail.lower() or "credits" in detail.lower():
@@ -310,27 +348,90 @@ def voices(key):
     return [v for v in out if v["id"]]
 
 
-def default_cast(vlist, have=None):
-    """Je Rolle eine passende Stimme (nach Namen), ohne zweimal dieselbe; have: schon gewaehlte bleiben."""
-    have = dict(have or {})
-    ids = {v["id"] for v in vlist}
-    used = {v for v in have.values() if v in ids}
-    by_name = {}
-    for v in vlist:
-        by_name.setdefault(v["name"].split(" ")[0].split("-")[0].strip().lower(), v["id"])
+def picks_flat():
+    """Alle Vorschlaege einmal: id -> {"name", "inf", "roles"}."""
     out = {}
-    for role, (_lab, _d, wish) in ROLES.items():
-        if have.get(role) in ids:
+    for role, lst in PICKS.items():
+        for vid, name, inf in lst:
+            e = out.setdefault(vid, {"name": name, "inf": inf, "roles": []})
+            e["roles"].append(role)
+    return out
+
+
+_lib = {}                               # voice_id -> {"owner", "preview"} aus der Bibliothek (pro Programmstart)
+
+
+def library_info(key, ids=None):
+    """Vorschau-Ton und Besitzer der vorgeschlagenen Stimmen aus der ElevenLabs-Bibliothek (nur lesen)."""
+    want = picks_flat()
+    for vid, e in want.items():
+        if (ids and vid not in ids) or vid in _lib:
+            continue
+        q = e["name"].split(" - ")[0]
+        try:
+            res = _call("GET", "/v1/shared-voices", key, query={"search": urllib.parse.quote(q), "page_size": 50},
+                        timeout=30)
+        except StoryFatal:
+            raise
+        except StoryError:
+            continue
+        for v in res.get("voices") or []:
+            if v.get("voice_id") in want and v["voice_id"] not in _lib:
+                _lib[v["voice_id"]] = {"owner": v.get("public_owner_id"), "preview": v.get("preview_url")}
+    return {vid: _lib.get(vid) or {} for vid in want}
+
+
+def options(vlist, lib=None):
+    """Auswahl fuer die Rollen: erst die Vorschlaege (mit inf-Zeichen), dann die Stimmen im Konto."""
+    lib = lib or {}
+    have = {v["id"]: v for v in vlist}
+    out = []
+    for vid, e in picks_flat().items():
+        v = have.get(vid) or {}
+        out.append({"id": vid, "name": e["name"], "inf": e["inf"], "pick": e["roles"],
+                    "preview": (lib.get(vid) or {}).get("preview") or v.get("preview"), "desc": v.get("desc", "")})
+    for v in vlist:
+        if v["id"] not in picks_flat():
+            out.append(dict(v, inf=False, pick=[]))
+    return out
+
+
+def default_cast(vlist, have=None):
+    """Je Rolle eine Stimme: schon gewaehlte bleiben (wenn es sie noch gibt), sonst der erste freie Vorschlag."""
+    have = dict(have or {})
+    ok = {v["id"] for v in vlist} | set(picks_flat())
+    used = {v for v in have.values() if v in ok}
+    out = {}
+    for role in ROLES:
+        if have.get(role) in ok:
             out[role] = have[role]
             continue
-        pick = next((by_name[w.lower()] for w in wish if by_name.get(w.lower()) and by_name[w.lower()] not in used),
-                    None)
+        pick = next((vid for vid, _n, _i in PICKS.get(role, []) if vid not in used), None)
+        if not pick and PICKS.get(role):
+            pick = PICKS[role][0][0]
         if not pick:
-            pick = next((v["id"] for v in vlist if v["id"] not in used), vlist[0]["id"] if vlist else None)
+            pick = next((v["id"] for v in vlist if v["id"] not in used), None)
         if pick:
             out[role] = pick
             used.add(pick)
     return out
+
+
+def add_to_account(key, vid):
+    """Vorgeschlagene Bibliotheksstimme ins eigene Konto holen (nur wenn ElevenLabs sie sonst nicht findet)."""
+    e = picks_flat().get(vid)
+    if not e:
+        return False
+    info = library_info(key, {vid}).get(vid) or {}
+    if not info.get("owner"):
+        return False
+    try:
+        _call("POST", f"/v1/voices/add/{info['owner']}/{vid}", key, {"new_name": e["name"]}, timeout=30)
+        return True
+    except StoryFatal:
+        raise
+    except StoryError:
+        return False
 
 
 def _chunks(inputs):
@@ -442,8 +543,26 @@ def _duration(path):
     return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3)) if m else 0.0
 
 
-def make_voice(cfg, sid, key, cast, progress=None, cancelled=None):
-    """Stimme fuer die ganze Story -> voice.mp3, timing.json, words.json im Story-Ordner. -> Zusammenfassung"""
+def _not_found(err):
+    t = str(err).lower()
+    return "voice_not_found" in t or "not found" in t or "404" in t or "does not exist" in t
+
+
+def _speak(inputs, key, tmp, progress, cancelled):
+    """Ganze Story ueber text-to-dialogue, sonst Zeile fuer Zeile. -> parts, words, segs, raw, how"""
+    try:
+        return (*_by_dialogue(inputs, key, tmp, progress, cancelled), "dialogue")
+    except StoryFatal:
+        raise
+    except StoryError:
+        if cancelled and cancelled():
+            raise
+        return (*_by_lines(inputs, key, tmp, progress, cancelled), "lines")
+
+
+def make_voice(cfg, sid, key, cast, progress=None, cancelled=None, tempo=None):
+    """Stimme fuer die ganze Story -> voice_raw.mp3 + words_raw.json (so wie ElevenLabs spricht), daraus im
+    eingestellten Tempo voice.mp3 + words.json; timing.json mit allem, was ElevenLabs zurueckgibt."""
     story = get(sid)
     d = story_dir(cfg, sid, make=True)
     inputs = []
@@ -455,32 +574,147 @@ def make_voice(cfg, sid, key, cast, progress=None, cancelled=None):
     tmp = tempfile.mkdtemp(prefix="snip_story_")
     try:
         try:
-            parts, words, segs, raw = _by_dialogue(inputs, key, tmp, progress, cancelled)
-            how = "dialogue"
+            parts, words, segs, raw, how = _speak(inputs, key, tmp, progress, cancelled)
         except StoryFatal:
             raise
-        except StoryError:
-            if cancelled and cancelled():
+        except StoryError as e:
+            # Bibliotheksstimme, die ElevenLabs ohne "Zu meinen Stimmen" nicht findet: einmal holen, noch mal
+            if cancelled and cancelled() or not _not_found(e):
                 raise
-            parts, words, segs, raw = _by_lines(inputs, key, tmp, progress, cancelled)
-            how = "lines"
-        out = os.path.join(d, "voice.mp3")
+            if not any([add_to_account(key, v) for v in sorted(set(it["voice_id"] for it in inputs))]):
+                raise
+            parts, words, segs, raw, how = _speak(inputs, key, tmp, progress, cancelled)
+        out = os.path.join(d, "voice_raw.mp3")
         if len(parts) == 1 and not parts[0][1]:
             shutil.copyfile(parts[0][0], out)
         else:
             _concat_mp3([p for p, _g in parts], out, [g for _p, g in parts])
-        with open(os.path.join(d, "words.json"), "w", encoding="utf-8") as f:
+        with open(os.path.join(d, "words_raw.json"), "w", encoding="utf-8") as f:
             json.dump(words, f, ensure_ascii=False)
         with open(os.path.join(d, "timing.json"), "w", encoding="utf-8") as f:
             json.dump({"how": how, "model": MODEL_DIALOG if how == "dialogue" else MODEL_TTS, "cast": cast,
                        "lines": [{"who": w, "text": t} for w, t in story["lines"]], "segments": segs,
                        "raw": raw}, f, ensure_ascii=False)
-        dur = _duration(out)
+        tempo = set_tempo(cfg, sid, tempo if tempo is not None else cfg.get("story_tempo", TEMPO_DEFAULT))
+        dur = _duration(os.path.join(d, "voice.mp3"))
         if progress:
             progress(1.0, _("Voice ready"))
-        return {"folder": d, "voice": out, "seconds": round(dur, 1), "words": len(words), "how": how}
+        return {"folder": d, "voice": os.path.join(d, "voice.mp3"), "seconds": round(dur, 1), "words": len(words),
+                "how": how, "tempo": tempo}
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _tempo_ok(tempo):
+    try:
+        t = float(tempo)
+    except (TypeError, ValueError):
+        t = TEMPO_DEFAULT
+    return round(min(1.3, max(0.85, t)), 3)
+
+
+def _atempo(src, dst, tempo):
+    ff = _ffmpeg()
+    if not ff:
+        raise StoryError(_("ffmpeg is missing."))
+    part = dst + ".part.mp3"
+    af = ["-filter:a", f"atempo={tempo:.3f}"] if abs(tempo - 1.0) > 1e-3 else []
+    r = subprocess.run([ff, "-hide_banner", "-loglevel", "error", "-y", "-i", src, *af, "-c:a", "libmp3lame",
+                        "-b:a", "192k", "-f", "mp3", part], capture_output=True, text=True, creationflags=NO_WINDOW,
+                       env=clean_env())
+    if r.returncode != 0 or not os.path.isfile(part):
+        raise StoryError("ffmpeg: " + (r.stderr or "")[-300:])
+    os.replace(part, dst)
+
+
+def set_tempo(cfg, sid, tempo):
+    """voice.mp3 + words.json im Tempo neu aus voice_raw.mp3 + words_raw.json (kostet kein Guthaben). -> Tempo"""
+    tempo = _tempo_ok(tempo)
+    d = story_dir(cfg, sid)
+    raw, wraw = os.path.join(d, "voice_raw.mp3"), os.path.join(d, "words_raw.json")
+    voice, wpath = os.path.join(d, "voice.mp3"), os.path.join(d, "words.json")
+    if not (os.path.isfile(raw) and os.path.isfile(wraw)):
+        if not (os.path.isfile(voice) and os.path.isfile(wpath)):
+            return None
+        shutil.copyfile(voice, raw)                  # aeltere Stimme ohne Rohfassung: die bisherige ist die Rohfassung
+        shutil.copyfile(wpath, wraw)
+    with open(wraw, encoding="utf-8") as f:
+        words = json.load(f)
+    _atempo(raw, voice, tempo)
+    out = [dict(w, t0=round(w["t0"] / tempo, 3), t1=round(w["t1"] / tempo, 3)) for w in words]
+    with open(wpath, "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False)
+    with open(os.path.join(d, "tempo.json"), "w", encoding="utf-8") as f:
+        json.dump({"tempo": tempo}, f)
+    return tempo
+
+
+def story_tempo(cfg, sid):
+    try:
+        with open(os.path.join(story_dir(cfg, sid), "tempo.json"), encoding="utf-8") as f:
+            return float(json.load(f)["tempo"])
+    except Exception:
+        return None
+
+
+def _first_sentence(text, limit=170):
+    t = text.strip()
+    m = re.search(r"^(.{20,%d}?[.!?])(\s|$)" % limit, t)
+    if m:
+        return m.group(1)
+    return t if len(t) <= limit else t[:limit].rsplit(" ", 1)[0] + " …"
+
+
+def sample_text(role):
+    """Probe-Satz fuer eine Rolle: ihr erster Satz in der ersten Story, in der sie vorkommt."""
+    for st in STORIES:
+        for who, text in st["lines"]:
+            if who == role:
+                return _first_sentence(text)
+    return "I couldn't believe what I was seeing. And that was only the beginning."
+
+
+def sample(cfg, key, role, vid, tempo=None):
+    """Probe: der erste Satz der Rolle in dieser Stimme, im eingestellten Tempo -> mp3 (wird gemerkt)."""
+    tempo = _tempo_ok(tempo if tempo is not None else cfg.get("story_tempo", TEMPO_DEFAULT))
+    text = sample_text(role)
+    import hashlib
+    h = hashlib.sha1(f"{vid}|{text}|{MODEL_DIALOG}".encode("utf-8")).hexdigest()[:10]
+    d = os.path.join(base_dir(cfg), "_proben")
+    os.makedirs(d, exist_ok=True)
+    raw = os.path.join(d, f"{role}_{vid}_{h}.mp3")
+    out = os.path.join(d, f"{role}_{vid}_{h}_x{tempo:.2f}.mp3")
+    if os.path.isfile(out):
+        return out
+    if not os.path.isfile(raw):
+        def once():
+            try:
+                return _call("POST", f"/v1/text-to-speech/{vid}/with-timestamps", key,
+                             {"text": text, "model_id": MODEL_DIALOG}, query={"output_format": "mp3_44100_128"},
+                             timeout=120)
+            except StoryFatal:
+                raise
+            except StoryError as e:
+                if _not_found(e):
+                    raise
+                return _call("POST", f"/v1/text-to-speech/{vid}/with-timestamps", key,
+                             {"text": spoken(text), "model_id": MODEL_TTS}, query={"output_format": "mp3_44100_128"},
+                             timeout=120)
+        try:
+            res = once()
+        except StoryFatal:
+            raise
+        except StoryError as e:
+            if not (_not_found(e) and add_to_account(key, vid)):
+                raise
+            res = once()
+        audio = base64.b64decode(res.get("audio_base64") or "")
+        if not audio:
+            raise StoryError("ElevenLabs: no audio")
+        with open(raw, "wb") as f:
+            f.write(audio)
+    _atempo(raw, out, tempo)
+    return out
 
 
 def _by_dialogue(inputs, key, tmp, progress, cancelled):

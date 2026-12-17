@@ -873,4 +873,16 @@ KEYS = [
     'Stories',  # 870
     'Saved in {folder}',  # 871
     'No stories yet',  # 872
+    'Make the voice first.',  # 873
+    'Roblox scenes missing: {list}',  # 874
+    'Putting the story together …',  # 875
+    'Rendering the video …',  # 876
+    'Make the video',  # 877
+    'Make the video again',  # 878
+    'The video is ready.',  # 879
+    'These voices only work through the API with a paid ElevenLabs plan (Starter is enough).',  # 880
+    'Try it',  # 881
+    "Hear this role's first line in this voice",  # 882
+    'Voices with ∞ come from ElevenLabs itself and stay available for good.',  # 883
+    'Changing the speed costs no credits.',  # 884
 ]

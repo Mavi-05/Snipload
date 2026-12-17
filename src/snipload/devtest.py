@@ -577,6 +577,41 @@ def run(out_path):
         return f"{len(words)} Woerter, {r['seconds']} s, Rollen {', '.join(stories.roles(st))}"
     step("Roblox-Stories: Stimme mit Wortzeiten", story_stimme)
 
+    def story_schnitt():
+        # Roblox-Story fertig schneiden: Szenen (hier Testbilder, quer wie aus Roblox) im Takt der Stimme,
+        # Hochformat 1080x1920, Untertitel eingebrannt, Ton = Stimme
+        import json
+        from . import stories, storycut
+        cfg = {"stories_dir": os.path.join(work, "stories")}
+        st = stories.STORIES[0]
+        d = stories.story_dir(cfg, st["id"], make=True)
+        if not os.path.isfile(os.path.join(d, "words.json")):
+            raise RuntimeError("erst die Stimme (Schritt davor)")
+        if len(storycut.missing(cfg, st["id"])) < len(st["shots"]) - 3:
+            raise RuntimeError(f"fehlende Szenen falsch gezaehlt: {storycut.missing(cfg, st['id'])}")
+        for k in range(len(st["shots"])):
+            p = os.path.join(d, "clips", f"shot_{k + 1:02d}.mp4")
+            subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+                            f"testsrc2=s=640x360:r=30:d={1.5 + (k % 3)}", "-c:v", "libx264", "-preset", "ultrafast",
+                            "-pix_fmt", "yuv420p", p], check=True, creationflags=NO_WINDOW, env=clean_env())
+        if storycut.missing(cfg, st["id"]):
+            raise RuntimeError("Szenen nicht gefunden")
+        out = storycut.cut(cfg, st["id"], allow_hw=False)
+        r = subprocess.run([tools.find_tool("ffprobe") or "ffprobe", "-v", "error", "-show_entries",
+                            "stream=codec_type,width,height:format=duration", "-of", "json", out],
+                           capture_output=True, text=True, creationflags=NO_WINDOW, env=clean_env())
+        info = json.loads(r.stdout or "{}")
+        vs = [x for x in info.get("streams", []) if x.get("codec_type") == "video"]
+        aus = [x for x in info.get("streams", []) if x.get("codec_type") == "audio"]
+        dur = float(info.get("format", {}).get("duration") or 0)
+        want = stories._duration(os.path.join(d, "voice.mp3")) + storycut.TAIL
+        if not vs or (vs[0]["width"], vs[0]["height"]) != (1080, 1920) or not aus or abs(dur - want) > 0.25:
+            raise RuntimeError(f"Video: {info}")
+        if not stories.status(cfg, st)["video"]:
+            raise RuntimeError("Stand: kein Video")
+        return f"{len(st['shots'])} Szenen, {dur:.1f} s, 1080x1920"
+    step("Roblox-Stories: Video schneiden", story_schnitt)
+
     def meme_text():
         # Meme mit eigenem Text oben (wie "Bowling Ball" bei Evans Clown-Videos) -> in After Effects ohne Titel
         import cv2

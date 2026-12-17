@@ -17,7 +17,7 @@ import uuid
 import webbrowser
 
 from . import (APP, aefertig, autoclips, captions, chat, editors, eigenclown, eigentext, facecam, facefind, fakereact, finish, i18n, jumpscare, memecut,
-               memes, pastshorts, search, stories, suggestions, titelmass, tools, updater, upscale)
+               memes, pastshorts, search, stories, storycut, suggestions, titelmass, tools, updater, upscale)
 from .i18n import _
 from .jobs import Job, JobQueue
 from .server import ApiError
@@ -1081,7 +1081,17 @@ class Backend:
         roles = {k: {"label": _(v[0]), "desc": v[1]} for k, v in stories.ROLES.items()}
         return {"stories": stories.listing(self.cfg), "key": bool(self._story_key()),
                 "cast": dict(self.cfg.get("story_cast") or {}), "folder": stories.base_dir(self.cfg),
-                "roles": roles}
+                "roles": roles, "tempo": self._story_tempo(), "tempos": list(stories.TEMPOS)}
+
+    def _story_tempo(self):
+        return stories._tempo_ok(self.cfg.get("story_tempo", stories.TEMPO_DEFAULT))
+
+    def _story_cast_for(self, vl):
+        cast = stories.default_cast(vl, self.cfg.get("story_cast"))
+        if cast != self.cfg.get("story_cast"):
+            self.cfg["story_cast"] = cast
+            self.save()
+        return cast
 
     def api_story_key(self, key=None):
         """ElevenLabs-Schluessel speichern (vorher pruefen: Stimmen abrufen); leer = entfernen."""
@@ -1096,28 +1106,23 @@ class Backend:
         except stories.StoryError as e:
             raise ApiError(str(e))
         stories.key_set(self.cfg, key)
-        self.cfg["story_cast"] = stories.default_cast(vl, self.cfg.get("story_cast"))
         self.save()
         self._story_voices = vl
-        return {"key": True, "voices": vl, "cast": self.cfg["story_cast"]}
+        return {"key": True, "voices": stories.options(vl), "cast": self._story_cast_for(vl)}
 
     def api_story_voices(self, fresh=False):
-        """Stimmen aus dem ElevenLabs-Konto + welche je Rolle gewaehlt ist."""
+        """Stimmen-Auswahl: Vorschlaege (Infinity-Stimmen von ElevenLabs) + Stimmen im Konto, und je Rolle die Wahl."""
         key = self._story_key()
         if not key:
             return {"key": False, "voices": [], "cast": {}}
         vl = getattr(self, "_story_voices", None)
-        if fresh or not vl:
+        if fresh or vl is None:
             try:
                 vl = stories.voices(key)
             except stories.StoryError as e:
                 raise ApiError(str(e))
             self._story_voices = vl
-        cast = stories.default_cast(vl, self.cfg.get("story_cast"))
-        if cast != self.cfg.get("story_cast"):
-            self.cfg["story_cast"] = cast
-            self.save()
-        return {"key": True, "voices": vl, "cast": cast}
+        return {"key": True, "voices": stories.options(vl), "cast": self._story_cast_for(vl)}
 
     def api_story_cast(self, role, voice):
         cast = dict(self.cfg.get("story_cast") or {})
@@ -1128,6 +1133,46 @@ class Backend:
         self.cfg["story_cast"] = cast
         self.save()
         return cast
+
+    def api_story_preview(self, voice):
+        """Hoerprobe von ElevenLabs fuer eine Stimme (aus dem Konto oder aus der Bibliothek) -> URL"""
+        key = self._story_key()
+        if not key:
+            raise ApiError(_("Connect ElevenLabs first."))
+        for v in getattr(self, "_story_voices", None) or []:
+            if v["id"] == voice and v.get("preview"):
+                return {"url": v["preview"]}
+        try:
+            info = stories.library_info(key, {voice}).get(voice) or {}
+        except stories.StoryError as e:
+            raise ApiError(str(e))
+        if not info.get("preview"):
+            raise ApiError(_("The preview couldn’t be played."))
+        return {"url": info["preview"]}
+
+    def api_story_sample(self, role, voice):
+        """Probe: der erste Satz dieser Rolle in dieser Stimme und im eingestellten Tempo -> Ton-URL"""
+        key = self._story_key()
+        if not key:
+            raise ApiError(_("Connect ElevenLabs first."))
+        try:
+            p = stories.sample(self.cfg, key, str(role), str(voice), self._story_tempo())
+        except stories.StoryError as e:
+            raise ApiError(str(e))
+        if self.server:
+            self.server.allow(os.path.dirname(p))
+        return {"url": self.media(p)}
+
+    def api_story_tempo(self, tempo):
+        """Tempo der Erzaehlung: gilt fuer alle Stories, fertige Stimmen werden gleich angepasst (ohne Guthaben)."""
+        self.cfg["story_tempo"] = stories._tempo_ok(tempo)
+        self.save()
+        for st in stories.STORIES:
+            try:
+                stories.set_tempo(self.cfg, st["id"], self.cfg["story_tempo"])
+            except stories.StoryError:
+                pass
+        return {"tempo": self.cfg["story_tempo"], "stories": stories.listing(self.cfg)}
 
     def api_story_voice(self, id):
         """Stimme fuer eine Story machen (ElevenLabs) -> Task."""
@@ -1147,10 +1192,29 @@ class Backend:
             t.set(0.02, _("ElevenLabs is speaking …"))
             try:
                 return stories.make_voice(self.cfg, id, key, cast, progress=lambda p, l=None: t.set(p, l),
-                                          cancelled=lambda: t.cancelled)
+                                          cancelled=lambda: t.cancelled, tempo=self._story_tempo())
             except stories.StoryError as e:
                 raise RuntimeError(str(e))
         return {"task": self.task("story_voice", run, _("ElevenLabs is speaking …"))}
+
+    def api_story_cut(self, id):
+        """Fertiges Video: Roblox-Szenen im Takt der Stimme, Untertitel Wort fuer Wort -> Task."""
+        try:
+            stories.get(id)
+            gone = storycut.missing(self.cfg, id)
+        except (stories.StoryError, storycut.CutError) as e:
+            raise ApiError(str(e))
+        if gone:
+            raise ApiError(_("Roblox scenes missing: {list}").format(list=", ".join(str(m) for m in gone)))
+
+        def run(t):
+            t.set(0.02, _("Putting the story together …"))
+            try:
+                out = storycut.cut(self.cfg, id, progress=lambda p, l=None: t.set(p, l), cancelled=lambda: t.cancelled)
+            except storycut.CutError as e:
+                raise RuntimeError(str(e))
+            return {"path": out}
+        return {"task": self.task("story_cut", run, _("Putting the story together …"))}
 
     def api_story_open(self, id=None):
         d = stories.story_dir(self.cfg, id, make=True) if id else stories.base_dir(self.cfg)
