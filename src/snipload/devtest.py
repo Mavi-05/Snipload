@@ -532,6 +532,51 @@ def run(out_path):
                 f"{l1['groesse']}, lang: {len(l2['zeilen'])} Zeilen")
     step("After Effects: Titel und Auftrag", ae_fertig)
 
+    def story_stimme():
+        # Roblox-Stories: Stimme fuer eine ganze Story (ElevenLabs hier nachgemacht) -> voice.mp3 + Woerter mit Zeiten
+        import base64 as b64
+        import json
+        from . import stories
+
+        def tone(sec, path):
+            subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+                            f"sine=frequency=440:duration={sec:.2f}", "-c:a", "libmp3lame", "-b:a", "128k", path],
+                           check=True, creationflags=NO_WINDOW, env=clean_env())
+            with open(path, "rb") as f:
+                return f.read()
+
+        def fake(method, path, key, body=None, query=None, timeout=180):
+            txt = "".join(it["text"] for it in body["inputs"])
+            segs, pos = [], 0
+            for i, it in enumerate(body["inputs"]):
+                segs.append({"voice_id": it["voice_id"], "start_time_seconds": pos * 0.04,
+                             "end_time_seconds": (pos + len(it["text"])) * 0.04, "character_start_index": pos,
+                             "character_end_index": pos + len(it["text"]), "dialogue_input_index": i})
+                pos += len(it["text"])
+            audio = tone(len(txt) * 0.04, os.path.join(work, "story_fake.mp3"))
+            return {"audio_base64": b64.b64encode(audio).decode(), "voice_segments": segs,
+                    "alignment": {"characters": list(txt), "character_start_times_seconds": [i * 0.04 for i in range(len(txt))],
+                                  "character_end_times_seconds": [(i + 1) * 0.04 for i in range(len(txt))]}}
+        real = stories._call
+        stories._call = fake
+        try:
+            cfg = {"stories_dir": os.path.join(work, "stories")}
+            st = stories.STORIES[0]
+            cast = {r: "v" + r for r in stories.roles(st)}
+            r = stories.make_voice(cfg, st["id"], "KEY", cast)
+        finally:
+            stories._call = real
+        with open(os.path.join(r["folder"], "words.json"), encoding="utf-8") as f:
+            words = json.load(f)
+        if r["how"] != "dialogue" or len(words) != stories.word_count(st) or not (r["seconds"] > 10):
+            raise RuntimeError(f"Stimme: {r}, {len(words)} Woerter")
+        if any("[" in w["w"] or "]" in w["w"] for w in words) or words[0]["line"] != 0 or words[-1]["line"] != len(st["lines"]) - 1:
+            raise RuntimeError("Woerter: " + json.dumps(words[:3]))
+        if not stories.status(cfg, st)["voice"]:
+            raise RuntimeError("Stand: keine Stimme")
+        return f"{len(words)} Woerter, {r['seconds']} s, Rollen {', '.join(stories.roles(st))}"
+    step("Roblox-Stories: Stimme mit Wortzeiten", story_stimme)
+
     def meme_text():
         # Meme mit eigenem Text oben (wie "Bowling Ball" bei Evans Clown-Videos) -> in After Effects ohne Titel
         import cv2

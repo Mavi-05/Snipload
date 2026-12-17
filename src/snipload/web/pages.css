@@ -266,3 +266,12 @@
 .sg-state.sg-bad { color: var(--bad); }
 .sg-vid .modal-body { display: grid; place-items: center; }
 .sg-video { max-height: 72vh; max-width: 100%; border-radius: var(--r-md); background: #000; }
+
+/* Roblox-Stories */
+.st-list { display: grid; gap: 12px; }
+.st-card { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--ink-2); min-width: 0; }
+.st-title { font-size: 15.5px; font-weight: 700; margin-bottom: 4px; }
+.st-script { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); display: grid; gap: 6px; max-height: 420px; overflow: auto; }
+.st-line { display: grid; grid-template-columns: 110px 1fr; gap: 10px; font-size: 13px; line-height: 1.45; }
+.st-who { color: var(--text-2); font-weight: 600; font-size: 12px; padding-top: 1px; }
+.st-text { color: var(--pearl); }

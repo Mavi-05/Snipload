@@ -6,6 +6,7 @@ import { initExports, initLibrary, initSettings } from './pages.js';
 import { initSuggest } from './suggest.js';
 import { initFacecams } from './facecams.js';
 import { initMemes } from './memes.js';
+import { initStories } from './stories.js';
 
 // ------------------------------------------------------------------ Navigation (links)
 const NAV = [
@@ -16,6 +17,7 @@ const NAV = [
   ['suggestions', 'sparkles', 'Suggestions'],
   ['memes', 'ghost', 'Memes'],
   ['facecams', 'scan-face', 'Facecams'],
+  ['stories', 'book-open', 'Roblox Stories'],
 ];
 let exportsBtn, updateBtn, suggestBtn;
 
@@ -248,6 +250,7 @@ async function start() {
   initSuggest();
   initFacecams();
   initMemes();
+  initStories();
   wireInput();
   go('home');
   connectEvents();

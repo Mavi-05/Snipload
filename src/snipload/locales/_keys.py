@@ -824,4 +824,53 @@ KEYS = [
     'Sad – he only watches',  # 821
     'Donut watches sadly the whole time – the clip runs to the end.',  # 822
     'Snipload {v} is ready – it installs itself when you close Snipload.',  # 823
+    'This story is gone.',  # 824
+    'Pick a voice for every role first.',  # 825
+    "ElevenLabs doesn't accept the key. Copy it again from elevenlabs.io and save it.",  # 826
+    'Your ElevenLabs credits are used up for this month.',  # 827
+    "ElevenLabs can't be reached. Check your internet connection.",  # 828
+    'ffmpeg is missing.',  # 829
+    'Voice ready',  # 830
+    'ElevenLabs is speaking … {n}/{total}',  # 831
+    'ElevenLabs is speaking …',  # 832
+    'Connect ElevenLabs first.',  # 833
+    'Narrator',  # 834
+    'Dad',  # 835
+    'Mom',  # 836
+    'Little sister',  # 837
+    'Little brother',  # 838
+    'Best friend',  # 839
+    'Teacher',  # 840
+    'Grandma',  # 841
+    'Someone else',  # 842
+    'Roblox Stories',  # 843
+    'Your own stories in the style of the big story shorts – voices from ElevenLabs, scenes filmed in Roblox, captions word by word.',  # 844
+    'The stories couldn’t be loaded',  # 845
+    'Paste your ElevenLabs API key',  # 846
+    'Connect',  # 847
+    'ElevenLabs is connected.',  # 848
+    'Voices from ElevenLabs',  # 849
+    'Snipload uses your ElevenLabs account for the narrator and every character. The key stays on this PC.',  # 850
+    'Where do I find my key?',  # 851
+    'Loading your voices …',  # 852
+    'Listen to this voice',  # 853
+    'Each role keeps its voice in every story. Voices you add to your ElevenLabs account show up here too.',  # 854
+    'Reload voices',  # 855
+    'Disconnect',  # 856
+    'The preview couldn’t be played.',  # 857
+    '{n} words',  # 858
+    'Voice ready · {s}',  # 859
+    'About {s}',  # 860
+    'Roblox scenes {n}/{total}',  # 861
+    'Video ready',  # 862
+    'Make the voice again',  # 863
+    'Make the voice',  # 864
+    'Listen',  # 865
+    'Hide the script',  # 866
+    'Show the script',  # 867
+    'Show the video',  # 868
+    'The voice is ready ({s}).',  # 869
+    'Stories',  # 870
+    'Saved in {folder}',  # 871
+    'No stories yet',  # 872
 ]

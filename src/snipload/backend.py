@@ -17,7 +17,7 @@ import uuid
 import webbrowser
 
 from . import (APP, aefertig, autoclips, captions, chat, editors, eigenclown, eigentext, facecam, facefind, fakereact, finish, i18n, jumpscare, memecut,
-               memes, pastshorts, search, suggestions, titelmass, tools, updater, upscale)
+               memes, pastshorts, search, stories, suggestions, titelmass, tools, updater, upscale)
 from .i18n import _
 from .jobs import Job, JobQueue
 from .server import ApiError
@@ -118,7 +118,8 @@ class Backend:
 
     def allowed_media(self, path):
         """Darf /media diese Datei liefern? (Ausgabeordner, Verlauf, Cache, Schriften)"""
-        roots = [self.cfg.get("folder"), config_dir(), tempfile.gettempdir(), self.cfg.get("autoclips_dir")]
+        roots = [self.cfg.get("folder"), config_dir(), tempfile.gettempdir(), self.cfg.get("autoclips_dir"),
+                 stories.base_dir(self.cfg)]
         roots += [os.path.dirname(h.get("file") or "") for h in self.cfg.get("history") or [] if h.get("file")]
         for r in roots:
             if not r:
@@ -1070,6 +1071,91 @@ class Backend:
                     it["jobs"].pop(kind, None)
                     if ok:
                         it["files"][kind] = j.file
+
+    # ================================================================ Roblox-Stories
+    def _story_key(self):
+        return stories.key_get(self.cfg)
+
+    def api_stories(self):
+        """Alle Stories mit Stand (Stimme, Aufnahmen, Video) + ob ElevenLabs verbunden ist."""
+        roles = {k: {"label": _(v[0]), "desc": v[1]} for k, v in stories.ROLES.items()}
+        return {"stories": stories.listing(self.cfg), "key": bool(self._story_key()),
+                "cast": dict(self.cfg.get("story_cast") or {}), "folder": stories.base_dir(self.cfg),
+                "roles": roles}
+
+    def api_story_key(self, key=None):
+        """ElevenLabs-Schluessel speichern (vorher pruefen: Stimmen abrufen); leer = entfernen."""
+        key = (key or "").strip()
+        if not key:
+            stories.key_set(self.cfg, None)
+            self.save()
+            self._story_voices = None
+            return {"key": False}
+        try:
+            vl = stories.voices(key)
+        except stories.StoryError as e:
+            raise ApiError(str(e))
+        stories.key_set(self.cfg, key)
+        self.cfg["story_cast"] = stories.default_cast(vl, self.cfg.get("story_cast"))
+        self.save()
+        self._story_voices = vl
+        return {"key": True, "voices": vl, "cast": self.cfg["story_cast"]}
+
+    def api_story_voices(self, fresh=False):
+        """Stimmen aus dem ElevenLabs-Konto + welche je Rolle gewaehlt ist."""
+        key = self._story_key()
+        if not key:
+            return {"key": False, "voices": [], "cast": {}}
+        vl = getattr(self, "_story_voices", None)
+        if fresh or not vl:
+            try:
+                vl = stories.voices(key)
+            except stories.StoryError as e:
+                raise ApiError(str(e))
+            self._story_voices = vl
+        cast = stories.default_cast(vl, self.cfg.get("story_cast"))
+        if cast != self.cfg.get("story_cast"):
+            self.cfg["story_cast"] = cast
+            self.save()
+        return {"key": True, "voices": vl, "cast": cast}
+
+    def api_story_cast(self, role, voice):
+        cast = dict(self.cfg.get("story_cast") or {})
+        if voice:
+            cast[str(role)] = str(voice)
+        else:
+            cast.pop(str(role), None)
+        self.cfg["story_cast"] = cast
+        self.save()
+        return cast
+
+    def api_story_voice(self, id):
+        """Stimme fuer eine Story machen (ElevenLabs) -> Task."""
+        key = self._story_key()
+        if not key:
+            raise ApiError(_("Connect ElevenLabs first."))
+        try:
+            story = stories.get(id)
+        except stories.StoryError as e:
+            raise ApiError(str(e))
+        cast = dict(self.cfg.get("story_cast") or {})
+        missing = [r for r in stories.roles(story) if not cast.get(r)]
+        if missing:
+            raise ApiError(_("Pick a voice for every role first."))
+
+        def run(t):
+            t.set(0.02, _("ElevenLabs is speaking …"))
+            try:
+                return stories.make_voice(self.cfg, id, key, cast, progress=lambda p, l=None: t.set(p, l),
+                                          cancelled=lambda: t.cancelled)
+            except stories.StoryError as e:
+                raise RuntimeError(str(e))
+        return {"task": self.task("story_voice", run, _("ElevenLabs is speaking …"))}
+
+    def api_story_open(self, id=None):
+        d = stories.story_dir(self.cfg, id, make=True) if id else stories.base_dir(self.cfg)
+        os.makedirs(d, exist_ok=True)
+        return self.api_open_file(d)
 
     def api_memes(self):
         """Alle Meme-Sammlungen mit Zustand (benutzt/ausgeblendet), geladenen Dateien und Vorschaubildern."""
