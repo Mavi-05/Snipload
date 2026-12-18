@@ -100,11 +100,16 @@ class Backend:
 
         def run():
             try:
-                t.result = fn(t)
+                res = fn(t)
+                if t.cancelled:
+                    return          # schon als abgebrochen gemeldet: ein spaetes Ergebnis zaehlt nicht mehr
+                t.result = res
                 t.status = "done"
                 t.progress = 1.0
             except Exception as ex:  # noqa
-                t.status = "cancelled" if t.cancelled else "error"
+                if t.cancelled:
+                    return
+                t.status = "error"
                 t.error = str(ex)
             t.emit()
         threading.Thread(target=run, daemon=True).start()
@@ -643,9 +648,15 @@ class Backend:
         return self.media(p)
 
     def api_task_cancel(self, id):
+        """Abbrechen wirkt sofort in der Oberflaeche. Die Arbeit selbst hoert beim naechsten Halt auf (eine laufende
+        Anfrage an einen Dienst kann nicht mittendrin gestoppt werden) - ihr Ergebnis wird dann verworfen."""
         t = self.tasks.get(id)
-        if t:
+        if t and not t.cancelled:
             t.cancelled = True
+            if t.status == "running":
+                t.status = "cancelled"
+                t.error = _("Cancelled")
+                t.emit()
         return True
 
     # ================================================================ Export

@@ -492,6 +492,8 @@ def _call(method, path, key, body=None, query=None, timeout=180):
               if isinstance(body, dict) else 0)
     what = f"{method} {path}" + (f" model={body.get('model_id')} chars={nchars}"
                                   if isinstance(body, dict) and body.get("model_id") else "")
+    if method == "POST":
+        _log(f"{what} -> gesendet")        # damit man sieht, worauf gewartet wird, falls die Antwort ausbleibt
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             out = json.loads(r.read().decode("utf-8"))
@@ -932,6 +934,8 @@ def make_voice(cfg, sid, key, cast, progress=None, cancelled=None, tempo=None):
             if not any([add_to_account(key, v) for v in sorted(set(it["voice_id"] for it in inputs))]):
                 raise
             parts, words, segs, raw, how = _speak(inputs, key, tmp, progress, cancelled)
+        if cancelled and cancelled():
+            raise StoryError(_("Cancelled"))      # abgebrochen: die bisherige Stimme bleibt unangetastet
         out = os.path.join(d, "voice_raw.mp3")
         if len(parts) == 1 and not parts[0][1]:
             shutil.copyfile(parts[0][0], out)

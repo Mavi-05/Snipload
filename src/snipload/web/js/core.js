@@ -77,7 +77,11 @@ function settleTask(d) {
 /** Startet eine lange Arbeit und wartet auf ihr Ergebnis. handle.cancel() bricht ab. */
 export async function runTask(name, args, onProgress, handle) {
   const { task } = await api(name, args);
-  if (handle) { handle.id = task; handle.cancel = () => api('task_cancel', { id: task }).catch(() => {}); }
+  if (handle) {
+    handle.id = task;
+    handle.cancel = () => api('task_cancel', { id: task }).catch(() => {});
+    if (handle.wantCancel) handle.cancel();       // Abbrechen wurde gedrueckt, bevor die Aufgabe angelegt war
+  }
   return new Promise((resolve, reject) => {
     taskWait.set(task, { resolve, reject, onProgress });
     const seen = taskSeen.get(task);

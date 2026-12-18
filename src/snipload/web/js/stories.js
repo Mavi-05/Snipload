@@ -199,7 +199,9 @@ function storyCard(st) {
     s.video ? Btn(t('Show the video'), { sm: true, kind: 'ghost', icon: 'film', onclick: () => api('open_file', { path: s.video }).catch(e => toast(e.message, 'error')) }) : null);
   const prog = task ? h('div.task-row', { style: { marginTop: '10px' } },
     h('div.hstack', h('span.task-label.grow', task.label || t('Starting…')),
-      Btn(t('Cancel'), { sm: true, kind: 'ghost', onclick: () => task.handle.cancel && task.handle.cancel() })),
+      Btn(t('Cancel'), { sm: true, kind: 'ghost', onclick: () => {
+        if (task.handle.cancel) task.handle.cancel(); else task.handle.wantCancel = true;
+      } })),
     h('div.progress', h('i', { style: { width: Math.round((task.progress || 0) * 100) + '%' } }))) : null;
   const script = V.open.has(st.id) ? h('div.st-script', st.lines.map(l => h('div.st-line',
     h('span.st-who', whoLabel(st, l.who)), h('span.st-text', l.text)))) : null;
@@ -222,7 +224,7 @@ async function makeVoice(st) {
       if (S.page === 'stories') paint();
     }, handle);
     toast(t('The voice is ready ({s}).', { s: secs(r && r.seconds) }), 'success');
-  } catch (e) { toast(e.message, 'error'); }
+  } catch (e) { if (!e.cancelled) toast(e.message, 'error'); }
   finally { delete V.tasks[st.id]; load(); }
 }
 
@@ -238,7 +240,7 @@ async function makeVideo(st) {
       if (S.page === 'stories') paint();
     }, handle);
     toast(t('The video is ready.'), 'success');
-  } catch (e) { toast(e.message, 'error'); }
+  } catch (e) { if (!e.cancelled) toast(e.message, 'error'); }
   finally { delete V.tasks[st.id]; load(); }
 }
 
