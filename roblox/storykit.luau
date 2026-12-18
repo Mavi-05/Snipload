@@ -555,6 +555,10 @@ local function cleanModel(model, name)
 	model:SetAttribute("Actor", name)
 end
 
+-- Nachbar (Grill-Story): gleicher Kopf-Typ wie die Hauptfigur ohne Brille, dunkler, kraeftig; Haare/Bart als Requisiten
+AVATARS.Neighbor = {head = 10725826963, skin = {196, 148, 108}, torso = {34, 34, 38}, pants = 855785499, scale = 1.2,
+	scales = {h = 1, w = 1.05, d = 1, head = 1, bt = 0.3, pr = 0.3}}
+
 local function buildAvatar(name, a)
 	local d = Instance.new("HumanoidDescription")
 	for k, v in pairs(R6BODY) do d[k] = v end
@@ -716,6 +720,23 @@ local POSES = {
 	look_down = {Neck = V(-30), Waist = V(-8)},
 	mug_down = {RightShoulder = V(-30, 40, -5), RightElbow = V(120), Neck = V(-30), Waist = V(-8)},
 	switch = {RightShoulder = V(60, 10, -10), RightElbow = V(60)},
+	-- Grill-Story
+	press_down = {RightShoulder = V(-30, 30, 10), RightElbow = V(90), Neck = V(-12)},
+	lean_fence = {RightShoulder = V(-15, 30, -25), RightElbow = V(105), LeftShoulder = V(-15, -30, 25), LeftElbow = V(105), Waist = V(-14)},
+	throw_back = {RightShoulder = V(45, -40, 20), RightElbow = V(150), Waist = V(6)},
+	throw_fwd = {RightShoulder = V(50, 0, -30), RightElbow = V(55), Waist = V(-10)},
+	calm_hands = {RightShoulder = V(-5, 20, -40), RightElbow = V(135), LeftShoulder = V(-5, -20, 40), LeftElbow = V(135)},
+	hold_arm = {LeftShoulder = V(5, -90, -10), LeftElbow = V(85), RightShoulder = V(-25, 20, 0), RightElbow = V(50), Waist = V(-10), Neck = V(-10)},
+	offer = {RightShoulder = V(10, 30, -15), RightElbow = V(90), LeftShoulder = V(10, -30, 15), LeftElbow = V(90)},
+	sit_grill = {RightHip = V(90), LeftHip = V(90), RightKnee = V(-90), LeftKnee = V(-6), _sit = 1, RightShoulder = V(-5, -10, -20), RightElbow = V(115)},
+	sit_calm = {RightHip = V(90), LeftHip = V(90), RightKnee = V(-90), LeftKnee = V(-6), _sit = 1, RightShoulder = V(-5, 20, -40), RightElbow = V(135), LeftShoulder = V(-5, -20, 40), LeftElbow = V(135)},
+	sit_hurt = {RightHip = V(90), LeftHip = V(90), RightKnee = V(-90), LeftKnee = V(-6), _sit = 1, LeftShoulder = V(5, -90, -10), LeftElbow = V(85), Waist = V(-12), Neck = V(-12)},
+	sit_grab = {RightHip = V(90), LeftHip = V(90), RightKnee = V(-90), LeftKnee = V(-6), _sit = 1, LeftShoulder = V(-5, -10, 0), LeftElbow = V(95)},
+	hold_out = {RightShoulder = V(-10, 0, -45), RightElbow = V(120)},
+	show_palm = {RightShoulder = V(5, -10, -20), RightElbow = V(150)},
+	press_side = {RightShoulder = V(0, 0, 45), RightElbow = V(0)},
+	hips = {RightShoulder = V(-35, 20, 10), RightElbow = V(65), LeftShoulder = V(-35, -20, -10), LeftElbow = V(65)},
+	drop_in = {RightShoulder = V(-20, 20, 0), RightElbow = V(120)},
 }
 Kit.POSES = POSES
 
@@ -1116,6 +1137,9 @@ local function camFor(spec)
 			local dir = CFrame.Angles(0, rad(side), 0) * fwd
 			if kind == "close" then
 				return H + dir * ((spec.dist or 3.7) * s) + Vector3.new(0, (spec.up or -0.05) * s, 0), H - Vector3.new(0, 0.6 * s, 0), spec.fov or 60, H
+			elseif kind == "face" then
+				-- Weitwinkel ganz nah am Gesicht (wie die Vorbilder): leicht von unten, Kopf und Schultern
+				return H + dir * ((spec.dist or 2.7) * s) + Vector3.new(0, (spec.up or -0.3) * s, 0), H - Vector3.new(0, 0.12 * s, 0), spec.fov or 82, H
 			elseif kind == "ecu" then
 				return H + dir * ((spec.dist or 2.4) * s), H - Vector3.new(0, 0.15 * s, 0), spec.fov or 50, H
 			elseif kind == "medium" then
@@ -1309,9 +1333,9 @@ local function runCue(c, t)
 		if c.hold ~= nil then
 			local hand = c.hand or "RightHand"
 			if c.hold == false or c.hold == "" then
-				State.holds[c.actor .. ":" .. hand] = nil
+				for k, h in pairs(State.holds) do if h.who == c.actor and h.hand == hand and not h.keep then State.holds[k] = nil end end
 			else
-				State.holds[c.actor .. ":" .. hand] = {who = c.actor, prop = c.hold, hand = hand, off = c.off, up = c.up}
+				State.holds[c.actor .. ":" .. hand .. ":" .. c.hold] = {who = c.actor, prop = c.hold, hand = hand, off = c.off, up = c.up, keep = c.keep}
 			end
 		end
 		if c.hat ~= nil then
@@ -1353,13 +1377,13 @@ local function runCue(c, t)
 					goal = CFrame.new(c.to[1], c.to[2], c.to[3]) * (propCF(p) - propCF(p).Position)
 					if c.rot then goal = CFrame.new(c.to[1], c.to[2], c.to[3]) * CFrame.Angles(rad(c.rot[1]), rad(c.rot[2]), rad(c.rot[3])) end
 				end
-				if goal then State.moves[c.prop] = {from = propCF(p), to = goal, t0 = t, dur = c.dur or 0.4} end
+				if goal then State.moves[c.prop] = {from = propCF(p), to = goal, t0 = t, dur = c.dur or 0.4, arc = c.arc} end
 			end
 		end
 	end
 	if c.cam then
 		-- die Einstellung wird erst in update() berechnet, wenn alle Figuren schon an ihrem neuen Platz stehen
-		State.shot = {cf = nil, fov = nil, t0 = t, push = c.cam.push or 0.12, shake = c.cam.shake or 0, spec = c.cam, track = c.cam.track}
+		State.shot = {cf = nil, fov = nil, t0 = t, push = c.cam.push or 0.12, shake = c.cam.shake or 0, spec = c.cam, track = c.cam.track, from = State.lastCF}
 	end
 	if c.light then applyLight(c.light) end
 	if c.dim ~= nil then
@@ -1397,7 +1421,7 @@ local function update(t, dt)
 	for name, mv in pairs(State.moves) do
 		local a = smooth((t - mv.t0) / mv.dur)
 		local p = findProp(name)
-		if p then setPropCF(p, mv.from:Lerp(mv.to, a)) end
+		if p then setPropCF(p, mv.from:Lerp(mv.to, a) + Vector3.new(0, (mv.arc or 0) * math.sin(math.pi * a), 0)) end
 		if a >= 1 then State.moves[name] = nil end
 	end
 	-- gehaltene Requisiten
@@ -1447,6 +1471,19 @@ local function update(t, dt)
 		end
 		local age = t - sh.t0
 		cf = cf * CFrame.new(0, 0, -sh.push * math.min(age, 3))
+		local sp = sh.spec
+		-- Ruck-Zoom: startet weiter weg (snap > 0) oder naeher (snap < 0) und schnappt in 0,22 s auf die Einstellung
+		if sp.snap and age < 0.22 then
+			local k = 1 - (age / 0.22)
+			cf = cf * CFrame.new(0, 0, sp.snap * 3 * k * k)
+		end
+		-- Schraeglage und Handkamera (leichtes Schwanken, immer an)
+		local hand = sp.hand or 0.35
+		cf = cf * CFrame.Angles(rad(hand * 0.5 * math.sin(t * 2.3)), rad(hand * 0.6 * math.sin(t * 1.7 + 2)), rad((sp.roll or 0) + hand * 0.4 * math.sin(t * 1.3 + 1)))
+		-- Reissschwenk: die ersten 0,16 s vom letzten Bild herueberziehen
+		if sp.whip and sh.from and age < 0.16 then
+			cf = sh.from:Lerp(cf, smooth(age / 0.16))
+		end
 		if sh.shake > 0 then
 			cf = cf * CFrame.Angles(rad(sh.shake * math.sin(t * 31)), rad(sh.shake * math.sin(t * 23 + 1)), 0)
 		end
@@ -1454,6 +1491,7 @@ local function update(t, dt)
 		-- andere Skripte (Studio-Werkzeuge, Kamera-Module) duerfen uns die Kamera nicht wegnehmen
 		if cam.CameraType ~= Enum.CameraType.Scriptable then cam.CameraType = Enum.CameraType.Scriptable end
 		cam.CFrame = cf
+		State.lastCF = cf
 		cam.FieldOfView = sh.fov
 		-- Tiefenunschaerfe: scharf auf das Motiv (Kopf / Requisite), Hintergrund weich - je naeher, desto staerker
 		local dof = State.dof
@@ -1462,7 +1500,7 @@ local function update(t, dt)
 			if focus then
 				local d = (focus - cf.Position).Magnitude
 				local k = sh.spec.kind
-				local tight = (k == "ecu" or k == "insert" or k == "close" or k == "povprop")
+				local tight = (k == "ecu" or k == "face" or k == "insert" or k == "close" or k == "povprop")
 				local mid = (k == "medium" or k == "ots" or k == "low" or k == "high" or k == "pov")
 				dof.FocusDistance = d
 				dof.InFocusRadius = clamp(d * (tight and 0.22 or 0.35), 0.6, 7)

@@ -344,7 +344,192 @@ COOKIE = {
     ],
 }
 
-SHEETS = {"report-card-freezer": REPORT_CARD, "cookie-trap": COOKIE}
+# --------------------------------------------------------------------------------------------- Grill-Story
+# "My neighbor didn't know I can't feel pain". Stil nach den Vorbildern: Weitwinkel nah am Gesicht ("face"),
+# Ruck-Zoom (snap) aufs betonte Wort, Reissschwenk (whip) zwischen Figuren, alle 1-2 s ein neues Bild,
+# pro Bild eine klare Aktion.
+SIT = "BY_DadSeat"
+HEADGEAR = [
+    act("Neighbor", hold="NHair", hand="Head", off=[0, 0.78, 0, 0, 0, 0], keep=True),
+    act("Neighbor", hold="NStache", hand="Head", off=[0, -0.3, -0.74, 0, 0, 0], keep=True),
+    act("Neighbor", hold="Apron", hand="UpperTorso", off=[0, -1.95, -0.68, 0, 0, 0], keep=True),
+    act("Neighbor", hold="Glove", hand="RightHand", off=[0, -0.1, 0, 0, 0, 0], keep=True),
+    prop("NHair", show=True), prop("NStache", show=True), prop("Apron", show=True), prop("Glove", show=True),
+    act("Dad", hold="LegCast", hand="LeftLowerLeg", off=[0, -0.1, 0, 0, 0, 0], keep=True), prop("LegCast", show=True),
+    act("Dad", hold="Footstool", hand="LeftFoot", up=True, off=[0, -0.9, 0.5, 0, 0, 0], keep=True), prop("Footstool", show=True),
+]
+TONGS = dict(hold="Tongs", hand="RightHand", up=True, off=[0.61, 0.05, -0.52, 0, -49.5, 0])   # zeigt waagerecht zum Grill
+COAL_UP = dict(hold="CoalHand", up=True, off=[0, 0.45, 0, 0, 0, 0])      # Kohle liegt auf der offenen Hand
+GRILL = W(-1.5, 3.5, 20.1)                       # Rost unseres Grills
+ARM = W(-1.81, 3.5, 17.95)                       # Papas rechter Oberarm im Stuhl
+WIDE_A = dict(pos=W(8.8, 4.8, 24.5), look=W(-1.2, 3.3, 17.0), fov=60)    # Junge, Papa, Grill von vorn
+COALCAM = dict(pos=W(17.3, 4.7, 25.6), look=W(13.9, 4.5, 25.05), fov=70)   # Junge von vorn mit der Kohle auf der Hand
+FENCE = dict(pos=W(3.0, 5.0, 19.0), look=W(11.2, 6.6, 19.5), fov=60)     # aus unserem Garten auf den Zaun
+PAIN = {
+    "roles": {"narrator": "Kid", "dad": "Dad", "neighbor": "Neighbor"},
+    "say": {15: (0, None), 17: (0, None)},
+    "actors": [
+        {"name": "Kid", "template": "Me", "place": "BY_KidN", "face": "smug"},
+        {"name": "Dad", "place": SIT, "face": "happy"},
+        {"name": "Neighbor", "place": "BY_NStand", "face": "scared"},
+    ],
+    "start": [light("day")] + HEADGEAR + [prop("NSmoke", emit=True)],
+    "beats": [
+        # 0 "I can't feel pain. At all. And my new neighbor found that out the hard way."   (Vorgriff)
+        (0, 0, act("Kid", pose="hold_out", **COAL_UP), prop("CoalHand", show=True),
+         act("Neighbor", pose="idle", face="scared"), cam("pos", snap=0.5, **COALCAM)),
+        (0, 4, cam("face", actor="Kid", side=-10, dist=2.3, snap=0.5), act("Kid", face="sly")),
+        (0, 6, cam("face", actor="Neighbor", side=-15, whip=True, roll=-5)),
+        (0, 13, cam("close", actor="Kid", side=0, snap=-0.3), act("Kid", face="smug")),
+        # 1 "I was born like this. I can press my hand on a hot stove and feel nothing. A pretty useless superpower.
+        #    At least, that's what I thought."
+        (1, 0, act("Kid", hold=False, place="BY_KidRoom", pose="idle", face="calm"), prop("CoalHand", show=False),
+         act("Neighbor", place="CK_Offstage"), act("Dad", place="CK_Offstage"), prop("Footstool", show=False),
+         cam("face", actor="Kid", side=20, snap=0.3)),
+        (1, 5, act("Kid", place="BY_KidStove", pose="press_side", face="blank"), prop("HotBurner", show=True),
+         prop("Sizzle", emit=True), cam("pos", pos=W(-2.6, 4.6, 9.2), look=W(-7.3, 3.9, 8.7), fov=70, snap=0.4)),
+        (1, 11, cam("pos", pos=W(-5.7, 4.1, 9.2), look=W(-7.3, 3.25, 10.2), fov=60, snap=0.3)),
+        (1, 14, cam("face", actor="Kid", side=-15, snap=0.4)),
+        (1, 17, act("Kid", place="BY_KidRoom", pose="shrug", face="confused"), prop("HotBurner", show=False),
+         prop("Sizzle", emit=False), cam("close", actor="Kid", side=-20)),
+        (1, 21, cam("face", actor="Kid", side=10, snap=0.4), act("Kid", face="sly", pose="idle")),
+        # 2 "Dad broke his leg last month. The one thing that still makes him happy is his Sunday barbecue."
+        (2, 0, act("Kid", place="BY_KidPatio", pose="idle", face="calm"), act("Dad", place=SIT, pose="sit_grill", face="sad"),
+         act("Dad", **TONGS), prop("Tongs", show=True), prop("Footstool", show=True), prop("OurSmoke", emit=True),
+         cam("pos", pos=W(4.6, 4.4, 18.8), look=W(-0.2, 3.0, 16.8), fov=55, snap=0.4)),
+        (2, 6, cam("face", actor="Dad", side=-20, snap=0.4), act("Dad", face="happy")),
+        (2, 14, cam("pos", push=0.35, **WIDE_A), act("Dad", face="laugh"), act("Kid", face="happy")),
+        # 3 "But one Sunday, a glowing hot coal came flying over the fence and smashed into our grill."
+        (3, 0, cam("close", actor="Dad", side=-10), act("Dad", face="happy"),
+         act("Neighbor", place="BY_NFence", pose="throw_back", face="angry"), prop("Coal1", show=True),
+         act("Neighbor", hold="Coal1", hand="RightHand", off=[0, -0.9, 0, 0, 0, 0])),
+        (3, 3, cam("pos", push=0.2, **FENCE)),
+        (3, 7, act("Neighbor", pose="throw_fwd"), act("Neighbor", hold=False, hand="RightHand"),
+         prop("Coal1", to=W(10.6, 8.3, 19.5), dur=0.01)),
+        (3, 8, prop("Coal1", to=GRILL, dur=1.2, arc=4.5)),
+        (3, 12, cam("pos", pos=W(-1.0, 5.0, 24.6), look=W(-1.5, 3.4, 20.1), fov=55, shake=1.4, snap=0.5),
+         act("Neighbor", pose="lean_fence")),
+        (3, 13, prop("Sparks", to=GRILL, dur=0.01), prop("Sparks", emit=True), act("Dad", pose="sit_calm", face="shocked"),
+         prop("Coal1", show=False)),
+        (3, 15, prop("Sparks", emit=False)),
+        # 4 Nachbar: "Hey! Your smoke is in my yard! Shut it down. Now!"
+        (4, 0, cam("face", actor="Neighbor", side=20, snap=0.6, shake=0.5, roll=5)),
+        (4, 7, cam("face", actor="Neighbor", side=-10, dist=2.2, snap=0.4)),
+        (4, 10, cam("ecu", actor="Neighbor", side=0, snap=0.5, shake=1.0)),
+        # 5 Papa: "We don't want any trouble. Let it go, son."
+        (5, 0, cam("face", actor="Dad", side=-15, whip=True), act("Dad", face="nervous")),
+        (5, 5, cam("face", actor="Kid", side=20, whip=True), act("Kid", face="angry")),
+        # 6 "So I let it go. But the next Sunday, he leaned over the fence and threw another one. This time it hit
+        #    Dad's arm. Dad screamed and dropped his tongs."
+        (6, 0, cam("close", actor="Kid", side=-25), act("Kid", face="sad"), act("Dad", pose="sit_grill", face="calm"),
+         act("Neighbor", place="CK_Offstage")),
+        (6, 5, cam("pos", push=0.3, **WIDE_A), act("Dad", face="happy"), act("Kid", face="calm")),
+        (6, 9, act("Neighbor", place="BY_NFence", pose="throw_back", face="smug"), prop("Coal1", show=True),
+         act("Neighbor", hold="Coal1", hand="RightHand", off=[0, -0.9, 0, 0, 0, 0]),
+         cam("medium", actor="Neighbor", side=30, snap=0.4)),
+        (6, 15, act("Neighbor", pose="throw_fwd"), act("Neighbor", hold=False, hand="RightHand"),
+         prop("Coal1", to=W(10.6, 8.0, 19.5), dur=0.01)),
+        (6, 16, prop("Coal1", to=ARM, dur=1.45, arc=4.5)),
+        (6, 18, cam("close", actor="Dad", side=-25, push=0.2), act("Neighbor", pose="lean_fence", face="laugh")),
+        (6, 21, prop("Sparks", to=ARM, dur=0.01), prop("Sparks", emit=True), prop("Coal1", show=False),
+         act("Dad", pose="sit_hurt", face="panic"), cam("face", actor="Dad", side=-20, snap=0.6, shake=1.8)),
+        (6, 23, prop("Sparks", emit=False)),
+        (6, 24, cam("face", actor="Dad", side=15, dist=2.1, snap=0.4, shake=2.0, roll=6), act("Dad", face="cry")),
+        (6, 26, act("Dad", hold=False, hand="RightHand"), prop("Tongs", to=W(-0.9, 0.25, 18.5), dur=0.3),
+         cam("pos", pos=W(1.4, 0.9, 20.3), look=W(-0.9, 0.35, 18.5), fov=55, shake=0.6)),
+        # 7 "I jumped up. But Dad grabbed my sleeve."
+        (7, 0, act("Kid", walk="BY_KidUp", arc=0.9, dur=0.3, face="angry"), cam("close", actor="Kid", side=20, snap=0.5)),
+        (7, 3, cam("pos", pos=W(0.6, 3.6, 20.6), look=W(0.2, 3.1, 16.3), fov=55, snap=0.4),
+         act("Dad", pose="sit_grab", face="scared")),
+        # 8 Papa: "No. He's not worth it."
+        (8, 0, cam("face", actor="Dad", side=-10, snap=0.3), act("Dad", face="sad")),
+        # 9 Nachbar: "Yeah. Listen to your daddy."
+        (9, 0, act("Neighbor", pose="arms_crossed", face="smug"), cam("face", actor="Neighbor", side=-20, whip=True, roll=6)),
+        (9, 1, cam("face", actor="Neighbor", side=10, dist=2.6, snap=0.4), act("Neighbor", face="laugh")),
+        # 10 "The Sunday after that, Dad didn't even go outside. He just sat at the window, staring at his cold grill.
+        #     And next door, the neighbor was grilling. Grinning right at us."
+        (10, 0, prop("Tongs", show=False), prop("OurSmoke", emit=False), prop("OurCoals", show=False),
+         prop("Footstool", show=False), act("Dad", place="BY_DadWindow", pose="sad", face="sad"),
+         act("Kid", place="CK_Offstage"), act("Neighbor", place="BY_NGrill", pose="hips", face="smug"),
+         cam("pos", pos=W(5.5, 3.6, 22.5), look=W(-1.4, 2.6, 17.6), fov=50, push=0.25)),
+        (10, 4, cam("pos", pos=W(-1.6, 3.9, 29.0), look=W(-2.2, 6.0, 12.5), fov=40, push=0.3)),
+        (10, 11, cam("pos", pos=W(-2.3, 6.9, 15.2), look=W(-2.5, 6.75, 9.6), fov=40, push=0.2), act("Dad", face="cry")),
+        (10, 15, cam("pos", pos=W(-2.2, 6.9, 11.2), look=W(-1.5, 3.0, 20.1), fov=50, push=0.25)),
+        (10, 20, cam("pos", pos=W(8.2, 6.2, 19.0), look=W(18.4, 5.2, 19.5), fov=50, push=0.4)),
+        (10, 27, cam("face", actor="Neighbor", side=0, snap=0.6), act("Neighbor", face="laugh")),
+        # 11 "That's when I was done letting it go. I walked outside and jumped his fence."
+        (11, 0, act("Kid", place="BY_KidWindow", pose="idle", face="angry"),
+         cam("pos", pos=W(0.5, 6.6, 16.5), look=W(0.5, 6.4, 9.6), fov=40, snap=0.5)),
+        (11, 4, cam("pos", pos=W(1.0, 6.6, 14.6), look=W(0.5, 6.4, 9.6), fov=45, snap=0.5, roll=6)),
+        (11, 8, act("Kid", place="BY_KidYard"), act("Kid", walk="BY_KidFence", dur=0.9),
+         cam("pan", actor="Kid", pos=W(8.0, 3.6, 32.0), fov=50, track=True, push=0)),
+        (11, 12, act("Kid", walk="BY_KidN", arc=4.8, dur=0.7), act("Neighbor", place="BY_NStand", pose="idle", face="smug"),
+         cam("pan", actor="Kid", pos=W(16.5, 2.2, 27.0), fov=55, track=True, push=0)),
+        # 12 Nachbar: "Oh, you want one too?"
+        (12, 0, act("Neighbor", pose="throw_back", face="laugh"), prop("Coal1", show=True),
+         act("Neighbor", hold="Coal1", hand="RightHand", off=[0, -0.9, 0, 0, 0, 0]),
+         cam("face", actor="Neighbor", side=25, snap=0.5)),
+        # 13 "He flicked a red hot coal straight at me. And I caught it. With my bare hand. Then I just stood there.
+        #     Holding it."
+        (13, 0, cam("pos", pos=W(23.0, 7.6, 26.7), look=W(13.8, 4.6, 24.5), fov=38, push=0.2)),
+        (13, 4, act("Neighbor", pose="throw_fwd"), act("Neighbor", hold=False, hand="RightHand"),
+         prop("Coal1", to=W(18.3, 4.8, 23.5), dur=0.01)),
+        (13, 5, prop("Coal1", to=W(14.9, 4.45, 25.7), dur=0.65, arc=1.0)),
+        (13, 7, prop("Coal1", show=False), prop("CoalHand", show=True), act("Kid", pose="hold_out", face="calm", **COAL_UP),
+         cam("pos", snap=0.6, shake=0.8, **COALCAM)),
+        (13, 9, cam("close", actor="Kid", side=-25, snap=0.4)),
+        (13, 13, cam("insert", prop="CoalHand", dist=3.2, dir=[0.8, 0.3, 0.6], push=0.2)),
+        (13, 17, cam("medium", actor="Kid", side=-20, push=0.3), act("Kid", face="smug")),
+        (13, 22, cam("face", actor="Kid", side=10, dist=2.4, snap=0.5)),
+        # 14 Nachbar: "What... how are you holding that?!"
+        (14, 0, act("Neighbor", pose="idle", face="shocked"), cam("face", actor="Neighbor", side=-10, snap=0.7, roll=-6)),
+        (14, 4, act("Neighbor", place="BY_NBack"), cam("ecu", actor="Neighbor", side=10, snap=0.5, shake=0.8)),
+        # 15 Junge: "I can't feel pain, buddy. Can you?"
+        (15, 0, cam("face", actor="Kid", side=15, snap=0.4), act("Kid", face="smug")),
+        (15, 5, act("Kid", walk="BY_KidN2", dur=0.5),
+         cam("pos", pos=W(20.6, 4.6, 32.5), look=W(20.6, 4.2, 24.2), fov=50, push=0.3)),
+        # 16 "I dropped the coal right into his apron pocket. He screamed, hopped across the whole yard, and jumped
+        #     butt first into his kids' paddling pool."
+        (16, 0, act("Kid", pose="drop_in", hold="CoalHand", up=True, off=[0, -0.35, 0, 0, 0, 0]),
+         cam("pos", pos=W(20.6, 4.4, 28.2), look=W(20.8, 3.6, 24.5), fov=45, snap=0.4)),
+        (16, 4, act("Kid", hold=False), act("Kid", pose="idle"),
+         act("Neighbor", hold="CoalHand", hand="UpperTorso", off=[0, -1.3, -0.95, 0, 0, 0])),
+        (16, 6, cam("insert", prop="CoalHand", dist=2.6, dir=[-0.6, 0.15, 0.8], snap=0.4)),
+        (16, 9, cam("face", actor="Neighbor", side=0, snap=0.7, shake=2.0), act("Neighbor", face="panic", pose="idle")),
+        (16, 11, act("Neighbor", walk="BY_NHop1", arc=2.4, dur=0.45, pose="scared"), act("Kid", place="BY_KidPool", pose="hips", face="strict"),
+         cam("pan", actor="Neighbor", pos=W(29.5, 2.6, 33.5), fov=55, track=True, push=0)),
+        (16, 13, act("Neighbor", walk="BY_NHop2", arc=2.4, dur=0.45)),
+        (16, 15, act("Neighbor", walk="BY_NHop3", arc=2.4, dur=0.45)),
+        (16, 17, act("Neighbor", walk="BY_NPool", arc=3.6, dur=0.65, pose="sit"), prop("Sizzle", to=W(22.6, 1.6, 33.2), dur=0.01)),
+        (16, 19, cam("pos", pos=W(18.3, 3.6, 30.3), look=W(22.6, 2.6, 33.2), fov=65, shake=1.2, snap=0.5), prop("PoolSplash", emit=True)),
+        (16, 20, act("Neighbor", hold=False, hand="UpperTorso"), prop("CoalHand", show=False),
+         prop("Sizzle", emit=True), act("Neighbor", face="shocked")),
+        (16, 23, prop("PoolSplash", emit=False)),
+        # 17 Junge: "My dad grills on Sundays. Every Sunday. Got it?"
+        (17, 0, cam("close", actor="Kid", side=20, snap=0.3), prop("Sizzle", emit=False)),
+        (17, 5, cam("pos", pos=W(21.5, 3.4, 31.6), look=W(19.0, 4.9, 28.0), fov=55, snap=0.4)),
+        (17, 7, cam("face", actor="Kid", side=-10, dist=2.2, snap=0.5)),
+        # 18 Nachbar: "Got it! Got it!"
+        (18, 0, cam("close", actor="Neighbor", side=20, snap=0.4),
+         act("Neighbor", face="cry", wiggle={"joint": "Neck", "amp": 14, "hz": 4, "dur": 1.4})),
+        # 19 "The next Sunday, Dad was back at his grill. And guess who showed up at the fence with a plate of steaks,
+        #     saying sorry."
+        (19, 0, act("Dad", place=SIT, pose="sit_grill", face="happy"), prop("OurCoals", show=True), prop("OurSmoke", emit=True),
+         prop("Tongs", show=True), act("Dad", **TONGS), prop("Footstool", show=True),
+         act("Neighbor", place="BY_NFence", pose="offer", face="sheepish"), prop("Steaks", show=True),
+         act("Neighbor", hold="Steaks", hand="Both", up=True, off=[0, 0.15, -0.3, 0, 0, 90]),
+         act("Kid", place="BY_KidPatio", pose="idle", face="happy"), cam("pos", push=0.35, **WIDE_A)),
+        (19, 3, cam("face", actor="Dad", side=-20, snap=0.4), act("Dad", face="laugh")),
+        (19, 9, cam("pos", pos=W(5.5, 5.6, 19.2), look=W(11.4, 5.9, 19.5), fov=45, whip=True, push=0.2)),
+        (19, 17, cam("insert", prop="Steaks", dist=2.4, dir=[-1, 0.6, 0.5], push=0.2)),
+        (19, 22, cam("pos", pos=W(7.6, 6.6, 19.9), look=W(11.5, 6.6, 19.5), fov=40, snap=0.3), act("Neighbor", face="sad")),
+        # 20 "And my hand? Not even a mark."
+        (20, 0, act("Kid", pose="show_palm", face="smug"), cam("pos", pos=W(4.28, 5.0, 18.26), look=W(0.5, 4.9, 15.8), fov=70, snap=0.5)),
+        (20, 3, cam("close", actor="Kid", side=0, push=0.3), act("Kid", face="sly")),
+    ],
+}
+
+SHEETS = {"report-card-freezer": REPORT_CARD, "cookie-trap": COOKIE, "no-pain-neighbor": PAIN}
 
 
 def _by_line(words):

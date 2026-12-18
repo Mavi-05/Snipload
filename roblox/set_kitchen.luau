@@ -143,7 +143,7 @@ for i = 0, 5 do
 	part(k, "CabDoor" .. i, Vector3.new(2.8, 2.2, 0.1), at(O, x, 1.55, 9.66), rgb(136, 172, 152))
 	part(k, "CabHandle" .. i, Vector3.new(0.8, 0.1, 0.12), at(O, x, 2.35, 9.58), DARK, M.Metal)
 end
-part(k, "Backsplash", Vector3.new(18, 3.6, 0.15), at(O, -3, 4.75, 11.93), WHITE, M.CeramicTiles)
+part(k, "Backsplash", Vector3.new(18, 2.0, 0.15), at(O, -3, 3.95, 11.93), WHITE, M.CeramicTiles)   -- endet unter dem Fenster
 part(k, "SinkBasin", Vector3.new(3, 0.3, 1.6), at(O, -1, 2.8, 10.7), rgb(170, 175, 180), M.Metal)
 cyl(k, "FaucetBase", 0.6, 0.3, at(O, -1, 3.2, 11.6), STEEL, M.Metal)
 part(k, "FaucetArm", Vector3.new(0.18, 0.18, 1.0), at(O, -1, 3.5, 11.2), STEEL, M.Metal)
