@@ -126,3 +126,36 @@ Abstand von 0,14 s angesehen (His Story „She Had A Plan", Gneef „Snake Tales
 ## Stimmen und Ton
 - Jede Zeile wird auf dieselbe Lautheit gebracht (ElevenLabs sprach wütende Zeilen ~7 dB lauter).
 - Untertitel brennt Snipload nur noch auf Wunsch ein – er macht sie selbst in Premiere.
+
+
+## Rueckmeldung zum zweiten Video (19.12.2026) - was daraus folgt
+
+Das Video "no-pain-neighbor" war besser als das erste, aber noch nicht gut genug. Die Punkte des Nutzers und die
+Regeln, die ab jetzt fuer jede Story gelten:
+
+**Bild**
+- *Zu nah.* Die Weitwinkel-Nahaufnahme ist das Gewuerz, nicht die Grundlage: Standard ist halbnah (Kopf bis Huefte,
+  die Haende und das, womit die Figur etwas tut, sind im Bild), ganz nah nur auf dem betonten Wort.
+- *Man sieht die Handlung nicht.* Jede Handlung, die der Satz nennt, braucht ein Bild, in dem man sie von vorn bis
+  hinten sieht (Hand geht auf die Platte, es dampft; Kohle faellt in die Tasche). Nie verdeckt der eigene Arm das,
+  worum es geht. Vor dem Drehen pro Einstellung pruefen: Was soll man sehen - und sieht man es?
+- *Es buggt rum.* Bisher wurden nur Standbilder geprueft. Ab jetzt jede Einstellung auch in Bewegung (dichte
+  Bildfolge um jeden Schnitt und jede Bewegung): nichts springt, nichts steckt ineinander, nichts schwebt.
+  Figuren und Requisiten werden nie versetzt, waehrend sie im Bild sind.
+- *Requisiten und Texturen.* Selbstgebaute Kloetze (Kohle als orange Kugel, Gips als weisser Block, Haare aus
+  Quadern) sehen billig aus. Erst im Creator Store nach einem fertigen Modell suchen (search_asset/insert_asset),
+  selbst bauen nur, wenn es nichts gibt. Wichtige Requisiten muss man auf den ersten Blick erkennen.
+- Ziel bleibt: so sauber wie die guten Roblox-Animationskanaele. Was die eigene Posen-Technik nicht hergibt, offen
+  sagen statt abliefern.
+
+**Ton** (bei His Story an zwei Videos im Browser durchgemessen: Stereo-Seitensignal = Musik ohne Stimme)
+- Ein Instrumental laeuft von der ersten bis zur letzten Sekunde durch, etwa 12-16 dB unter der Stimme, kein Wechsel
+  je Szene. Das Stueck passt zur Story: lustig = Dur, ~97 BPM; traurig = Moll, ~74 BPM.
+- Praktisch keine Sprechpausen: in 164 s keine Pause ueber 0,3 s (bei uns waren es mehrere, die laengste 0,75 s).
+  Snipload kuerzt deshalb jede Pause (stories.GAP_*) und zielt auf 3,85 Woerter je Sekunde.
+- Geraeusche zu fast jeder Handlung (Zischen, Schrei, Lachen, Platscher): story["sfx"].
+
+**Snipload dazu:** Musik und Geraeusche kommen von ElevenLabs (Knopf "Make music and sounds", eigene music.mp3 geht
+auch), Untertitel sind wieder an (Montserrat, weicher Schatten), kleines wanderndes Wasserzeichen. Aendern sich die
+Wortzeiten (Tempo, Pausen, neue Stimme), zieht der Schnitt die vorhandene Roblox-Aufnahme mit
+(clips/take_words.json = Zeiten, zu denen gedreht wurde) - neu drehen muss man nur, wenn sich das Bild aendern soll.

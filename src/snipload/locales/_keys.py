@@ -903,4 +903,16 @@ KEYS = [
     'The main character is you in every story. Everyone else gets a fitting voice for each story – you can change it in the story.',  # 900
     'Show the voices',  # 901
     'Hide the voices',  # 902
+    'Music',  # 903
+    'On',  # 904
+    'Make music and sounds',  # 905
+    'Make music and sounds again',  # 906
+    'Music and sounds ready',  # 907
+    'ElevenLabs is composing …',  # 908
+    'Music and sounds are ready. Make the video again to hear them.',  # 909
+    'ElevenLabs makes music and sound effects to fit each story (costs credits). Your own music.mp3 in the story folder works too.',  # 910
+    "Your ElevenLabs plan or key can't make music. Allow “Music Generation” for the key, or put your own music.mp3 into the story folder.",  # 911
+    'ElevenLabs is making the sounds …',  # 912
+    'Watermark',  # 913
+    'Your name, small and see-through in the video. Leave empty for none.',  # 914
 ]

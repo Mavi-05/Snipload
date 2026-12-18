@@ -139,10 +139,18 @@ function castBox() {
   const caps = Row(t('Captions'), Select([['off', t('Off')], ['on', t('Show')]], V.data.captions ? 'on' : 'off',
     v => api('story_captions', { on: v === 'on' }).then(r => { V.data.captions = r.captions; paint(); })
       .catch(e => toast(e.message, 'error')), { style: { maxWidth: '220px' } }));
+  const music = Row(t('Music'), Select([['on', t('On')], ['off', t('Off')]], V.data.music ? 'on' : 'off',
+    v => api('story_music_on', { on: v === 'on' }).then(r => { V.data.music = r.music; paint(); })
+      .catch(e => toast(e.message, 'error')), { style: { maxWidth: '220px' } }),
+    { hint: t('ElevenLabs makes music and sound effects to fit each story (costs credits). Your own music.mp3 in the story folder works too.') });
+  const markInp = h('input.field', { type: 'text', value: V.data.watermark || '', spellcheck: false, style: { maxWidth: '220px' },
+    onchange: e => api('story_watermark', { text: e.target.value }).then(r => { V.data.watermark = r.watermark; })
+      .catch(err => toast(err.message, 'error')) });
+  const mark = Row(t('Watermark'), markInp, { hint: t('Your name, small and see-through in the video. Leave empty for none.') });
   return Sec(t('Voices from ElevenLabs'),
     h('p.hint', { style: { marginBottom: '6px' } }, t('The main character is you in every story. Everyone else gets a fitting voice for each story – you can change it in the story.'), ' ',
       t('Voices with ∞ come from ElevenLabs itself and stay available for good.')),
-    cloneHint, row, tempo, caps,
+    cloneHint, row, tempo, caps, music, mark,
     h('div.hstack', { style: { marginTop: '10px', gap: '8px' } },
       Btn(t('Reload voices'), { sm: true, kind: 'ghost', icon: 'refresh-cw', onclick: () => { V.voices = null; paint(); loadVoices(true); } }),
       disconnectBtn()));
@@ -187,6 +195,7 @@ function storyCard(st) {
     h('span.tag.soft', t('{n} words', { n: st.words })),
     h('span.tag.soft', s.voice ? t('Voice ready · {s}', { s: secs(s.voice_s) }) : t('About {s}', { s: secs(st.est_s) })),
     h('span.tag' + (s.clips ? '' : '.soft'), t('Roblox scenes {n}/{total}', { n: s.clips || 0, total: s.shots || 0 })),
+    s.music ? h('span.tag.soft', t('Music and sounds ready')) : null,
     s.video ? h('span.tag', icon('circle-check'), ' ', t('Video ready')) : null);
   const cast = h('div.hint', st.roles.map(r => whoLabel(st, r)).join(' · '));
   const acts = h('div.hstack', { style: { gap: '8px', marginTop: '10px', flexWrap: 'wrap' } },
@@ -194,6 +203,8 @@ function storyCard(st) {
       icon: 'audio-lines', kind: s.voice ? 'ghost' : undefined, sm: true,
       onclick: () => makeVoice(st) }),
     s.voice ? Btn(V.playing === st.id ? t('Stop') : t('Listen'), { sm: true, kind: 'ghost', icon: V.playing === st.id ? 'pause' : 'play', onclick: () => listen(st) }) : null,
+    !task && s.voice ? Btn(s.music ? t('Make music and sounds again') : t('Make music and sounds'), {
+      icon: 'music', kind: 'ghost', sm: true, onclick: () => makeMusic(st) }) : null,
     !task && s.voice && s.clips ? Btn(s.video ? t('Make the video again') : t('Make the video'), {
       icon: 'clapperboard', kind: s.video ? 'ghost' : undefined, sm: true, onclick: () => makeVideo(st) }) : null,
     (st.chars || []).length ? Btn(V.cast.has(st.id) ? t('Hide the voices') : t('Show the voices'), { sm: true, kind: 'ghost', icon: 'users', onclick: () => { if (V.cast.has(st.id)) V.cast.delete(st.id); else V.cast.add(st.id); paint(); } }) : null,
@@ -227,6 +238,23 @@ async function makeVoice(st) {
       if (S.page === 'stories') paint();
     }, handle);
     toast(t('The voice is ready ({s}).', { s: secs(r && r.seconds) }), 'success');
+  } catch (e) { if (!e.cancelled) toast(e.message, 'error'); }
+  finally { delete V.tasks[st.id]; load(); }
+}
+
+async function makeMusic(st) {
+  if (!V.data.key) { toast(t('Connect ElevenLabs first.'), 'error'); return; }
+  const handle = {};
+  V.tasks[st.id] = { label: t('ElevenLabs is composing …'), progress: 0, handle };
+  paint();
+  try {
+    await runTask('story_music', { id: st.id }, d => {
+      const x = V.tasks[st.id];
+      if (!x) return;
+      x.label = d.label || x.label; x.progress = d.progress || 0;
+      if (S.page === 'stories') paint();
+    }, handle);
+    toast(t('Music and sounds are ready. Make the video again to hear them.'), 'success');
   } catch (e) { if (!e.cancelled) toast(e.message, 'error'); }
   finally { delete V.tasks[st.id]; load(); }
 }

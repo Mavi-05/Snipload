@@ -18,15 +18,38 @@ from .util import NO_WINDOW, clean_env
 
 W, H, FPS = 1080, 1920, 30
 TAIL = 0.6            # nach dem letzten Wort steht das Bild noch so lange
+MUSIC_UNDER = 15.0    # so viele dB liegt die Musik unter der Stimme (grosse Story-Kanaele: etwa 12-16)
+MUSIC_DUCK = "threshold=0.02:ratio=2.5:attack=15:release=450"    # waehrend gesprochen wird, noch etwas leiser
 LEAD = 0.06           # Schnitt so viel vor dem ersten Wort der Zeile (wirkt im Takt)
 SKIP = 0.25           # so viel vom Anfang jeder Aufnahme weglassen (Roblox braucht einen Moment)
 
 # Untertitel wie bei den grossen Story-Shorts: ein Wort (kurze Woerter paarweise), weiss, fett, weicher Schatten,
 # eher klein, bei etwa drei Vierteln der Hoehe
 STYLE = dict(captions.DEFAULT_STYLE, preset="story", font="Montserrat ExtraBold", size=4.6, color="#ffffff",
-             hl_mode="none", outline=7.0, outline_color="#000000", shadow=9.0, uppercase=False, pos=74.0,
+             hl_mode="none", outline=3.5, outline_color="#000000", shadow=8.0, uppercase=False, pos=74.0,
              words=1, lines=1, anim="pop", word_pop=False)
-PAIR_MAX = 8          # zwei kurze Woerter zusammen ("I was", "in my", "a giant"), wenn zusammen hoechstens so lang
+PAIR_MAX = 11         # zwei kurze Woerter zusammen ("I was", "in my", "a giant"), wenn zusammen hoechstens so lang
+
+
+WATERMARK = "StoryBlox"      # Name des Kanals, klein und halb durchsichtig im Bild (privater Zweig; in den Einstellungen aenderbar)
+MARK_SPOTS = ((0.20, 0.105), (0.79, 0.43), (0.23, 0.63))     # wandert alle paar Sekunden: schwer wegzuschneiden
+MARK_EVERY = 11.0
+
+
+def watermark_events(text, total):
+    """ASS-Zeilen fuer das Wasserzeichen (Stil "Cap" der Untertitel, aber klein, ohne Rand, fast durchsichtig)."""
+    text = (text or "").strip()
+    if not text:
+        return []
+    ev, t, i = [], 0.0, 0
+    while t < total:
+        x, y = MARK_SPOTS[i % len(MARK_SPOTS)]
+        b = min(total, t + MARK_EVERY)
+        tags = (f"\\an5\\pos({int(W * x)},{int(H * y)})\\fs{int(H * 0.021)}\\bord0\\shad1.2\\blur0.6"
+                f"\\1c&HFFFFFF&\\1a&HBE&\\4a&HD8&\\fad(500,500)")
+        ev.append(f"Dialogue: 1,{captions._ass_time(t)},{captions._ass_time(b)},Cap,,0,0,0,,{{{tags}}}{captions._esc(text)}")
+        t, i = b, i + 1
+    return ev
 
 
 def caption_words(words):
@@ -102,6 +125,46 @@ def take_sync(folder, take):
     except (OSError, ValueError):
         pass
     return flash_end(take) or 0.0
+
+
+def take_warp(folder, words, total):
+    """Wurde die Aufnahme zu anderen Wortzeiten gedreht (Stimme seither schneller, Pausen gekuerzt, neu gesprochen),
+    wird das Bild mitgezogen: jedes Wort bleibt auf seinem Bild. -> setpts-Ausdruck (Sekunden) oder None"""
+    try:
+        with open(os.path.join(folder, "clips", stories.TAKE_WORDS), encoding="utf-8") as f:
+            old = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not old or not words:
+        return None
+    if len(old) == len(words):
+        pts = [(float(a["t0"]), float(b["t0"])) for a, b in zip(old, words)]
+    else:                                               # anderer Text: wenigstens die Zeilenanfaenge halten
+        o0, n0 = {}, {}
+        for w in old:
+            o0.setdefault(w.get("line"), float(w["t0"]))
+        for w in words:
+            n0.setdefault(w.get("line"), float(w["t0"]))
+        pts = [(o0[k], n0[k]) for k in sorted(set(o0) & set(n0), key=lambda k: o0[k])]
+    if not pts or max(abs(a - b) for a, b in pts) < 0.04:
+        return None
+    old_total = max(float(w["t1"]) for w in old) + TAIL
+    pts = [(0.0, 0.0)] + [p for p in pts if p[0] > 0.05] + [(max(old_total, pts[-1][0] + 0.1), total)]
+    # streng steigend halten und vereinfachen (Punkte, die auf der Geraden ihrer Nachbarn liegen, weglassen)
+    mono = [pts[0]]
+    for x, y in pts[1:]:
+        if x > mono[-1][0] + 0.01:
+            mono.append((x, max(y, mono[-1][1] + 0.002)))
+    keep = [mono[0]]
+    for i in range(1, len(mono) - 1):
+        (x0, y0), (x1, y1), (x2, y2) = keep[-1], mono[i], mono[i + 1]
+        if abs(y0 + (y2 - y0) * (x1 - x0) / (x2 - x0) - y1) > 0.02:
+            keep.append(mono[i])
+    keep.append(mono[-1])
+    terms = []
+    for (x0, y0), (x1, y1) in zip(keep, keep[1:]):
+        terms.append(f"{(y1 - y0) / (x1 - x0):.4f}*clip(T-{x0:.3f},0,{x1 - x0:.3f})")
+    return "+".join(terms)
 
 
 def clip_path(folder, k):
@@ -184,7 +247,8 @@ def cut(cfg, sid, progress=None, cancelled=None, placeholders=False, allow_hw=No
         pass
     story, d, voice, words, total, tl = _load(cfg, sid)
     prog = progress or (lambda p, l=None: None)
-    caps = bool(cfg.get("story_captions", False))      # Untertitel einbrennen? (aus: der Nutzer macht sie selbst)
+    caps = bool(cfg.get("story_captions", True))       # Untertitel einbrennen? (aus: der Nutzer macht sie selbst)
+    mark = watermark_events(cfg.get("story_watermark", WATERMARK), total)
     take = take_path(d)
     gone = [] if take else [k + 1 for k, _a, _b in tl if not clip_path(d, k)]
     if gone and not placeholders:
@@ -200,9 +264,10 @@ def cut(cfg, sid, progress=None, cancelled=None, placeholders=False, allow_hw=No
     try:
         prog(0.03, _("Putting the story together …"))
         ass = os.path.join(tmp, "caps.ass")
-        if caps:
+        if caps or mark:
             with open(ass, "w", encoding="utf-8") as f:
-                f.write(captions.build_ass(caption_words(words), STYLE, W, H))
+                f.write(captions.build_ass(caption_words(words) if caps else [], STYLE, W, H)
+                        + "\n".join(mark) + ("\n" if mark else ""))
         args, flt = [], []
         shots = story.get("shots") or []
         if take:
@@ -213,7 +278,9 @@ def cut(cfg, sid, progress=None, cancelled=None, placeholders=False, allow_hw=No
             x = int(round((iw - cw) / 4)) * 2
             pad = max(0.0, total - max(0.0, cdur - sync)) + 0.1
             args += ["-i", take]
-            flt.append(f"[0:v]trim=start={sync:.3f},setpts=PTS-STARTPTS,fps={FPS},"
+            warp = take_warp(d, words, total)
+            retime = f"setpts='({warp})/TB'," if warp else ""
+            flt.append(f"[0:v]trim=start={sync:.3f},setpts=PTS-STARTPTS,{retime}fps={FPS},"
                        f"tpad=stop_mode=clone:stop_duration={pad:.3f},trim=duration={total:.3f},setpts=PTS-STARTPTS,"
                        f"crop={cw}:{ih}:{x}:0,scale={W}:{H}:flags=lanczos,setsar=1,format=yuv420p[v0]")
             tl = [(0, 0.0, total)]
@@ -236,10 +303,44 @@ def cut(cfg, sid, progress=None, cancelled=None, placeholders=False, allow_hw=No
                 flt.append(f"[{n}:v]setsar=1,format=yuv420p[v{n}]")
         n = len(tl)
         args += ["-i", voice]
+        music = os.path.join(d, stories.MUSIC_FILE)
+        if not (cfg.get("story_music", True) and os.path.isfile(music)):
+            music = None
+        if music:
+            # Musik in Endlosschleife (falls kuerzer als die Story), Lautheit gemessen -> fester Abstand zur Stimme
+            cur = stories._lufs(ff, music, 0.0, min(total, 90.0))
+            gain = max(-40.0, min(12.0, (stories.LEVEL_TARGET - MUSIC_UNDER) - (cur if cur is not None else -23.0)))
+            args += ["-stream_loop", "-1", "-i", music]
         flt.append("".join(f"[v{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=0[cat]")
-        flt.append(f"[cat]{captions.ffmpeg_filter(ass, captions.fonts_dir_for(STYLE, tmp))}[vout]" if caps
+        flt.append(f"[cat]{captions.ffmpeg_filter(ass, captions.fonts_dir_for(STYLE, tmp))}[vout]" if caps or mark
                    else "[cat]null[vout]")
-        flt.append(f"[{n}:a]apad=pad_dur={TAIL:.2f},atrim=duration={total:.3f},aresample=48000[aout]")
+        if music:
+            flt.append(f"[{n}:a]apad=pad_dur={TAIL:.2f},atrim=duration={total:.3f},aresample=48000,"
+                       f"aformat=channel_layouts=stereo,asplit=2[vo][vk]")
+            flt.append(f"[{n + 1}:a]atrim=duration={total:.3f},aresample=48000,aformat=channel_layouts=stereo,"
+                       f"volume={gain:.2f}dB,afade=t=in:st=0:d=0.3,"
+                       f"afade=t=out:st={max(0.0, total - 1.0):.3f}:d=1.0[mu]")
+            flt.append(f"[mu][vk]sidechaincompress={MUSIC_DUCK}[mud]")
+            # amix teilt durch die Zahl der Eingaenge -> danach wieder verdoppeln
+            flt.append("[vo][mud]amix=inputs=2:duration=first:dropout_transition=100000,volume=2[bed]")
+        else:
+            flt.append(f"[{n}:a]apad=pad_dur={TAIL:.2f},atrim=duration={total:.3f},aresample=48000,"
+                       f"aformat=channel_layouts=stereo[bed]")
+        cues = stories.sound_cues(cfg, story, words) if cfg.get("story_sounds", True) else []
+        cues = [c for c in cues if c[0] < total - 0.1][:40]
+        if cues:
+            base = n + (2 if music else 1)
+            for i, (t, path, db) in enumerate(cues):
+                args += ["-i", path]
+                ms = int(round(t * 1000))
+                flt.append(f"[{base + i}:a]aresample=48000,aformat=channel_layouts=stereo,volume={db:.1f}dB,"
+                           f"adelay={ms}|{ms}[s{i}]")
+            k = len(cues) + 1
+            flt.append("[bed]" + "".join(f"[s{i}]" for i in range(len(cues)))
+                       + f"amix=inputs={k}:duration=first:dropout_transition=100000,volume={k},"
+                       f"alimiter=limit=0.95:attack=3:release=60:level=disabled[aout]")
+        else:
+            flt.append("[bed]alimiter=limit=0.95:attack=3:release=60:level=disabled[aout]")
         prog(0.06, _("Rendering the video …"))
         last_err = ""
         for hw in ([True, False] if allow_hw else [False]):

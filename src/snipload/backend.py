@@ -1102,7 +1102,40 @@ class Backend:
         return {"stories": stories.listing(self.cfg), "key": bool(self._story_key()), "main": self._story_main(),
                 "folder": stories.base_dir(self.cfg), "roles": roles, "tempo": self._story_tempo(),
                 "tempos": list(stories.TEMPOS), "main_picks": list(stories.MAIN_PICKS),
-                "captions": bool(self.cfg.get("story_captions", False))}
+                "captions": bool(self.cfg.get("story_captions", True)),
+                "music": bool(self.cfg.get("story_music", True)),
+                "watermark": str(self.cfg.get("story_watermark", storycut.WATERMARK))}
+
+    def api_story_watermark(self, text):
+        """Name, der klein und halb durchsichtig im Video steht (leer = keiner)."""
+        self.cfg["story_watermark"] = str(text or "").strip()[:40]
+        self.save()
+        return {"watermark": self.cfg["story_watermark"]}
+
+    def api_story_music_on(self, on):
+        """Musik unter die Stimme mischen (wenn im Story-Ordner eine music.mp3 liegt)."""
+        self.cfg["story_music"] = bool(on)
+        self.save()
+        return {"music": self.cfg["story_music"]}
+
+    def api_story_music(self, id):
+        """Hintergrundmusik fuer eine Story komponieren lassen (ElevenLabs Music) -> Task."""
+        key = self._story_key()
+        if not key:
+            raise ApiError(_("Connect ElevenLabs first."))
+        try:
+            stories.get(id)
+        except stories.StoryError as e:
+            raise ApiError(str(e))
+
+        def run(t):
+            t.set(0.02, _("ElevenLabs is composing …"))
+            try:
+                return stories.make_music(self.cfg, id, key, progress=lambda p, l=None: t.set(p, l),
+                                          cancelled=lambda: t.cancelled)
+            except stories.StoryError as e:
+                raise RuntimeError(str(e))
+        return {"task": self.task("story_music", run, _("ElevenLabs is composing …"))}
 
     def api_story_captions(self, on):
         """Untertitel ins fertige Video einbrennen (aus = der Nutzer macht sie selbst im Schnittprogramm)."""

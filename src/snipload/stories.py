@@ -120,7 +120,11 @@ MAIN_PICKS = ["9XfYMbJVZqPHaQtYnTAO", "TtRFBnwQdH1k01vR0hMz", "yl2ZDV1MzN4HbQJbM
               "hxPRa8HUuKYsm1kiWDEi", "UGTtbzgh3HObxRjWaSpr", "7QN34D2r3hCNwbOYIeK0", "AaOhDHYJ1XLZk74lXhdE"]
 TEMPOS = (1.0, 1.05, 1.1, 1.15, 1.2, 1.25)
 TEMPO_DEFAULT = "auto"                  # so schnell, dass es wie bei den grossen Story-Kanaelen klingt
-TARGET_WPS = 3.5                        # Woerter je Sekunde (die grossen Story-Shorts: 3,7-4,0)
+TARGET_WPS = 3.85                       # Woerter je Sekunde (die grossen Story-Shorts: 3,7-4,0)
+GAP_WORD = 0.09                         # so viel Pause bleibt hoechstens: zwischen zwei Woertern,
+GAP_COMMA = 0.12                        # ... nach einem Komma,
+GAP_SENTENCE = 0.16                     # ... nach einem Satz oder vor dem naechsten Sprecher (Vorbilder: nie ueber 0,3 s)
+GAP_MIN_CUT = 0.04                      # kleinere Schnitte lohnen nicht
 TEMPO_MAX = 1.25                        # schneller klingt es gepresst
 
 # --------------------------------------------------------------------------------------------- Stories
@@ -134,6 +138,15 @@ STORIES = [
         "id": "no-pain-neighbor",
         "title": "My neighbor didn't know I can't feel pain 🔥",
         "set": "backyard",
+        # ein Stueck von Anfang bis Ende (so machen es die Vorbilder), frech und verspielt
+        "music": [(0, "sneaky")],
+        # Geraeusche: (Zeile, Wort, Name[, dB])
+        "sfx": [(0, 0, "sizzle", -12), (1, 10, "sizzle", -7), (3, 7, "whoosh"), (3, 13, "clang", -6),
+                (6, 15, "whoosh"), (6, 21, "hit", -6), (6, 25, "scream", -8), (6, 28, "clatter", -8),
+                (10, 27, "laugh", -10), (11, 12, "whoosh"), (11, 14, "thud", -8), (13, 5, "whoosh"),
+                (13, 8, "sizzle", -8), (14, 0, "gasp", -12), (16, 5, "sizzle", -8), (16, 10, "scream", -7),
+                (16, 11, "boing", -10), (16, 13, "boing", -10), (16, 15, "boing", -10), (16, 19, "splash", -5),
+                (16, 21, "sizzle", -12), (19, 19, "ding", -12), (20, 6, "ding", -10)],
         "cast": {
             # ruhig, will keinen Streit - haelt den Sohn zweimal zurueck
             "dad": ("Dad", "Broken leg, loves his Sunday barbecue, hates fights",
@@ -204,6 +217,7 @@ STORIES = [
         "id": "cookie-trap",
         "title": "My mom set a trap for the cookie thief 🍪",
         "set": "kitchen",
+        "music": [(0, "sneaky")],
         "cast": {
             # stellt die Falle, ist selbst die Diebin - streng, dann ertappt
             "mom": ("Mom", "Sets a flour trap for the cookie thief – and is the thief herself",
@@ -442,6 +456,7 @@ def status(cfg, story):
     return {"folder": d, "voice": os.path.isfile(vf) and os.path.isfile(words), "voice_file": vf,
             "tempo": story_tempo(cfg, story["id"]),
             "voice_s": dur, "clips": n_clips, "shots": len(story.get("shots") or []),
+            "music": os.path.isfile(os.path.join(d, MUSIC_FILE)),
             "video": video if os.path.isfile(video) else None}
 
 
@@ -551,13 +566,13 @@ def _log(msg):
 
 
 # --------------------------------------------------------------------------------------------- ElevenLabs
-def _call(method, path, key, body=None, query=None, timeout=180):
+def _call(method, path, key, body=None, query=None, timeout=180, raw=False):
     url = API + path
     if query:
         url += "?" + "&".join(f"{k}={v}" for k, v in query.items())
     data = json.dumps(body).encode("utf-8") if body is not None else None
     req = urllib.request.Request(url, data=data, method=method, headers={
-        "xi-api-key": key, "Content-Type": "application/json", "Accept": "application/json",
+        "xi-api-key": key, "Content-Type": "application/json", "Accept": "*/*" if raw else "application/json",
         "User-Agent": "Snipload"})
     t0 = time.time()
     nchars = (sum(len(i.get("text", "")) for i in body.get("inputs") or []) + len(body.get("text") or "")
@@ -568,8 +583,10 @@ def _call(method, path, key, body=None, query=None, timeout=180):
         _log(f"{what} -> gesendet")        # damit man sieht, worauf gewartet wird, falls die Antwort ausbleibt
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            out = json.loads(r.read().decode("utf-8"))
-        _log(f"{what} -> ok {time.time() - t0:.1f}s")
+            out = r.read()
+            if not raw:
+                out = json.loads(out.decode("utf-8"))
+        _log(f"{what} -> ok {time.time() - t0:.1f}s" + (f" {len(out)} Bytes" if raw else ""))
         return out
     except urllib.error.HTTPError as e:
         try:
@@ -1030,6 +1047,248 @@ def make_voice(cfg, sid, key, cast, progress=None, cancelled=None, tempo=None):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+# --------------------------------------------------------------------------------------------- Musik
+# Hintergrundmusik wie bei den grossen Story-Kanaelen: ein leises Instrumental unter der Stimme, das mit der Stimmung
+# der Geschichte wechselt (Einstieg/Spass - Aerger - traurig - Abrechnung - gutes Ende). Jede Story nennt unter "music"
+# ihre Abschnitte als (ab Zeile, Stimmung); ElevenLabs Music komponiert je Abschnitt ein Stueck in passender Laenge.
+# Wer eigene Musik will, legt einfach eine music.mp3 in den Story-Ordner - die wird dann genommen.
+MUSIC_FILE = "music.mp3"
+MUSIC_MODELS = ("music_v2", "music_v1")
+MUSIC_XFADE = 0.7           # Ueberblendung zwischen zwei Stimmungen (Sekunden)
+MUSIC_MIN = 8.0             # kuerzere Abschnitte gehen im Nachbarn auf
+MUSIC_BED = "Instrumental background music for a short narrated cartoon story, no vocals, no spoken words. " \
+            "Simple, clear melody that leaves room for a voice-over, starts right away without a long intro. "
+MOODS = {
+    "sneaky": "Playful, mischievous sneaky comedy underscore: pizzicato strings, light marimba, soft plucked bass, "
+              "curious and cheeky, steady medium tempo around 110 bpm.",
+    "trouble": "Tense comedic trouble: staccato low strings and bassoon, ticking percussion, a sense that something "
+               "unfair is happening, slightly faster, around 120 bpm, building.",
+    "sad": "Sad and gentle: slow solo piano with soft warm strings, lonely and touching, around 70 bpm.",
+    "payback": "Confident payback moment: punchy hip hop drums with cheeky brass stabs and pizzicato, triumphant and "
+               "funny, around 100 bpm, big energy.",
+    "happy": "Warm happy ending: bright ukulele, hand claps, glockenspiel, cheerful and relieved, around 115 bpm.",
+    "scary": "Creepy suspense: dark low drones, slow eerie music box, sparse hits, uneasy, around 80 bpm.",
+}
+MOOD_DEFAULT = "sneaky"
+
+
+def music_plan(story, words):
+    """Abschnitte der Musik aus dem Drehbuch und den Wortzeiten -> [(Start, Ende, Stimmung)], lueckenlos ab 0."""
+    total = max((w["t1"] for w in words), default=0.0) + 0.6
+    starts = {ln: t0 for ln, t0, _t1, _lo, _hi in _line_spans(words)}
+    marks = []
+    for line, mood in (story.get("music") or [(0, MOOD_DEFAULT)]):
+        t = 0.0 if line <= 0 else starts.get(line)
+        if t is None or mood not in MOODS:
+            continue
+        marks.append((max(0.0, t - 0.15), mood))
+    marks.sort()
+    if not marks or marks[0][0] > 0.01:
+        marks.insert(0, (0.0, marks[0][1] if marks else MOOD_DEFAULT))
+    out = []
+    for i, (t0, mood) in enumerate(marks):
+        t1 = marks[i + 1][0] if i + 1 < len(marks) else total
+        if out and (t1 - t0 < MUSIC_MIN or out[-1][2] == mood):
+            out[-1] = (out[-1][0], t1, out[-1][2])            # zu kurz oder gleiche Stimmung: zum Vorgaenger
+        else:
+            out.append((t0, t1, mood))
+    if len(out) > 1 and out[0][1] - out[0][0] < MUSIC_MIN:
+        out[1] = (0.0, out[1][1], out[1][2])
+        out.pop(0)
+    return out
+
+
+def _compose(key, mood, seconds, tick=None, cancelled=None):
+    """Ein Stueck von ElevenLabs Music -> mp3-Bytes. Neuestes Modell zuerst; kennt das Konto es nicht, das aeltere."""
+    body = {"prompt": MUSIC_BED + MOODS[mood], "music_length_ms": int(max(3.0, min(600.0, seconds)) * 1000),
+            "force_instrumental": True}
+    last = None
+    for model in MUSIC_MODELS:
+        try:
+            return _waiting(lambda m=model: _call("POST", "/v1/music", key, dict(body, model_id=m),
+                                                  query={"output_format": "mp3_44100_128"}, timeout=600, raw=True),
+                            tick, cancelled, limit=600)
+        except StoryFatal:
+            raise
+        except StoryError as e:
+            last = e
+            if cancelled and cancelled():
+                raise
+    low = str(last).lower()
+    if "401" in low or "403" in low or "permission" in low or "not available" in low or "plan" in low:
+        raise StoryFatal(_("Your ElevenLabs plan or key can't make music. Allow “Music Generation” for the key, or put your own music.mp3 into the story folder."))  # noqa: E501
+    raise last
+
+
+def make_music(cfg, sid, key, progress=None, cancelled=None):
+    """Musik fuer die ganze Story -> music.mp3 im Story-Ordner (so lang wie die Stimme), music.json mit dem Plan."""
+    story = get(sid)
+    d = story_dir(cfg, sid, make=True)
+    try:
+        ensure_level(cfg, sid)                     # aeltere Stimme erst auf den heutigen Stand (Tempo, Pausen)
+    except StoryError:
+        pass
+    try:
+        with open(os.path.join(d, "words.json"), encoding="utf-8") as f:
+            words = json.load(f)
+    except (OSError, ValueError):
+        raise StoryError(_("Make the voice first."))
+    ff = _ffmpeg()
+    if not ff:
+        raise StoryError(_("ffmpeg is missing."))
+    plan = music_plan(story, words)
+    total = plan[-1][1]
+    prog0 = progress or (lambda p, l=None: None)
+    n_new = make_sounds(cfg, story, key, progress=lambda p, l=None: prog0(0.3 * p, l), cancelled=cancelled)
+
+    def prog(p, l=None):
+        prog0((0.3 if n_new else 0.0) + (0.7 if n_new else 1.0) * p, l)
+    tmp = tempfile.mkdtemp(prefix="snip_music_")
+    try:
+        parts = []
+        for i, (t0, t1, mood) in enumerate(plan):
+            if cancelled and cancelled():
+                raise StoryError(_("Cancelled"))
+            # Laenge so, dass die Ueberblendung genau auf der Grenze liegt
+            need = (t1 - t0) + (MUSIC_XFADE / 2 if i == 0 else MUSIC_XFADE) * (len(plan) > 1) \
+                - (MUSIC_XFADE / 2 if i == len(plan) - 1 and len(plan) > 1 else 0.0)
+            lo, hi = 0.04 + 0.88 * i / len(plan), 0.04 + 0.88 * (i + 1) / len(plan)
+            prog(lo, _("ElevenLabs is composing …"))
+            data = _compose(key, mood, need + 1.5, cancelled=cancelled,
+                            tick=lambda el, lo=lo, hi=hi: prog(min(hi - 0.01, lo + (hi - lo) * el / 60.0),
+                                                               _("ElevenLabs is composing …")))
+            if cancelled and cancelled():
+                raise StoryError(_("Cancelled"))
+            path = os.path.join(tmp, f"part{i}.mp3")
+            with open(path, "wb") as f:
+                f.write(data)
+            parts.append((path, need))
+        prog(0.94, _("ElevenLabs is composing …"))
+        args, flt = [], []
+        for i, (path, need) in enumerate(parts):
+            args += ["-i", path]
+            flt.append(f"[{i}:a]aresample=44100,aformat=channel_layouts=stereo,apad=pad_dur={need:.3f},"
+                       f"atrim=duration={need:.3f},asetpts=PTS-STARTPTS[p{i}]")
+        cur = "[p0]"
+        for i in range(1, len(parts)):
+            flt.append(f"{cur}[p{i}]acrossfade=d={MUSIC_XFADE:.2f}:c1=tri:c2=tri[x{i}]")
+            cur = f"[x{i}]"
+        flt.append(f"{cur}loudnorm=I=-23:TP=-2:LRA=11,afade=t=in:st=0:d=0.3,"
+                   f"afade=t=out:st={max(0.0, total - 1.2):.3f}:d=1.2,atrim=duration={total:.3f}[out]")
+        out = os.path.join(d, MUSIC_FILE)
+        part = out + ".part.mp3"
+        r = subprocess.run([ff, "-hide_banner", "-v", "error", "-y", *args, "-filter_complex", ";".join(flt),
+                            "-map", "[out]", "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "192k", part],
+                           capture_output=True, text=True, creationflags=NO_WINDOW, env=clean_env())
+        if r.returncode != 0 or not os.path.isfile(part):
+            raise StoryError("ffmpeg: " + (r.stderr or "?").strip()[-300:])
+        os.replace(part, out)
+        with open(os.path.join(d, "music.json"), "w", encoding="utf-8") as f:
+            json.dump({"plan": [{"t0": round(a, 3), "t1": round(b, 3), "mood": m} for a, b, m in plan],
+                       "seconds": round(total, 2)}, f, ensure_ascii=False)
+        prog(1.0, _("Music and sounds ready"))
+        return {"folder": d, "music": out, "seconds": round(total, 1), "parts": len(parts), "sounds": n_new}
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+# --------------------------------------------------------------------------------------------- Geraeusche
+# Kurze Geraeusche an den passenden Stellen (Zischen, Schrei, Lachen, Platscher ...), wie bei den Vorbildern: fast jede
+# Handlung hat ihren Ton. Jede Story nennt unter "sfx" ihre Stellen als (Zeile, Wort, Name[, dB]). Die Geraeusche macht
+# ElevenLabs einmal und legt sie in den gemeinsamen Ordner "sounds" (eigene Dateien dort werden nicht ueberschrieben).
+SOUND_DIR = "sounds"
+SOUND_MODEL = "eleven_text_to_sound_v2"
+SOUNDS = {
+    "whoosh": ("Fast cartoon whoosh, something flies through the air, short swish", 0.6),
+    "sizzle": ("Loud sizzling hiss, hot coal searing, steam hissing, close up", 1.4),
+    "clang": ("Heavy metallic clang, a rock hits a metal barbecue grill, short", 0.8),
+    "hit": ("Short punchy impact thump with a small fiery burst", 0.6),
+    "scream": ("Adult man lets out a short sudden yelp of pain, cartoonish scream", 1.0),
+    "laugh": ("A mean man laughing mockingly, short smug chuckle", 1.4),
+    "gasp": ("A man gasps loudly in shock, short", 0.7),
+    "boing": ("Cartoon boing, springy jump sound, short", 0.5),
+    "splash": ("Big water splash, a heavy person jumps into a small paddling pool", 1.3),
+    "clatter": ("Metal kitchen tongs dropping and clattering on a stone floor", 0.8),
+    "thud": ("Dull landing thud, feet hit grass after a jump", 0.5),
+    "ding": ("Bright happy bell ding, short sparkle chime", 0.8),
+    "pop": ("Short cartoon pop", 0.5),
+    "sad": ("Sad descending cartoon trombone, wah wah, short", 1.2),
+}
+SOUND_GAIN = -7.0           # dB unter Vollpegel, wenn die Story nichts anderes sagt
+
+
+def sound_dir(cfg, make=False):
+    d = os.path.join(base_dir(cfg), SOUND_DIR)
+    if make:
+        os.makedirs(d, exist_ok=True)
+    return d
+
+
+def sound_path(cfg, name):
+    p = os.path.join(sound_dir(cfg), name + ".mp3")
+    return p if os.path.isfile(p) else None
+
+
+def sound_cues(cfg, story, words):
+    """-> [(Zeit, Datei, dB)] fuer alle Stellen der Story, zu denen es das Geraeusch gibt."""
+    by = {}
+    for w in words:
+        by.setdefault(w.get("line"), []).append(w)
+    out = []
+    for cue in story.get("sfx") or []:
+        line, word, name = cue[0], cue[1], cue[2]
+        ws = by.get(line) or []
+        p = sound_path(cfg, name)
+        if not ws or not p:
+            continue
+        n_text = max(1, len(spoken(story["lines"][line][1]).split()))
+        k = min(word, len(ws) - 1) if len(ws) == n_text else min(len(ws) - 1, int(round(word * len(ws) / n_text)))
+        out.append((max(0.0, float(ws[k]["t0"]) - 0.03), p, float(cue[3]) if len(cue) > 3 else SOUND_GAIN))
+    return sorted(out)
+
+
+def make_sounds(cfg, story, key, progress=None, cancelled=None):
+    """Fehlende Geraeusche der Story von ElevenLabs holen (auf gleichen Spitzenpegel gebracht). -> Anzahl neuer"""
+    need = [n for n in dict.fromkeys(c[2] for c in story.get("sfx") or []) if n in SOUNDS and not sound_path(cfg, n)]
+    if not need:
+        return 0
+    ff = _ffmpeg()
+    d = sound_dir(cfg, make=True)
+    done = 0
+    for i, name in enumerate(need):
+        if cancelled and cancelled():
+            raise StoryError(_("Cancelled"))
+        if progress:
+            progress(i / len(need), _("ElevenLabs is making the sounds …"))
+        text, secs = SOUNDS[name]
+        data = _waiting(lambda: _call("POST", "/v1/sound-generation", key,
+                                      {"text": text, "duration_seconds": secs, "prompt_influence": 0.5,
+                                       "model_id": SOUND_MODEL}, query={"output_format": "mp3_44100_128"},
+                                      timeout=180, raw=True), None, cancelled, limit=180)
+        raw = os.path.join(d, name + ".raw.mp3")
+        out = os.path.join(d, name + ".mp3")
+        with open(raw, "wb") as f:
+            f.write(data)
+        ok = False
+        if ff:
+            # Spitzenpegel messen und auf -1 dB bringen, kurzes Ein-/Ausblenden gegen Knackser
+            r = subprocess.run([ff, "-hide_banner", "-nostats", "-i", raw, "-af", "volumedetect", "-f", "null", "-"],
+                               capture_output=True, text=True, creationflags=NO_WINDOW, env=clean_env())
+            m = re.search(r"max_volume:\s*(-?[\d.]+) dB", r.stderr or "")
+            gain = max(-20.0, min(30.0, -1.0 - float(m.group(1)))) if m else 0.0
+            r = subprocess.run([ff, "-hide_banner", "-v", "error", "-y", "-i", raw, "-af",
+                                f"volume={gain:.2f}dB,afade=t=in:d=0.01,areverse,afade=t=in:d=0.08,areverse",
+                                "-ar", "44100", "-ac", "2", "-c:a", "libmp3lame", "-b:a", "192k", out],
+                               capture_output=True, text=True, creationflags=NO_WINDOW, env=clean_env())
+            ok = r.returncode == 0 and os.path.isfile(out)
+        if ok:
+            os.remove(raw)
+        else:
+            os.replace(raw, out)
+        done += 1
+    return done
+
+
 def _tempo_ok(tempo):
     """"auto" oder ein Faktor zwischen 0,85 und 1,3."""
     if tempo is None or str(tempo).strip().lower() == "auto":
@@ -1041,17 +1300,49 @@ def _tempo_ok(tempo):
     return round(min(1.3, max(0.85, t)), 3)
 
 
+def _gap_cuts(words, tempo):
+    """Sprechpausen, die laenger sind als erlaubt, herausschneiden -> [(von, bis)] in den Zeiten von `words`
+    (Rohzeit; erlaubt sind GAP_* Sekunden im fertigen Tempo). Nach dem Wort bleibt etwas Ausklang stehen."""
+    cuts = []
+    for a, b in zip(words, words[1:]):
+        end = str(a.get("w") or "").rstrip('"\'”’)')[-1:]
+        keep = GAP_SENTENCE if (a.get("line") != b.get("line") or end in ".!?…") else \
+            GAP_COMMA if end in ",;:" else GAP_WORD
+        keep *= tempo
+        gap = float(b["t0"]) - float(a["t1"])
+        if gap - keep >= GAP_MIN_CUT * tempo:
+            cuts.append((float(a["t1"]) + keep * 0.6, float(b["t0"]) - keep * 0.4))
+    return cuts
+
+
+def _apply_cuts(words, cuts):
+    """Wortzeiten nach dem Herausschneiden."""
+    out, gone, i = [], 0.0, 0
+    for w in words:
+        while i < len(cuts) and cuts[i][1] <= float(w["t0"]) + 1e-6:
+            gone += cuts[i][1] - cuts[i][0]
+            i += 1
+        out.append(dict(w, t0=float(w["t0"]) - gone, t1=float(w["t1"]) - gone))
+    return out
+
+
 def _auto_tempo(words):
-    """Faktor, mit dem die Stimme auf TARGET_WPS kommt (nie langsamer als gesprochen, hoechstens TEMPO_MAX)."""
+    """Faktor, mit dem die Stimme (nach dem Kuerzen der Pausen) auf TARGET_WPS kommt - nie langsamer als gesprochen,
+    hoechstens TEMPO_MAX."""
     if len(words) < 3:
         return 1.0
-    span = float(words[-1]["t1"]) - float(words[0]["t0"])
-    if span <= 0.5:
-        return 1.0
-    return round(min(TEMPO_MAX, max(1.0, TARGET_WPS / (len(words) / span))), 3)
+    tempo = 1.0
+    for _n in range(3):                                 # die erlaubte Pause haengt vom Tempo ab: kurz einpendeln
+        tight = _apply_cuts(words, _gap_cuts(words, tempo))
+        span = tight[-1]["t1"] - tight[0]["t0"]
+        if span <= 0.5:
+            return 1.0
+        tempo = min(TEMPO_MAX, max(1.0, TARGET_WPS / (len(words) / span)))
+    return round(tempo, 3)
 
 
-LEVEL = 2                 # Fassung des Lautstaerke-Ausgleichs (steht in tempo.json; aeltere Stimmen werden nachgezogen)
+LEVEL = 3                 # Fassung der Aufbereitung (steht in tempo.json; aeltere Stimmen werden nachgezogen):
+#                           2 = Lautstaerke je Zeile angeglichen, 3 = Sprechpausen gekuerzt + schnelleres Ziel-Tempo
 LEVEL_TARGET = -16.0      # Ziel-Lautheit in LUFS (ueblich fuer Shorts)
 
 
@@ -1103,12 +1394,16 @@ def _level_filter(ff, src, words):
     return flt
 
 
-def _atempo(src, dst, tempo, words=None):
+def _atempo(src, dst, tempo, words=None, cuts=None):
     ff = _ffmpeg()
     if not ff:
         raise StoryError(_("ffmpeg is missing."))
     part = dst + ".part.mp3"
     chain = _level_filter(ff, src, words) if words else []
+    if cuts:
+        # Pausen raus: die Schnitte liegen in der Stille zwischen zwei Woertern
+        drop = "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in cuts)
+        chain.append(f"aselect='not({drop})',asetpts=N/SR/TB")
     if abs(tempo - 1.0) > 1e-3:
         chain.append(f"atempo={tempo:.3f}")
     af = ["-filter:a", ",".join(chain)] if chain else []
@@ -1136,13 +1431,35 @@ def set_tempo(cfg, sid, tempo):
     auto = tempo == "auto"
     if auto:
         tempo = _auto_tempo(words)
-    _atempo(raw, voice, tempo, words)
-    out = [dict(w, t0=round(w["t0"] / tempo, 3), t1=round(w["t1"] / tempo, 3)) for w in words]
+    _keep_take_words(d)
+    cuts = _gap_cuts(words, tempo)
+    _atempo(raw, voice, tempo, words, cuts)
+    out = [dict(w, t0=round(w["t0"] / tempo, 3), t1=round(w["t1"] / tempo, 3)) for w in _apply_cuts(words, cuts)]
     with open(wpath, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False)
     with open(os.path.join(d, "tempo.json"), "w", encoding="utf-8") as f:
-        json.dump({"tempo": tempo, "auto": auto, "level": LEVEL}, f)
+        json.dump({"tempo": tempo, "auto": auto, "level": LEVEL, "cut": round(sum(b - a for a, b in cuts) / tempo, 2)}, f)
     return tempo
+
+
+TAKE_WORDS = "take_words.json"      # in clips/: die Wortzeiten, zu denen die Roblox-Aufnahme gedreht wurde
+
+
+def _keep_take_words(d):
+    """Bevor sich die Wortzeiten aendern: gibt es schon eine Roblox-Aufnahme, merken, zu welchen Zeiten sie gedreht
+    wurde - der Schnitt zieht das Bild dann auf die neuen Zeiten (storycut), statt dass neu gedreht werden muss."""
+    clips = os.path.join(d, "clips")
+    keep, wpath = os.path.join(clips, TAKE_WORDS), os.path.join(d, "words.json")
+    try:
+        has_take = any(f.lower().startswith("take.") and f.lower().endswith((".mp4", ".mov", ".mkv"))
+                       for f in os.listdir(clips))
+    except OSError:
+        return
+    if has_take and not os.path.isfile(keep) and os.path.isfile(wpath):
+        try:
+            shutil.copyfile(wpath, keep)
+        except OSError:
+            pass
 
 
 def ensure_level(cfg, sid):
