@@ -661,7 +661,7 @@ def run(out_path):
                     picks = stories.char_info(st, c)["picks"]
                     if not picks or any(v not in stories.VOICES for v in picks):
                         raise RuntimeError(f"{st['id']}: Figur {c} ohne Stimmen aus der Sammlung")
-            st = stories.STORIES[0]
+            st = stories.get("cookie-trap")
             cfg = {"story_cast": {"narrator": "own_new"}}
             cast = stories.cast_for(cfg, st)
             want = {"narrator": "own_new", **{c: stories.char_info(st, c)["picks"][0] for c in stories.characters(st)}}

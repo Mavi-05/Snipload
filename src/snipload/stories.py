@@ -128,6 +128,78 @@ TEMPO_MAX = 1.25                        # schneller klingt es gepresst
 # Einstellungen: was die Kamera in Roblox zeigt, ab welcher Zeile (Kuerzel siehe roblox_shots.lua).
 STORIES = [
     {
+        # ~100 s. Vorbild fuer Art und Spannungsbogen: His Story "I've Never Felt Pain" (Wunsch 18.12.: "sowas
+        # aehnliches"). Gleiche Idee (spuert keinen Schmerz, Nachbar schikaniert den Vater, zweimal haelt der Vater
+        # ihn zurueck, beim dritten Mal dreht er den Spiess um) - eigene Worte, eigene Einzelheiten, harmloser Schluss.
+        "id": "no-pain-neighbor",
+        "title": "My neighbor didn't know I can't feel pain 🔥",
+        "set": "backyard",
+        "cast": {
+            # ruhig, will keinen Streit - haelt den Sohn zweimal zurueck
+            "dad": ("Dad", "Broken leg, loves his Sunday barbecue, hates fights",
+                    ["rMR2aFus0sn0UHn8eNS0", "tb9W2lO0OGBhOGgSG7EC", "gOupLcAkjEnguROwi4oS"]),
+            # der neue Nachbar: laut, fies, am Ende ganz klein
+            "neighbor": ("Neighbor", "The new neighbor who throws hot coals over the fence",
+                         ["IRHApOXLvnW57QJPQH2P", "2gPFXx8pN3Avh27Dw5Ma", "XkkF7TkvFkoWRi38zCO3"]),
+        },
+        "lines": [
+            # Aufhaenger: Faehigkeit + Versprechen, dass es jemand zu spueren bekommt
+            ("narrator", "I can't feel pain. At all. And my new neighbor found that out the hard way."),
+            ("narrator", "I was born like this. I can press my hand on a hot stove and feel nothing. "
+                         "A pretty useless superpower. At least, that's what I thought."),
+            ("narrator", "Dad broke his leg last month. The one thing that still makes him happy is his "
+                         "Sunday barbecue."),
+            ("narrator", "But one Sunday, a glowing hot coal came flying over the fence and smashed "
+                         "into our grill."),
+            ("neighbor", "[shouting] Hey! Your smoke is in my yard! Shut it down. Now!"),
+            ("dad", "[calm] We don't want any trouble. Let it go, son."),
+            ("narrator", "So I let it go. But the next Sunday, he leaned over the fence and threw another one. "
+                         "This time it hit Dad's arm. Dad screamed and dropped his tongs."),
+            ("narrator", "I jumped up. But Dad grabbed my sleeve."),
+            ("dad", "[strained] No. He's not worth it."),
+            ("neighbor", "[mocking] Yeah. Listen to your daddy."),
+            ("narrator", "The Sunday after that, Dad didn't even go outside. He just sat at the window, staring "
+                         "at his cold grill. And next door, the neighbor was grilling. Grinning right at us."),
+            ("narrator", "That's when I was done letting it go. I walked outside and jumped his fence."),
+            ("neighbor", "[laughing] Oh, you want one too?"),
+            ("narrator", "He flicked a red hot coal straight at me. And I caught it. With my bare hand. "
+                         "Then I just stood there. Holding it."),
+            ("neighbor", "[scared] What... how are you holding that?!"),
+            ("narrator", "I can't feel pain, buddy. Can you?"),
+            ("narrator", "I dropped the coal right into his apron pocket. He screamed, hopped across the whole "
+                         "yard, and jumped butt first into his kids' paddling pool."),
+            ("narrator", "My dad grills on Sundays. Every Sunday. Got it?"),
+            ("neighbor", "[whimpering] Got it! Got it!"),
+            ("narrator", "The next Sunday, Dad was back at his grill. And guess who showed up at the fence with "
+                         "a plate of steaks, saying sorry."),
+            # Rueckgriff auf den Aufhaenger
+            ("narrator", "And my hand? Not even a mark."),
+        ],
+        "shots": [
+            {"line": 0, "shot": "kid_close", "do": "kid holds a glowing coal, grins into the camera (flash-forward)"},
+            {"line": 1, "shot": "insert_stove", "do": "his hand flat on a glowing stove, he shrugs"},
+            {"line": 2, "shot": "yard_wide", "do": "dad with a cast on his leg at the grill, happy"},
+            {"line": 3, "shot": "insert_coal", "do": "a glowing coal flies over the fence and hits the grill"},
+            {"line": 4, "shot": "neighbor_fence", "do": "neighbor leans over the fence, yelling"},
+            {"line": 5, "shot": "dad_close", "do": "dad raises his hands, calm"},
+            {"line": 6, "shot": "neighbor_fence", "do": "next sunday: he throws again, it hits dad's arm, tongs drop"},
+            {"line": 7, "shot": "kid_close", "do": "kid jumps up, dad grabs his sleeve"},
+            {"line": 8, "shot": "dad_close", "do": "dad shakes his head"},
+            {"line": 9, "shot": "neighbor_fence", "do": "neighbor, arms crossed, smug"},
+            {"line": 10, "shot": "window", "do": "dad at the window, cold grill outside, neighbor grilling and grinning"},
+            {"line": 11, "shot": "kid_close", "do": "kid's face hardens, he walks out and jumps the fence"},
+            {"line": 12, "shot": "neighbor_yard", "do": "neighbor laughs, picks up a coal with a glove"},
+            {"line": 13, "shot": "insert_catch", "do": "the coal flies - caught in his bare hand, he holds it"},
+            {"line": 14, "shot": "neighbor_close", "do": "neighbor's face falls, steps back"},
+            {"line": 15, "shot": "kid_close", "do": "kid, calm, holds the coal up"},
+            {"line": 16, "shot": "neighbor_yard", "do": "coal in the apron pocket, he hops around, lands in the paddling pool"},
+            {"line": 17, "shot": "kid_low", "do": "kid stands over him at the pool"},
+            {"line": 18, "shot": "neighbor_close", "do": "neighbor in the pool, nodding fast"},
+            {"line": 19, "shot": "yard_wide", "do": "dad back at the grill, neighbor at the fence with a plate of steaks"},
+            {"line": 20, "shot": "insert_hand", "do": "kid shows his open hand: nothing"},
+        ],
+    },
+    {
         # ~60 s: erst mal kurz (Wunsch 18.12.). Gleiches Set wie die Zeugnis-Story (Kueche, Nacht/Tag)
         "id": "cookie-trap",
         "title": "My mom set a trap for the cookie thief 🍪",
@@ -135,7 +207,7 @@ STORIES = [
         "cast": {
             # stellt die Falle, ist selbst die Diebin - streng, dann ertappt
             "mom": ("Mom", "Sets a flour trap for the cookie thief – and is the thief herself",
-                    ["Qhy2bSYK542yAXdN9GOb", "dRRLDzRFSmezEXHCe9CL", "QtY3JBOUKEB5xzrRfOKc"]),
+                    ["dRRLDzRFSmezEXHCe9CL", "OQrrlJzzrWm1BHlZomP5", "QtY3JBOUKEB5xzrRfOKc", "Qhy2bSYK542yAXdN9GOb"]),
             # ein trockener Satz am Morgen - ruhig und tief wirkt am lustigsten
             "dad": ("Dad", "Finds the bunny-slipper footprints the next morning",
                     ["rMR2aFus0sn0UHn8eNS0", "tb9W2lO0OGBhOGgSG7EC", "gOupLcAkjEnguROwi4oS"]),
