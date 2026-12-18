@@ -641,19 +641,33 @@ def run(out_path):
             v2_ok[0] = False
             if stories.own_voices(stories.voices("KEY")) != own:
                 raise RuntimeError("Ersatz /v1/voices")
-            cast, seen, new = stories.cast_with_own(vl, {"narrator": arthur}, [])
-            if cast["narrator"] != "own_new" or new != "own_new" or seen != ["own_new", "own_old"]:
-                raise RuntimeError(f"neuer Klon: {cast}, {seen}, {new}")
-            cast2, seen2, new2 = stories.cast_with_own(vl, dict(cast, narrator=alex), seen)
-            if cast2["narrator"] != alex or new2 or seen2 != seen:
-                raise RuntimeError(f"Handwahl ueberschrieben: {cast2}")
+            main, seen, new = stories.main_with_own(vl, arthur, [])
+            if main != "own_new" or new != "own_new" or seen != ["own_new", "own_old"]:
+                raise RuntimeError(f"neuer Klon: {main}, {seen}, {new}")
+            main2, seen2, new2 = stories.main_with_own(vl, alex, seen)
+            if main2 != alex or new2 or seen2 != seen:
+                raise RuntimeError(f"Handwahl ueberschrieben: {main2}")
             vl3 = vl + [{"id": "own_3", "name": "Neu", "own": True, "made": 3000}]
-            cast3, _s3, new3 = stories.cast_with_own(vl3, cast2, seen2)
-            if cast3["narrator"] != "own_3" or new3 != "own_3":
-                raise RuntimeError(f"noch neuerer Klon: {cast3}")
-            if stories.cast_with_own([v for v in vl if not v["own"]], {}, [])[0]["narrator"] != \
-                    stories.PICKS["narrator"][0][0]:
+            main3, _s3, new3 = stories.main_with_own(vl3, main2, seen2)
+            if main3 != "own_3" or new3 != "own_3":
+                raise RuntimeError(f"noch neuerer Klon: {main3}")
+            if stories.main_with_own([v for v in vl if not v["own"]], None, [])[0] != stories.MAIN_PICKS[0]:
                 raise RuntimeError("ohne Klon nicht der erste Vorschlag")
+            # Stimmen je Story: jede Figur hat meine Vorschlaege (aus der Sammlung), eigene Wahl gilt nur fuer die Story
+            for st in stories.STORIES:
+                for c in stories.characters(st):
+                    picks = stories.char_info(st, c)["picks"]
+                    if not picks or any(v not in stories.VOICES for v in picks):
+                        raise RuntimeError(f"{st['id']}: Figur {c} ohne Stimmen aus der Sammlung")
+            st = stories.STORIES[0]
+            cfg = {"story_cast": {"narrator": "own_new"}}
+            cast = stories.cast_for(cfg, st)
+            want = {"narrator": "own_new", **{c: stories.char_info(st, c)["picks"][0] for c in stories.characters(st)}}
+            if cast != want or len(set(cast.values())) != len(cast):
+                raise RuntimeError(f"Besetzung: {cast}")
+            cfg["story_casts"] = {st["id"]: {"mom": "eigene"}}
+            if stories.cast_for(cfg, st)["mom"] != "eigene" or stories.cast_for(cfg, st)["dad"] != want["dad"]:
+                raise RuntimeError("eigene Wahl fuer eine Figur")
             # Modell: v4 geht nicht -> v3; Stimme nicht gefunden -> sofort Fehler (nicht am Modell)
             stories._dialog_ok = None
             errors = ["ElevenLabs 422: [{'loc': ['body', 'model_id'], 'msg': 'invalid model'}]"]
@@ -671,7 +685,8 @@ def run(out_path):
         finally:
             stories._call = real
             stories._dialog_ok = None
-        return f"{len(vl)} Stimmen, eigene {own}; Hauptfigur {cast['narrator']}, Handwahl bleibt; v4 -> v3"
+        return (f"{len(vl)} Stimmen, eigene {own}; Hauptfigur {main}, Handwahl bleibt; Besetzung je Story "
+                f"{', '.join(f'{k}={v[:6]}' for k, v in cast.items())}; v4 -> v3")
     step("Roblox-Stories: eigene Stimme als Hauptfigur", story_eigene_stimme)
 
     def story_schnitt():

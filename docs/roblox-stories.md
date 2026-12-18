@@ -73,8 +73,15 @@ Titel: kurz, erste Person oder Rätsel, ein Emoji am Ende („He Promised Me Unl
   Starter-Abo, 1–2 Minuten saubere Aufnahme). Snipload erkennt eigene Klone im Konto (Kategorie `cloned`, bzw.
   `professional` mit `is_owner`; keine aus der Bibliothek hinzugefügten Stimmen) und setzt einen neuen Klon einmal
   als Hauptfigur. Wählt er danach selbst etwas anderes, bleibt das.
-- **Nebenfiguren** (Papa, Mama, Schwester …) behalten je Rolle ihre eigene Stimme in allen Stories – so klingt
-  es wie ein Hörspiel statt wie ein Vorleser.
+- **Nebenfiguren: Stimmen je Story, nicht fest je Rolle** (Wunsch 18.12.: „Es soll jetzt nicht feste Stimmen
+  geben … die Stimmen sollst du dann raussuchen“). Jede Story hat in `cast` ihre Figuren mit Name, kurzer
+  Beschreibung und meinen Stimmen-Vorschlägen (erste = meine Wahl, dahinter Ersatz). Die Vorschläge kommen aus
+  der Sammlung `VOICES` (ElevenLabs-Bibliothek, z. B. Väter/Mütter-Seiten, und ∞-Stimmen). Der Nutzer kann je
+  Story und Figur umstellen (`story_casts`), das gilt nur für diese Story.
+- **Keine Kinderstimmen**: ElevenLabs lässt Kinderstimmen und kindlich klingende Stimmen nicht in die Bibliothek.
+  Kleine Geschwister bekommen helle, junge Stimmen (z. B. „Emma – Adorable and Upbeat“).
+- **Hauptfigur-Look**: ein fester Roblox-Skin für den Nutzer, in jeder Story gleich (wie bei His Story die
+  Figur mit den orangen Haaren) – wird in Studio gebaut, sobald eine neue Baseplate offen ist.
 - **Modell**: Eleven v4 über `text-to-dialogue/with-timestamps` (`language_code: en`), geht das nicht, Eleven v3.
   Laut ElevenLabs bildet v4 Instant-Klone genauer ab und spricht bei einem Klon aus einer anderen Sprache
   flüssiges Englisch ohne den Akzent der Aufnahme.

@@ -863,4 +863,7 @@ T = {
     897: 'Como clonar minha voz?',
     898: 'Agora o protagonista fala com a sua própria voz.',
     899: 'Falta uma permissão na sua chave do ElevenLabs ({perm}). No ElevenLabs, libere “Text to Speech” e “Voices: Write” para a chave ou crie uma chave nova.',
+    900: 'O protagonista é você em todas as histórias. Os outros ganham uma voz adequada em cada história – dá para trocar na própria história.',
+    901: 'Mostrar as vozes',
+    902: 'Ocultar as vozes',
 }

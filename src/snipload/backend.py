@@ -1077,28 +1077,34 @@ class Backend:
         return stories.key_get(self.cfg)
 
     def api_stories(self):
-        """Alle Stories mit Stand (Stimme, Aufnahmen, Video) + ob ElevenLabs verbunden ist."""
+        """Alle Stories mit Stand (Stimme, Aufnahmen, Video), ihren Figuren und Stimmen + ob ElevenLabs verbunden ist."""
         roles = {k: {"label": _(v[0]), "desc": _(v[1])} for k, v in stories.ROLES.items()}
-        return {"stories": stories.listing(self.cfg), "key": bool(self._story_key()),
-                "cast": dict(self.cfg.get("story_cast") or {}), "folder": stories.base_dir(self.cfg),
-                "roles": roles, "tempo": self._story_tempo(), "tempos": list(stories.TEMPOS)}
+        return {"stories": stories.listing(self.cfg), "key": bool(self._story_key()), "main": self._story_main(),
+                "folder": stories.base_dir(self.cfg), "roles": roles, "tempo": self._story_tempo(),
+                "tempos": list(stories.TEMPOS), "main_picks": list(stories.MAIN_PICKS)}
 
     def _story_tempo(self):
         return stories._tempo_ok(self.cfg.get("story_tempo", stories.TEMPO_DEFAULT))
 
-    def _story_cast_for(self, vl):
-        """Je Rolle eine Stimme. Taucht ein neuer eigener Klon im Konto auf (die Stimme des Nutzers), spricht er ab
-        jetzt die Hauptfigur - einmal je Klon, danach bleibt, was der Nutzer selbst waehlt. -> (cast, Name oder None)"""
-        cast, seen, new = stories.cast_with_own(vl, self.cfg.get("story_cast"), self.cfg.get("story_own_seen"))
-        if cast != self.cfg.get("story_cast") or seen != sorted(self.cfg.get("story_own_seen") or []):
-            self.cfg["story_cast"] = cast
+    def _story_main(self):
+        return (self.cfg.get("story_cast") or {}).get(stories.MAIN) or stories.MAIN_PICKS[0]
+
+    def _story_main_for(self, vl):
+        """Stimme der Hauptfigur (gilt fuer alle Stories). Taucht ein neuer eigener Klon im Konto auf (die Stimme des
+        Nutzers), spricht er ab jetzt die Hauptfigur - einmal je Klon, danach bleibt, was der Nutzer waehlt.
+        -> (voice_id, Name des neuen Klons oder None)"""
+        cur = (self.cfg.get("story_cast") or {}).get(stories.MAIN)
+        main, seen, new = stories.main_with_own(vl, cur, self.cfg.get("story_own_seen"))
+        if main != cur or seen != sorted(self.cfg.get("story_own_seen") or []):
+            self.cfg["story_cast"] = {stories.MAIN: main}
             self.cfg["story_own_seen"] = seen
             self.save()
-        return cast, next((v["name"] for v in vl if new and v["id"] == new), None)
+        return main, next((v["name"] for v in vl if new and v["id"] == new), None)
 
     def _story_voices_reply(self, vl):
-        cast, own_new = self._story_cast_for(vl)
-        return {"key": True, "voices": stories.options(vl), "cast": cast, "own_new": own_new}
+        main, own_new = self._story_main_for(vl)
+        return {"key": True, "voices": stories.options(vl), "main": main, "own_new": own_new,
+                "stories": stories.listing(self.cfg)}
 
     def api_story_key(self, key=None):
         """ElevenLabs-Schluessel speichern (vorher pruefen: Stimmen abrufen); leer = entfernen."""
@@ -1118,10 +1124,10 @@ class Backend:
         return self._story_voices_reply(vl)
 
     def api_story_voices(self, fresh=False):
-        """Stimmen-Auswahl: Vorschlaege (Infinity-Stimmen von ElevenLabs) + Stimmen im Konto, und je Rolle die Wahl."""
+        """Stimmen zur Auswahl (meine Sammlung + Konto), die Stimme der Hauptfigur und je Story die Figuren."""
         key = self._story_key()
         if not key:
-            return {"key": False, "voices": [], "cast": {}}
+            return {"key": False, "voices": [], "main": self._story_main()}
         vl = getattr(self, "_story_voices", None)
         if fresh or vl is None:
             try:
@@ -1131,15 +1137,28 @@ class Backend:
             self._story_voices = vl
         return self._story_voices_reply(vl)
 
-    def api_story_cast(self, role, voice):
-        cast = dict(self.cfg.get("story_cast") or {})
-        if voice:
-            cast[str(role)] = str(voice)
+    def api_story_cast(self, role, voice, id=None):
+        """Stimme waehlen: fuer die Hauptfigur (alle Stories) oder fuer eine Figur einer Story (id). Leer = zurueck zu
+        meinem Vorschlag."""
+        role, voice = str(role), str(voice or "")
+        if role == stories.MAIN:
+            cast = {stories.MAIN: voice or stories.MAIN_PICKS[0]}
+            self.cfg["story_cast"] = cast
         else:
-            cast.pop(str(role), None)
-        self.cfg["story_cast"] = cast
+            try:
+                stories.get(id)
+            except stories.StoryError as e:
+                raise ApiError(str(e))
+            casts = dict(self.cfg.get("story_casts") or {})
+            mine = dict(casts.get(id) or {})
+            if voice:
+                mine[role] = voice
+            else:
+                mine.pop(role, None)
+            casts[id] = mine
+            self.cfg["story_casts"] = casts
         self.save()
-        return cast
+        return {"main": self._story_main(), "stories": stories.listing(self.cfg)}
 
     def api_story_preview(self, voice):
         """Hoerprobe von ElevenLabs fuer eine Stimme (aus dem Konto oder aus der Bibliothek) -> URL"""
@@ -1157,13 +1176,13 @@ class Backend:
             raise ApiError(_("The preview couldn’t be played."))
         return {"url": info["preview"]}
 
-    def api_story_sample(self, role, voice):
-        """Probe: der erste Satz dieser Rolle in dieser Stimme und im eingestellten Tempo -> Ton-URL"""
+    def api_story_sample(self, role, voice, id=None):
+        """Probe: der erste Satz dieser Figur (in dieser Story) in dieser Stimme und im eingestellten Tempo -> Ton-URL"""
         key = self._story_key()
         if not key:
             raise ApiError(_("Connect ElevenLabs first."))
         try:
-            p = stories.sample(self.cfg, key, str(role), str(voice), self._story_tempo())
+            p = stories.sample(self.cfg, key, str(role), str(voice), self._story_tempo(), sid=id)
         except stories.StoryError as e:
             raise ApiError(str(e))
         if self.server:
@@ -1190,9 +1209,8 @@ class Backend:
             story = stories.get(id)
         except stories.StoryError as e:
             raise ApiError(str(e))
-        cast = dict(self.cfg.get("story_cast") or {})
-        missing = [r for r in stories.roles(story) if not cast.get(r)]
-        if missing:
+        cast = stories.cast_for(self.cfg, story)
+        if any(not cast.get(r) for r in stories.roles(story)):
             raise ApiError(_("Pick a voice for every role first."))
 
         def run(t):

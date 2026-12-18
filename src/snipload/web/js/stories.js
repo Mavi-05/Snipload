@@ -2,7 +2,7 @@
 // ElevenLabs (jede Rolle ihre Stimme, Zeit fuer jedes Wort), die Szenen kommen aus Roblox, Untertitel Wort fuer Wort.
 import { S, api, runTask, t, h, icon, clear, definePage, toast, Btn, Select, Sec, Row, Note, Empty, busy, mediaUrl, pathText } from './core.js';
 
-const V = { data: null, voices: null, tasks: {}, open: new Set(), playing: null };
+const V = { data: null, voices: null, tasks: {}, open: new Set(), cast: new Set(), playing: null };
 const CLONE_HELP = 'https://elevenlabs.io/docs/eleven-creative/voices/voice-cloning/instant-voice-cloning';
 let root;
 
@@ -24,10 +24,17 @@ async function load() {
 async function loadVoices(fresh) {
   try {
     V.voices = await api('story_voices', { fresh: !!fresh });
-    if (V.data) V.data.cast = V.voices.cast || {};
+    takeVoices(V.voices);
     ownToast(V.voices);
   } catch (e) { V.voices = { error: e.message, voices: [] }; }
   if (S.page === 'stories') paint();
+}
+
+// Antwort mit Stimme der Hauptfigur und den Stories (Figuren mit ihren Stimmen) uebernehmen
+function takeVoices(r) {
+  if (!V.data || !r) return;
+  if (r.main) V.data.main = r.main;
+  if (r.stories) V.data.stories = r.stories;
 }
 
 // ein neuer eigener Klon im ElevenLabs-Konto spricht ab jetzt die Hauptfigur - einmal Bescheid sagen
@@ -52,8 +59,8 @@ function keyBox() {
     try {
       const r = await api('story_key', { key });
       V.data.key = true;
-      V.voices = { key: true, voices: r.voices, cast: r.cast };
-      V.data.cast = r.cast;
+      V.voices = { key: true, voices: r.voices, main: r.main };
+      takeVoices(r);
       toast(t('ElevenLabs is connected.'), 'success');
       ownToast(r);
       paint();
@@ -66,12 +73,46 @@ function keyBox() {
     h('div.hstack', { style: { gap: '8px' } }, h('div.grow', inp), save));
 }
 
-function usedRoles() {
-  const seen = [];
-  for (const s of V.data.stories || []) for (const r of s.roles) if (!seen.includes(r)) seen.push(r);
-  return seen;
+// ------------------------------------------------------------------ Stimmen-Auswahl
+function voiceLabel(v, star) {
+  return (v.own ? '🎙 ' : v.inf ? '∞ ' : '') + v.name + (star ? ' ★' : '')
+    + (v.own ? ` – ${t('your voice')}` : v.desc ? ` – ${v.desc}` : '');
 }
 
+// erst die Vorschlaege (der erste = meine Wahl, mit Stern), dann der Rest meiner Sammlung, dann das Konto
+function voiceOpts(first, cur) {
+  const all = (V.voices && V.voices.voices) || [];
+  const byId = new Map(all.map(v => [v.id, v]));
+  const top = first.filter((id, i) => first.indexOf(id) === i).map(id => byId.get(id) || { id, name: id });
+  const rest = all.filter(v => !first.includes(v.id));
+  const opts = [...top.map((v, i) => [v.id, voiceLabel(v, i === 0)]), ...rest.map(v => [v.id, voiceLabel(v)])];
+  if (cur && !opts.some(o => o[0] === cur)) opts.push([cur, cur]);
+  return opts;
+}
+
+// eine Figur: Stimme waehlen, ElevenLabs-Hoerprobe, ihr erster Satz in dieser Stimme
+function voiceRow(label, hint, role, sid, cur, first, onPick) {
+  const all = (V.voices && V.voices.voices) || [];
+  const cv = all.find(v => v.id === cur) || {};
+  const canPlay = cur && !(cv.own && !cv.preview);    // eigene Klone haben meist keine Hoerprobe von ElevenLabs
+  const play = Btn('', { sm: true, kind: 'ghost', icon: 'play', tip: t('Listen to this voice'),
+    onclick: e => busy(e.currentTarget, async () => {
+      try { const x = await api('story_preview', { voice: cur }); preview(x.url); } catch (err) { toast(err.message, 'error'); }
+    }) });
+  const probe = Btn(t('Try it'), { sm: true, kind: 'ghost', icon: 'audio-lines', tip: t("Hear this role's first line in this voice"),
+    onclick: e => busy(e.currentTarget, async () => {
+      try { const x = await api('story_sample', { role, voice: cur, id: sid }); preview(x.url); } catch (err) { toast(err.message, 'error'); }
+    }) });
+  return Row(label, h('div.hstack', { style: { gap: '6px', minWidth: '0' } },
+    Select(voiceOpts(first, cur), cur, onPick, { style: { maxWidth: '340px' } }),
+    canPlay ? play : null, cur ? probe : null), { hint });
+}
+
+function pickVoice(role, voice, sid) {
+  api('story_cast', { role, voice, id: sid }).then(r => { takeVoices(r); paint(); }).catch(e => toast(e.message, 'error'));
+}
+
+// Hauptfigur (gilt fuer jede Story) + Tempo; die anderen Figuren stehen bei ihrer Story
 function castBox() {
   const vo = V.voices;
   if (!vo) return Sec(t('Voices from ElevenLabs'), h('p.hint', t('Loading your voices …')));
@@ -81,54 +122,41 @@ function castBox() {
         Btn(t('Try again'), { sm: true, icon: 'refresh-cw', onclick: () => { V.voices = null; paint(); loadVoices(true); } }),
         disconnectBtn()));
   }
-  const all = vo.voices || [];
-  const own = all.filter(v => v.own);                 // eigene Klone (die Stimme des Nutzers)
-  const rows = usedRoles().map(role => {
-    const r = (V.data.roles || {})[role] || { label: role };
-    const cur = (V.data.cast || {})[role] || '';
-    // Hauptfigur: erst die eigene Stimme. Dann die Vorschlaege fuer diese Rolle (der erste = meine Wahl), die anderen
-    // Vorschlaege und das Konto
-    const lead = role === 'narrator' ? own : [];
-    const mine = all.filter(v => !v.own && (v.pick || []).includes(role));
-    const more = all.filter(v => !v.own && (v.pick || []).length && !(v.pick || []).includes(role));
-    const acct = all.filter(v => !v.own && !(v.pick || []).length);
-    const tail = role === 'narrator' ? [] : own;
-    const best = (lead[0] || mine[0] || {}).id;
-    const label = v => (v.own ? '🎙 ' : v.inf ? '∞ ' : '') + v.name + (v.id === best ? ' ★' : '')
-      + (v.own ? ` – ${t('your voice')}` : v.desc ? ` – ${v.desc}` : '');
-    const opts = [...lead, ...mine, ...more, ...acct, ...tail].map(v => [v.id, label(v)]);
-    if (cur && !opts.some(o => o[0] === cur)) opts.push([cur, cur]);
-    // eigene Klone haben meist keine Hoerprobe von ElevenLabs - dann nur "Ausprobieren"
-    const cv = all.find(v => v.id === cur) || {};
-    const canPlay = cur && !(cv.own && !cv.preview);
-    const play = Btn('', { sm: true, kind: 'ghost', icon: 'play', tip: t('Listen to this voice'),
-      onclick: e => busy(e.currentTarget, async () => {
-        try { const x = await api('story_preview', { voice: cur }); preview(x.url); } catch (err) { toast(err.message, 'error'); }
-      }) });
-    const probe = Btn(t('Try it'), { sm: true, kind: 'ghost', icon: 'audio-lines', tip: t("Hear this role's first line in this voice"),
-      onclick: e => busy(e.currentTarget, async () => {
-        try { const x = await api('story_sample', { role, voice: cur }); preview(x.url); } catch (err) { toast(err.message, 'error'); }
-      }) });
-    return Row(r.label, h('div.hstack', { style: { gap: '6px', minWidth: '0' } },
-      Select(opts, cur, v => api('story_cast', { role, voice: v }).then(c => { V.data.cast = c; paint(); }).catch(e => toast(e.message, 'error')), { style: { maxWidth: '340px' } }),
-      canPlay ? play : null, cur ? probe : null), { hint: r.desc });
-  });
+  const own = (vo.voices || []).filter(v => v.own);           // eigene Klone (die Stimme des Nutzers)
+  const r = (V.data.roles || {}).narrator || { label: t('Main character') };
+  const main = V.data.main || '';
+  const row = voiceRow(r.label, r.desc, 'narrator', null, main, [...own.map(v => v.id), ...(V.data.main_picks || [])],
+    v => pickVoice('narrator', v, null));
+  // noch kein eigener Klon im Konto: sagen, wie die eigene Stimme an die Hauptfigur kommt
+  const cloneHint = !own.length ? Note('info',
+    t('Want your own voice for the main character? Clone it at ElevenLabs (Voices → + → Instant Voice Clone), then press “{button}”.', { button: t('Reload voices') }), ' ',
+    h('a', { onclick: () => api('open_url', { url: CLONE_HELP }) }, t('How do I clone my voice?'))) : null;
   const fmtX = x => { try { return new Intl.NumberFormat(S.lang, { minimumFractionDigits: 1, maximumFractionDigits: 2 }).format(x) + '×'; } catch (_) { return x + '×'; } };
   const tempos = [['auto', t('Decide automatically')], ...(V.data.tempos || [1, 1.05, 1.1, 1.15, 1.2, 1.25]).map(x => [x, fmtX(x)])];
   const tempo = Row(t('Speed'), Select(tempos, V.data.tempo || 'auto', v => api('story_tempo', { tempo: v })
     .then(r => { V.data.tempo = r.tempo; V.data.stories = r.stories; paint(); }).catch(e => toast(e.message, 'error')), { style: { maxWidth: '220px' } }),
     { hint: t('Changing the speed costs no credits.') });
-  // noch kein eigener Klon im Konto: sagen, wie die eigene Stimme an die Hauptfigur kommt
-  const cloneHint = !own.length && usedRoles().includes('narrator') ? Note('info',
-    t('Want your own voice for the main character? Clone it at ElevenLabs (Voices → + → Instant Voice Clone), then press “{button}”.', { button: t('Reload voices') }), ' ',
-    h('a', { onclick: () => api('open_url', { url: CLONE_HELP }) }, t('How do I clone my voice?'))) : null;
   return Sec(t('Voices from ElevenLabs'),
-    h('p.hint', { style: { marginBottom: '6px' } }, t('Each role keeps its voice in every story. Voices you add to your ElevenLabs account show up here too.'), ' ',
+    h('p.hint', { style: { marginBottom: '6px' } }, t('The main character is you in every story. Everyone else gets a fitting voice for each story – you can change it in the story.'), ' ',
       t('Voices with ∞ come from ElevenLabs itself and stay available for good.')),
-    cloneHint, rows, tempo,
+    cloneHint, row, tempo,
     h('div.hstack', { style: { marginTop: '10px', gap: '8px' } },
       Btn(t('Reload voices'), { sm: true, kind: 'ghost', icon: 'refresh-cw', onclick: () => { V.voices = null; paint(); loadVoices(true); } }),
       disconnectBtn()));
+}
+
+// Figuren einer Story mit ihren Stimmen (meine Wahl je Story, aenderbar)
+function castPanel(st) {
+  if (!V.data.key) return h('div.st-voices', Note('info', t('Connect ElevenLabs first.')));
+  if (!V.voices || V.voices.error) return h('div.st-voices', h('p.hint', t('Loading your voices …')));
+  return h('div.st-voices', { style: { marginTop: '10px' } },
+    (st.chars || []).map(c => voiceRow(c.label, c.desc, c.id, st.id, c.voice, c.picks || [], v => pickVoice(c.id, v, st.id))));
+}
+
+function whoLabel(st, who) {
+  if (who === 'narrator') return ((V.data.roles || {}).narrator || { label: who }).label;
+  const c = (st.chars || []).find(x => x.id === who);
+  return c ? c.label : who;
 }
 
 function disconnectBtn() {
@@ -157,7 +185,7 @@ function storyCard(st) {
     h('span.tag.soft', s.voice ? t('Voice ready · {s}', { s: secs(s.voice_s) }) : t('About {s}', { s: secs(st.est_s) })),
     h('span.tag' + (s.clips ? '' : '.soft'), t('Roblox scenes {n}/{total}', { n: s.clips || 0, total: s.shots || 0 })),
     s.video ? h('span.tag', icon('circle-check'), ' ', t('Video ready')) : null);
-  const cast = h('div.hint', st.roles.map(r => ((V.data.roles || {})[r] || { label: r }).label).join(' · '));
+  const cast = h('div.hint', st.roles.map(r => whoLabel(st, r)).join(' · '));
   const acts = h('div.hstack', { style: { gap: '8px', marginTop: '10px', flexWrap: 'wrap' } },
     task ? null : Btn(s.voice ? t('Make the voice again') : t('Make the voice'), {
       icon: 'audio-lines', kind: s.voice ? 'ghost' : undefined, sm: true,
@@ -165,6 +193,7 @@ function storyCard(st) {
     s.voice ? Btn(V.playing === st.id ? t('Stop') : t('Listen'), { sm: true, kind: 'ghost', icon: V.playing === st.id ? 'pause' : 'play', onclick: () => listen(st) }) : null,
     !task && s.voice && s.clips ? Btn(s.video ? t('Make the video again') : t('Make the video'), {
       icon: 'clapperboard', kind: s.video ? 'ghost' : undefined, sm: true, onclick: () => makeVideo(st) }) : null,
+    (st.chars || []).length ? Btn(V.cast.has(st.id) ? t('Hide the voices') : t('Show the voices'), { sm: true, kind: 'ghost', icon: 'users', onclick: () => { if (V.cast.has(st.id)) V.cast.delete(st.id); else V.cast.add(st.id); paint(); } }) : null,
     Btn(V.open.has(st.id) ? t('Hide the script') : t('Show the script'), { sm: true, kind: 'ghost', icon: 'file-text', onclick: () => { if (V.open.has(st.id)) V.open.delete(st.id); else V.open.add(st.id); paint(); } }),
     Btn('', { sm: true, kind: 'ghost', icon: 'folder-open', tip: t('Open the folder'), onclick: () => api('story_open', { id: st.id }).catch(e => toast(e.message, 'error')) }),
     s.video ? Btn(t('Show the video'), { sm: true, kind: 'ghost', icon: 'film', onclick: () => api('open_file', { path: s.video }).catch(e => toast(e.message, 'error')) }) : null);
@@ -173,10 +202,11 @@ function storyCard(st) {
       Btn(t('Cancel'), { sm: true, kind: 'ghost', onclick: () => task.handle.cancel && task.handle.cancel() })),
     h('div.progress', h('i', { style: { width: Math.round((task.progress || 0) * 100) + '%' } }))) : null;
   const script = V.open.has(st.id) ? h('div.st-script', st.lines.map(l => h('div.st-line',
-    h('span.st-who', ((V.data.roles || {})[l.who] || { label: l.who }).label), h('span.st-text', l.text)))) : null;
+    h('span.st-who', whoLabel(st, l.who)), h('span.st-text', l.text)))) : null;
+  const voices = V.cast.has(st.id) ? castPanel(st) : null;
   const player = V.playing === st.id && V.audioEl ? V.audioEl : null;
   return h('div.st-card',
-    h('div.st-title', st.title), cast, h('div', { style: { marginTop: '8px' } }, chips), acts, prog, player, script);
+    h('div.st-title', st.title), cast, h('div', { style: { marginTop: '8px' } }, chips), acts, prog, player, voices, script);
 }
 
 async function makeVoice(st) {

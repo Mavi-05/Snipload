@@ -863,4 +863,7 @@ T = {
     897: 'Sesimi nasıl klonlarım?',
     898: 'Ana karakter artık senin kendi sesinle konuşuyor.',
     899: 'ElevenLabs anahtarında bir izin eksik ({perm}). ElevenLabs’te anahtar için “Text to Speech” ve “Voices: Write” iznini ver ya da yeni bir anahtar oluştur.',
+    900: 'Her hikâyede ana karakter sensin. Diğer herkes her hikâye için uygun bir ses alır – hikâyenin içinden değiştirebilirsin.',
+    901: 'Sesleri göster',
+    902: 'Sesleri gizle',
 }

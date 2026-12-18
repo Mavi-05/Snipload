@@ -900,4 +900,7 @@ KEYS = [
     'How do I clone my voice?',  # 897
     'Your own voice now speaks the main character.',  # 898
     'Your ElevenLabs key is missing a permission ({perm}). In ElevenLabs, allow “Text to Speech” and “Voices: Write” for the key, or create a new key.',  # 899
+    'The main character is you in every story. Everyone else gets a fitting voice for each story – you can change it in the story.',  # 900
+    'Show the voices',  # 901
+    'Hide the voices',  # 902
 ]

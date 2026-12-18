@@ -900,4 +900,7 @@ T = {
     897: 'Wie klone ich meine Stimme?',
     898: 'Deine eigene Stimme spricht jetzt die Hauptfigur.',
     899: 'Deinem ElevenLabs-Schlüssel fehlt eine Berechtigung ({perm}). Erlaub beim Schlüssel in ElevenLabs „Text to Speech“ und „Voices: Write“ oder erstell einen neuen Schlüssel.',
+    900: 'Die Hauptfigur bist in jeder Story du. Alle anderen bekommen pro Story eine passende Stimme – ändern kannst du sie bei der Story.',
+    901: 'Stimmen zeigen',
+    902: 'Stimmen ausblenden',
 }

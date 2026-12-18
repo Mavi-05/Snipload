@@ -37,10 +37,12 @@ LANG = "en"                             # die Stories sind englisch (bei v4 wich
 DIALOG_MAX = 1900                       # Zeichen je Dialog-Anfrage (ElevenLabs empfiehlt hoechstens 2000)
 LINE_GAP = 0.18                         # Pause zwischen zwei Zeilen beim Ersatzweg (Sekunden)
 
-# Rollen: Anzeigename, wer das ist. Die Hauptfigur erzaehlt und spricht ihre eigenen Saetze - am besten mit der
-# eigenen (bei ElevenLabs geklonten) Stimme des Nutzers, alle anderen Figuren mit eigenen Stimmen.
+MAIN = "narrator"                       # die Hauptfigur: in jeder Story der Nutzer selbst (seine Stimme, sein Roblox-Look)
+
+# Bekannte Figuren-Arten: Anzeigename und wer das ist (uebersetzt). Die Hauptfigur erzaehlt und spricht ihre eigenen
+# Saetze - mit der eigenen (bei ElevenLabs geklonten) Stimme des Nutzers.
 ROLES = {
-    "narrator": ("Main character", "Tells the story and speaks the kid's own lines. Best with your own voice."),
+    MAIN: ("Main character", "Tells the story and speaks the kid's own lines. Best with your own voice."),
     "dad": ("Dad", "The kid's dad"),
     "mom": ("Mom", "The kid's mom"),
     "sister": ("Little sister", "A little girl, about 7"),
@@ -51,41 +53,62 @@ ROLES = {
     "other": ("Someone else", "Anyone else in the story"),
 }
 
-# Stimmen-Vorschlaege je Rolle (erste = Standard). Die alten Standardstimmen (Liam, Chris ...) laufen am 31.12.2026
-# aus und neue Konten haben sie gar nicht mehr. "inf" = Infinity-Stimme (ElevenLabs selbst, aus lizenzierten
-# Aufnahmen, bleibt fuer immer in der Bibliothek) - wichtig, damit der Kanal immer gleich klingt. Die anderen sind
-# Stimmen aus der Community-Bibliothek, die ihr Besitzer irgendwann zurueckziehen kann.
-#   (voice_id, Name in der Bibliothek, inf)
-PICKS = {
-    # Hauptfigur: am liebsten seine eigene geklonte Stimme (wird automatisch gesetzt, siehe cast_with_own). Sonst
-    # jung, hell, energisch - "dass die Kinder zuhoeren wollen, aber auch Erwachsene". Cody ist laut Bibliothek fuer
-    # Kinder-Inhalte gemacht; Lawrence (Infinity) klang ihm "wie ein alter Opa mit Halsschmerzen", Arthur nicht kindgerecht
-    "narrator": [("9XfYMbJVZqPHaQtYnTAO", "Cody - Energetic and Upbeat Educator", False),
-                 ("TtRFBnwQdH1k01vR0hMz", "Arthur - Energetic American Male Narrator", False),
-                 ("yl2ZDV1MzN4HbQJbMihG", "Alex - Upbeat, Energetic and Clear", False),
-                 ("x8xv0H8Ako6Iw3cKXLoC", "Haven Sands", False),
-                 ("hxPRa8HUuKYsm1kiWDEi", "Jake - Informative and Energetic", False),
-                 ("UGTtbzgh3HObxRjWaSpr", "Brian - Energetic, Lively, Storytelling", False),
-                 ("7QN34D2r3hCNwbOYIeK0", "Warren - Effortless and Cool", True),
-                 ("AaOhDHYJ1XLZk74lXhdE", "Caleb - Trusted Guide", True)],
-    "dad": [("l7kNoIfnJKPg7779LI2t", "Eddie - Natural and Helpful", True),                # Nachfolger von Eric
-            ("gOupLcAkjEnguROwi4oS", "Darian - Warm Grounded Storyteller", True),         # Nachfolger von Roger
-            ("8dEUmyPMdDdK91vboYih", "Sawyer - Midnight Storyteller", True)],             # Nachfolger von Brian
-    "mom": [("QtY3JBOUKEB5xzrRfOKc", "Maisie - Friendly Casual Neighbor", True),          # Nachfolger von Matilda
-            ("OZ0L6eISlOejga3XjDFt", "Talia - Warm Soft Guide", True)],                   # Nachfolger von Sarah
-    "sister": [("g7LVvkPWALzPxOQbF6OE", "Jade - Upbeat and Natural", True),               # Nachfolger von Jessica
-               ("dvbL7qkNGZY1IqPGZAjM", "Elowen - Upbeat Modern Narrator", True)],        # Nachfolger von River
-    "brother": [("hxPRa8HUuKYsm1kiWDEi", "Jake - Informative and Energetic", False),
-                ("7QN34D2r3hCNwbOYIeK0", "Warren - Effortless and Cool", True)],
-    "friend": [("yl2ZDV1MzN4HbQJbMihG", "Alex - Upbeat, Energetic and Clear", False),
-               ("7QN34D2r3hCNwbOYIeK0", "Warren - Effortless and Cool", True)],
-    "teacher": [("fnYMz3F5gMEDGMWcH1ex", "Finley - Articulate Anchor", True),             # Nachfolger von Daniel
-                ("BFd5oBc2DDna33pSi4Gf", "Alicia - Polished Global Anchor", True)],       # Nachfolger von Alice
-    "grandma": [("22N9cF8z0o7y23njdyaY", "Florence - Atmospheric Storyteller", True),     # Nachfolger von Lily
-                ("QtY3JBOUKEB5xzrRfOKc", "Maisie - Friendly Casual Neighbor", True)],
-    "other": [("FrS6cKLB1wg4WYgPa9GW", "Wyatt - Seasoned Mentor", True),                  # Nachfolger von Bill
-              ("6WwXjDDEMyNmFG95zycZ", "Eldrin - Crisp British Baritone", True)],         # Nachfolger von George
+# Stimmen, aus denen ich je Story fuer jede Figur die passende aussuche (es gibt keine festen Stimmen je Rolle - jede
+# Story hat ihre eigenen Figuren, siehe "cast" in STORIES). voice_id -> (Name in der Bibliothek, inf, wie sie klingt)
+# inf = Infinity-Stimme (ElevenLabs selbst, bleibt fuer immer). Die anderen stammen aus der Bibliothek und koennen von
+# ihrem Besitzer zurueckgezogen werden - darum hat jede Figur Ersatzstimmen. Kinderstimmen oder kindlich klingende
+# Stimmen gibt es bei ElevenLabs nicht (Regel der Bibliothek): kleine Geschwister sprechen helle, junge Stimmen.
+VOICES = {
+    # jung, hell, energisch (Hauptfigur ohne eigenen Klon, Freunde, Geschwister)
+    "9XfYMbJVZqPHaQtYnTAO": ("Cody - Energetic and Upbeat Educator", False, "young man, bright, made for kids' content"),
+    "TtRFBnwQdH1k01vR0hMz": ("Arthur - Energetic American Male Narrator", False, "young man, energetic narrator"),
+    "yl2ZDV1MzN4HbQJbMihG": ("Alex - Upbeat, Energetic and Clear", False, "young man, upbeat"),
+    "x8xv0H8Ako6Iw3cKXLoC": ("Haven Sands", False, "young man, storyteller"),
+    "hxPRa8HUuKYsm1kiWDEi": ("Jake - Informative and Energetic", False, "young man, energetic"),
+    "UGTtbzgh3HObxRjWaSpr": ("Brian - Energetic, Lively, Storytelling", False, "man, lively storyteller"),
+    "DusUNVZxLmrLjz9sJF1w": ("The Enthusiastic Nerd", False, "young man, high, fast, giggly"),
+    "7QN34D2r3hCNwbOYIeK0": ("Warren - Effortless and Cool", True, "young man, cool, relaxed"),
+    "AaOhDHYJ1XLZk74lXhdE": ("Caleb - Trusted Guide", True, "man, calm guide"),
+    # Maedchen/junge Frauen (Schwester, Freundin)
+    "pPdl9cQBQq4p6mRkZy2Z": ("Emma - Adorable and Upbeat", False, "young woman, adorable, cartoon-like"),
+    "dOfsIKyQVSTh6mnol7Yv": ("The Bubbly Optimist", False, "young woman, bright, playful"),
+    "g7LVvkPWALzPxOQbF6OE": ("Jade - Upbeat and Natural", True, "young woman, upbeat"),
+    "dvbL7qkNGZY1IqPGZAjM": ("Elowen - Upbeat Modern Narrator", True, "young woman, modern"),
+    # Vaeter
+    "tb9W2lO0OGBhOGgSG7EC": ("The Supportive Dad", False, "dad around 40, warm, patient, sighs, gentle humor"),
+    "rMR2aFus0sn0UHn8eNS0": ("The Wise Protector Dad", False, "dad, calm, deep, firm but loving"),
+    "hHdmXfQoc4ppRc1I7A3R": ("The Fun Weekend Dad", False, "young dad, playful, laughs a lot"),
+    "PRzueyEBKBxBUcNtLtKj": ("The Multitasking Parent", False, "dad early 30s, quick, animated"),
+    "fLvd5pHVZ06ZusMsu7TK": ("The Executive Father", False, "father late 40s, polished baritone"),
+    "XkkF7TkvFkoWRi38zCO3": ("The Country Philosopher Dad", False, "older dad, Southern drawl, dry humor"),
+    "l7kNoIfnJKPg7779LI2t": ("Eddie - Natural and Helpful", True, "man, natural, friendly"),
+    "gOupLcAkjEnguROwi4oS": ("Darian - Warm Grounded Storyteller", True, "man, warm, grounded"),
+    "8dEUmyPMdDdK91vboYih": ("Sawyer - Midnight Storyteller", True, "man, deep storyteller"),
+    # Muetter
+    "dRRLDzRFSmezEXHCe9CL": ("The Multitasking Mom", False, "mom late 30s, bright, quick, a bit tired"),
+    "Qhy2bSYK542yAXdN9GOb": ("The Brooklyn Tough Love", False, "mom mid 40s, no-nonsense, Brooklyn accent"),
+    "OQrrlJzzrWm1BHlZomP5": ("The Gentle Nurturer", False, "mom early 40s, soft, calm"),
+    "k9S3oyJWPfTzcaxJDScE": ("The Devoted Mother", False, "mom early 40s, loving, a bit tired"),
+    "XwfbHxoXQn8wQj8uMZU1": ("The Sophisticated Matriarch", False, "mother early 50s, British, dry wit"),
+    "QtY3JBOUKEB5xzrRfOKc": ("Maisie - Friendly Casual Neighbor", True, "woman, friendly neighbor"),
+    "OZ0L6eISlOejga3XjDFt": ("Talia - Warm Soft Guide", True, "woman, warm, soft"),
+    # Grosseltern
+    "H01UiGUynYadmEigD1zR": ("The Doting Grandmother", False, "grandma in her 70s, sweet, slightly trembling"),
+    "22N9cF8z0o7y23njdyaY": ("Florence - Atmospheric Storyteller", True, "older woman, storyteller"),
+    "vq19LR3VwLYdThwghfnq": ("The Wise Patriarch", False, "grandpa around 60, deep, Southern, gentle humor"),
+    # Lehrer, Fremde, Boesewichte
+    "fnYMz3F5gMEDGMWcH1ex": ("Finley - Articulate Anchor", True, "man, articulate, teacher-like"),
+    "BFd5oBc2DDna33pSi4Gf": ("Alicia - Polished Global Anchor", True, "woman, polished, teacher-like"),
+    "FrS6cKLB1wg4WYgPa9GW": ("Wyatt - Seasoned Mentor", True, "older man, mentor"),
+    "6WwXjDDEMyNmFG95zycZ": ("Eldrin - Crisp British Baritone", True, "man, British baritone"),
+    "IRHApOXLvnW57QJPQH2P": ("Adam - Brooding, Dark, Tough American", False, "man, tough, dark"),
+    "2gPFXx8pN3Avh27Dw5Ma": ("Oxley - Evil Character", False, "man, ominous villain"),
+    "flHkNRp1BlvT73UL6gyz": ("Jessica Anne Bogart - Character and Animation", False, "woman, calm villain"),
 }
+# Hauptfigur, solange es keinen eigenen Klon gibt: jung, hell, energisch - "dass die Kinder zuhoeren wollen, aber auch
+# Erwachsene". Lawrence (Infinity) klang ihm "wie ein alter Opa mit Halsschmerzen", Arthur nicht kindgerecht genug
+MAIN_PICKS = ["9XfYMbJVZqPHaQtYnTAO", "TtRFBnwQdH1k01vR0hMz", "yl2ZDV1MzN4HbQJbMihG", "x8xv0H8Ako6Iw3cKXLoC",
+              "hxPRa8HUuKYsm1kiWDEi", "UGTtbzgh3HObxRjWaSpr", "7QN34D2r3hCNwbOYIeK0", "AaOhDHYJ1XLZk74lXhdE"]
 TEMPOS = (1.0, 1.05, 1.1, 1.15, 1.2, 1.25)
 TEMPO_DEFAULT = "auto"                  # so schnell, dass es wie bei den grossen Story-Kanaelen klingt
 TARGET_WPS = 3.5                        # Woerter je Sekunde (die grossen Story-Shorts: 3,7-4,0)
@@ -99,6 +122,18 @@ STORIES = [
         "id": "report-card-freezer",
         "title": "I hid my report card in the freezer 🧊",
         "set": "kitchen",
+        # Figuren dieser Story (ausser der Hauptfigur): Name, wer das ist, passende Stimmen (erste = meine Wahl)
+        "cast": {
+            # streng mit Noten, bis sein eigenes Geheimnis rauskommt ("I can explain.") - warm, seufzt, leiser Humor
+            "dad": ("Dad", "Strict about grades – until his own 30-year-old secret comes out",
+                    ["tb9W2lO0OGBhOGgSG7EC", "rMR2aFus0sn0UHn8eNS0", "l7kNoIfnJKPg7779LI2t"]),
+            # kommt gut gelaunt mit Einkaeufen rein, am Ende knallhart ("Fractions. Now.")
+            "mom": ("Mom", "Cheerful with the groceries, then the boss: “Fractions. Now.”",
+                    ["dRRLDzRFSmezEXHCe9CL", "Qhy2bSYK542yAXdN9GOb", "QtY3JBOUKEB5xzrRfOKc"]),
+            # will ein Eis, sieht das Zeugnis, will Geld - frech und hell
+            "sister": ("Little sister", "Sees the report card and wants five dollars",
+                       ["pPdl9cQBQq4p6mRkZy2Z", "dOfsIKyQVSTh6mnol7Yv", "g7LVvkPWALzPxOQbF6OE"]),
+        },
         "lines": [
             # Aufhaenger wie bei den grossen Story-Kanaelen: der erste Satz verspricht den Twist, verraet ihn aber nicht
             ("narrator", "I hid my report card in the freezer, and somehow my dad ended up in more trouble than me."),
@@ -267,8 +302,16 @@ def status(cfg, story):
 def listing(cfg):
     out = []
     for s in STORIES:
+        cast = cast_for(cfg, s)
+        mine = (cfg.get("story_casts") or {}).get(s["id"]) or {}
+        chars = []
+        for c in characters(s):
+            info = char_info(s, c)
+            chars.append({"id": c, "label": _(info["label"]), "desc": info["desc"], "picks": info["picks"],
+                          "voice": cast.get(c), "mine": c in mine})
         out.append({"id": s["id"], "title": s["title"], "words": word_count(s), "est_s": est_seconds(s),
-                    "roles": roles(s), "lines": [{"who": w, "text": spoken(t)} for w, t in s["lines"]],
+                    "roles": roles(s), "chars": chars,
+                    "lines": [{"who": w, "text": spoken(t)} for w, t in s["lines"]],
                     "status": status(cfg, s)})
     return out
 
@@ -421,26 +464,16 @@ def own_voices(vlist):
     return [v["id"] for v in own]
 
 
-def picks_flat():
-    """Alle Vorschlaege einmal: id -> {"name", "inf", "roles"}."""
-    out = {}
-    for role, lst in PICKS.items():
-        for vid, name, inf in lst:
-            e = out.setdefault(vid, {"name": name, "inf": inf, "roles": []})
-            e["roles"].append(role)
-    return out
-
-
 _lib = {}                               # voice_id -> {"owner", "preview"} aus der Bibliothek (pro Programmstart)
 
 
-def library_info(key, ids=None):
-    """Vorschau-Ton und Besitzer der vorgeschlagenen Stimmen aus der ElevenLabs-Bibliothek (nur lesen)."""
-    want = picks_flat()
-    for vid, e in want.items():
-        if (ids and vid not in ids) or vid in _lib:
+def library_info(key, ids):
+    """Vorschau-Ton und Besitzer bekannter Stimmen (VOICES) aus der ElevenLabs-Bibliothek (nur lesen)."""
+    for vid in ids or ():
+        e = VOICES.get(vid)
+        if not e or vid in _lib:
             continue
-        for q in (e["name"], e["name"].split(" - ")[0]):
+        for q in (e[0], e[0].split(" - ")[0]):
             try:
                 res = _call("GET", "/v1/shared-voices", key, query={"search": urllib.parse.quote(q), "page_size": 50},
                             timeout=30)
@@ -449,71 +482,84 @@ def library_info(key, ids=None):
             except StoryError:
                 continue
             for v in res.get("voices") or []:
-                if v.get("voice_id") in want and v["voice_id"] not in _lib:
+                if v.get("voice_id") in VOICES and v["voice_id"] not in _lib:
                     _lib[v["voice_id"]] = {"owner": v.get("public_owner_id"), "preview": v.get("preview_url")}
             if vid in _lib:
                 break
-    return {vid: _lib.get(vid) or {} for vid in want}
+    return {vid: _lib.get(vid) or {} for vid in ids or ()}
 
 
-def options(vlist, lib=None):
-    """Auswahl fuer die Rollen: erst die Vorschlaege (mit inf-Zeichen), dann die Stimmen im Konto."""
-    lib = lib or {}
+def options(vlist):
+    """Alle Stimmen zur Auswahl: meine Sammlung (VOICES, mit inf-Zeichen und Beschreibung), dann die im Konto."""
     have = {v["id"]: v for v in vlist}
     out = []
-    for vid, e in picks_flat().items():
+    for vid, (name, inf, desc) in VOICES.items():
         v = have.get(vid) or {}
-        out.append({"id": vid, "name": e["name"], "inf": e["inf"], "pick": e["roles"], "own": False,
-                    "preview": (lib.get(vid) or {}).get("preview") or v.get("preview"), "desc": v.get("desc", "")})
+        out.append({"id": vid, "name": name, "inf": inf, "own": False, "desc": desc,
+                    "preview": (_lib.get(vid) or {}).get("preview") or v.get("preview")})
     for v in vlist:
-        if v["id"] not in picks_flat():
-            out.append(dict(v, inf=False, pick=[]))
+        if v["id"] not in VOICES:
+            out.append(dict(v, inf=False))
     return out
 
 
-def default_cast(vlist, have=None):
-    """Je Rolle eine Stimme: schon gewaehlte bleiben (wenn es sie noch gibt), sonst der erste freie Vorschlag."""
-    have = dict(have or {})
-    ok = {v["id"] for v in vlist} | set(picks_flat())
-    used = {v for v in have.values() if v in ok}
-    out = {}
-    for role in ROLES:
-        if have.get(role) in ok:
-            out[role] = have[role]
-            continue
-        pick = next((vid for vid, _n, _i in PICKS.get(role, []) if vid not in used), None)
-        if not pick and PICKS.get(role):
-            pick = PICKS[role][0][0]
-        if not pick:
-            pick = next((v["id"] for v in vlist if v["id"] not in used), None)
-        if pick:
-            out[role] = pick
-            used.add(pick)
-    return out
-
-
-def cast_with_own(vlist, have=None, seen=()):
-    """Wie default_cast, nur: ein neuer eigener Klon (noch nicht in seen) wird die Hauptfigur - einmal je Klon,
-    danach bleibt, was der Nutzer selbst waehlt. -> (cast, seen neu, id des neuen Klons oder None)"""
-    have = dict(have or {})
+def main_with_own(vlist, current=None, seen=()):
+    """Stimme der Hauptfigur: ein neuer eigener Klon (noch nicht in seen) wird sie - einmal je Klon, danach bleibt,
+    was der Nutzer selbst waehlt. Gibt es die Wahl nicht mehr: der neueste Klon, sonst mein erster Vorschlag.
+    -> (voice_id, seen neu, id des neuen Klons oder None)"""
+    ok = {v["id"] for v in vlist} | set(VOICES)
     seen = set(seen or ())
     own = own_voices(vlist)
     new = next((v for v in own if v not in seen), None)
     if new:
-        have["narrator"] = new
-    return default_cast(vlist, have), sorted(seen | set(own)), new
+        main = new
+    elif current in ok:
+        main = current
+    else:
+        main = own[0] if own else MAIN_PICKS[0]
+    return main, sorted(seen | set(own)), new
+
+
+def characters(story):
+    """Figuren der Story ausser der Hauptfigur, in der Reihenfolge ihres ersten Auftritts."""
+    return [r for r in roles(story) if r != MAIN]
+
+
+def char_info(story, char):
+    """Name, wer das ist, und meine Stimmen-Vorschlaege fuer eine Figur dieser Story."""
+    c = (story.get("cast") or {}).get(char)
+    if c:
+        return {"label": c[0], "desc": c[1], "picks": list(c[2])}
+    label, desc = ROLES.get(char, (char.replace("_", " ").title(), ""))
+    return {"label": label, "desc": desc, "picks": []}
+
+
+def cast_for(cfg, story):
+    """Wer spricht mit welcher Stimme: Hauptfigur = Stimme des Nutzers (gilt fuer alle Stories), jede andere Figur
+    die eigene Wahl fuer diese Story, sonst mein erster Vorschlag. -> {Figur: voice_id}"""
+    main = (cfg.get("story_cast") or {}).get(MAIN) or MAIN_PICKS[0]
+    mine = (cfg.get("story_casts") or {}).get(story["id"]) or {}
+    out = {MAIN: main}
+    used = {main}
+    for c in characters(story):
+        picks = char_info(story, c)["picks"]
+        vid = mine.get(c) or next((p for p in picks if p not in used), None) or (picks[0] if picks else None)
+        if vid:
+            out[c] = vid
+            used.add(vid)
+    return out
 
 
 def add_to_account(key, vid):
     """Vorgeschlagene Bibliotheksstimme ins eigene Konto holen (nur wenn ElevenLabs sie sonst nicht findet)."""
-    e = picks_flat().get(vid)
+    e = VOICES.get(vid)
     if not e:
         return False
     info = library_info(key, {vid}).get(vid) or {}
     if not info.get("owner"):
         return False
     try:
-        _call("POST", f"/v1/voices/add/{info['owner']}/{vid}", key, {"new_name": e["name"]}, timeout=30)
+        _call("POST", f"/v1/voices/add/{info['owner']}/{vid}", key, {"new_name": e[0]}, timeout=30)
         return True
     except StoryFatal:
         raise
@@ -683,7 +729,7 @@ def make_voice(cfg, sid, key, cast, progress=None, cancelled=None, tempo=None):
     d = story_dir(cfg, sid, make=True)
     inputs = []
     for i, (who, text) in enumerate(story["lines"]):
-        vid = cast.get(who) or cast.get("other") or cast.get("narrator")
+        vid = cast.get(who) or cast.get(MAIN)
         if not vid:
             raise StoryError(_("Pick a voice for every role first."))
         inputs.append({"text": text, "voice_id": vid, "line": i})
@@ -798,19 +844,20 @@ def _first_sentence(text, limit=170):
     return t if len(t) <= limit else t[:limit].rsplit(" ", 1)[0] + " …"
 
 
-def sample_text(role):
-    """Probe-Satz fuer eine Rolle: ihr erster Satz in der ersten Story, in der sie vorkommt."""
-    for st in STORIES:
+def sample_text(role, sid=None):
+    """Probe-Satz fuer eine Figur: ihr erster Satz in dieser Story (sonst in der ersten, in der sie vorkommt)."""
+    order = [s for s in STORIES if s["id"] == sid] + [s for s in STORIES if s["id"] != sid]
+    for st in order:
         for who, text in st["lines"]:
             if who == role:
                 return _first_sentence(text)
     return "I couldn't believe what I was seeing. And that was only the beginning."
 
 
-def sample(cfg, key, role, vid, tempo=None):
-    """Probe: der erste Satz der Rolle in dieser Stimme, im eingestellten Tempo -> mp3 (wird gemerkt)."""
+def sample(cfg, key, role, vid, tempo=None, sid=None):
+    """Probe: der erste Satz der Figur in dieser Stimme, im eingestellten Tempo -> mp3 (wird gemerkt)."""
     tempo = _tempo_ok(tempo if tempo is not None else cfg.get("story_tempo", TEMPO_DEFAULT))
-    text = sample_text(role)
+    text = sample_text(role, sid)
     import hashlib
     h = hashlib.sha1(f"{vid}|{text}|{MODEL_DIALOG}".encode("utf-8")).hexdigest()[:10]
     d = os.path.join(base_dir(cfg), "_proben")
