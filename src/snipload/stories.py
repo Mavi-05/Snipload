@@ -51,11 +51,15 @@ ROLES = {
 # Stimmen aus der Community-Bibliothek, die ihr Besitzer irgendwann zurueckziehen kann.
 #   (voice_id, Name in der Bibliothek, inf)
 PICKS = {
-    "narrator": [("ktkP7Nsj67dw2zcplQYt", "Lawrence - Bright and Informative", True),     # Nachfolger von Liam
-                 ("7QN34D2r3hCNwbOYIeK0", "Warren - Effortless and Cool", True),          # Nachfolger von Will
-                 ("AaOhDHYJ1XLZk74lXhdE", "Caleb - Trusted Guide", True),                 # Nachfolger von Chris
+    # Erzaehler: jung, energisch, fuer Shorts. Arthur steht in ElevenLabs' eigener Sammlung "Popular TikTok voices";
+    # Lawrence (Infinity) klang ihm "wie ein alter Opa mit Halsschmerzen" - die Infinity-Stimmen nur noch als Ersatz
+    "narrator": [("TtRFBnwQdH1k01vR0hMz", "Arthur - Energetic American Male Narrator", False),
+                 ("yl2ZDV1MzN4HbQJbMihG", "Alex - Upbeat, Energetic and Clear", False),
+                 ("x8xv0H8Ako6Iw3cKXLoC", "Haven Sands", False),
                  ("hxPRa8HUuKYsm1kiWDEi", "Jake - Informative and Energetic", False),
-                 ("UGTtbzgh3HObxRjWaSpr", "Brian - Energetic, Lively, Storytelling", False)],
+                 ("UGTtbzgh3HObxRjWaSpr", "Brian - Energetic, Lively, Storytelling", False),
+                 ("7QN34D2r3hCNwbOYIeK0", "Warren - Effortless and Cool", True),
+                 ("AaOhDHYJ1XLZk74lXhdE", "Caleb - Trusted Guide", True)],
     "dad": [("l7kNoIfnJKPg7779LI2t", "Eddie - Natural and Helpful", True),                # Nachfolger von Eric
             ("gOupLcAkjEnguROwi4oS", "Darian - Warm Grounded Storyteller", True),         # Nachfolger von Roger
             ("8dEUmyPMdDdK91vboYih", "Sawyer - Midnight Storyteller", True)],             # Nachfolger von Brian
@@ -63,10 +67,10 @@ PICKS = {
             ("OZ0L6eISlOejga3XjDFt", "Talia - Warm Soft Guide", True)],                   # Nachfolger von Sarah
     "sister": [("g7LVvkPWALzPxOQbF6OE", "Jade - Upbeat and Natural", True),               # Nachfolger von Jessica
                ("dvbL7qkNGZY1IqPGZAjM", "Elowen - Upbeat Modern Narrator", True)],        # Nachfolger von River
-    "brother": [("7QN34D2r3hCNwbOYIeK0", "Warren - Effortless and Cool", True),
-                ("hxPRa8HUuKYsm1kiWDEi", "Jake - Informative and Energetic", False)],
-    "friend": [("7QN34D2r3hCNwbOYIeK0", "Warren - Effortless and Cool", True),
-               ("AaOhDHYJ1XLZk74lXhdE", "Caleb - Trusted Guide", True)],
+    "brother": [("hxPRa8HUuKYsm1kiWDEi", "Jake - Informative and Energetic", False),
+                ("7QN34D2r3hCNwbOYIeK0", "Warren - Effortless and Cool", True)],
+    "friend": [("yl2ZDV1MzN4HbQJbMihG", "Alex - Upbeat, Energetic and Clear", False),
+               ("7QN34D2r3hCNwbOYIeK0", "Warren - Effortless and Cool", True)],
     "teacher": [("fnYMz3F5gMEDGMWcH1ex", "Finley - Articulate Anchor", True),             # Nachfolger von Daniel
                 ("BFd5oBc2DDna33pSi4Gf", "Alicia - Polished Global Anchor", True)],       # Nachfolger von Alice
     "grandma": [("22N9cF8z0o7y23njdyaY", "Florence - Atmospheric Storyteller", True),     # Nachfolger von Lily
@@ -379,17 +383,19 @@ def library_info(key, ids=None):
     for vid, e in want.items():
         if (ids and vid not in ids) or vid in _lib:
             continue
-        q = e["name"].split(" - ")[0]
-        try:
-            res = _call("GET", "/v1/shared-voices", key, query={"search": urllib.parse.quote(q), "page_size": 50},
-                        timeout=30)
-        except StoryFatal:
-            raise
-        except StoryError:
-            continue
-        for v in res.get("voices") or []:
-            if v.get("voice_id") in want and v["voice_id"] not in _lib:
-                _lib[v["voice_id"]] = {"owner": v.get("public_owner_id"), "preview": v.get("preview_url")}
+        for q in (e["name"], e["name"].split(" - ")[0]):
+            try:
+                res = _call("GET", "/v1/shared-voices", key, query={"search": urllib.parse.quote(q), "page_size": 50},
+                            timeout=30)
+            except StoryFatal:
+                raise
+            except StoryError:
+                continue
+            for v in res.get("voices") or []:
+                if v.get("voice_id") in want and v["voice_id"] not in _lib:
+                    _lib[v["voice_id"]] = {"owner": v.get("public_owner_id"), "preview": v.get("preview_url")}
+            if vid in _lib:
+                break
     return {vid: _lib.get(vid) or {} for vid in want}
 
 
