@@ -2,6 +2,8 @@
 -- Liegt als ModuleScript in ReplicatedStorage.StoryKit. Im Edit-Modus baut buildActors() die Figuren-Vorlagen,
 -- im Spieltest (Client) spielt play(json) eine ganze Story ab: Kamera schneidet, Figuren laufen und posieren,
 -- Gesichter wechseln, Muender bewegen sich zu den Woertern. Ein weisser Blitz markiert den Start (fuer den Schnitt).
+-- Figuren gibt es zweierlei: Katalog-Avatare (AVATARS, mit Dynamic Head; Mimik ueber FaceControls) und die
+-- alten Bastel-Figuren (CAST, Gesicht als SurfaceGui). Die Hauptfigur "Me" ist sein eigener Avatar, 1:1.
 
 local Kit = {}
 
@@ -69,7 +71,7 @@ function Kit.buildFace(head, skin)
 	root.BackgroundTransparency = 1
 	for _, side in ipairs({"L", "R"}) do
 		local cx = side == "L" and 0.34 or 0.66
-		local eye = frame(root, "Eye" .. side, UDim2.fromScale(cx, 0.45), UDim2.fromScale(0.15, 0.22), rgb(0, 0, 0))
+		local eye = frame(root, "Eye" .. side, UDim2.fromScale(cx, 0.5), UDim2.fromScale(0.16, 0.25), rgb(0, 0, 0))
 		eye.BackgroundTransparency = 1
 		local sclera = frame(eye, "Sclera", UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1.2, 1.2), rgb(255, 255, 255), nil, 2)
 		corner(sclera)
@@ -92,15 +94,15 @@ function Kit.buildFace(head, skin)
 		corner(tear, UDim.new(0.4, 0))
 		tear.BackgroundTransparency = 0.15
 		tear.Visible = false
-		local brow = frame(root, "Brow" .. side, UDim2.fromScale(cx, 0.27), UDim2.fromScale(0.17, 0.045), rgb(30, 22, 18), nil, 6)
+		local brow = frame(root, "Brow" .. side, UDim2.fromScale(cx, 0.355), UDim2.fromScale(0.18, 0.05), rgb(30, 22, 18), nil, 6)
 		corner(brow, UDim.new(0.5, 0))
-		local blush = frame(root, "Blush" .. side, UDim2.fromScale(side == "L" and 0.22 or 0.78, 0.63), UDim2.fromScale(0.14, 0.08), rgb(255, 120, 140), nil, 2)
+		local blush = frame(root, "Blush" .. side, UDim2.fromScale(side == "L" and 0.22 or 0.78, 0.67), UDim2.fromScale(0.14, 0.08), rgb(255, 120, 140), nil, 2)
 		corner(blush)
 		blush.BackgroundTransparency = 0.45
 		blush.Visible = false
 	end
 	-- Muender (alle um (0.5, 0.7))
-	local m = frame(root, "Mouth", UDim2.fromScale(0.5, 0.7), UDim2.fromScale(0.34, 0.2), rgb(0, 0, 0))
+	local m = frame(root, "Mouth", UDim2.fromScale(0.5, 0.75), UDim2.fromScale(0.36, 0.21), rgb(0, 0, 0))
 	m.BackgroundTransparency = 1
 	local smile = frame(m, "Smile", UDim2.fromScale(0.5, 0.35), UDim2.fromScale(0.62, 0.45), rgb(0, 0, 0), Vector2.new(0.5, 0))
 	smile.BackgroundTransparency = 1
@@ -151,7 +153,7 @@ function Kit.buildFace(head, skin)
 	smr.Position = UDim2.fromScale(0, -1)
 	smr.Size = UDim2.fromScale(1, 2)
 	-- Schweisstropfen
-	local sweat = frame(root, "Sweat", UDim2.fromScale(0.86, 0.22), UDim2.fromScale(0.09, 0.13), rgb(140, 205, 255), nil, 7)
+	local sweat = frame(root, "Sweat", UDim2.fromScale(0.86, 0.3), UDim2.fromScale(0.09, 0.13), rgb(140, 205, 255), nil, 7)
 	corner(sweat)
 	local tip = frame(sweat, "Tip", UDim2.fromScale(0.5, 0.12), UDim2.fromScale(0.62, 0.62), rgb(140, 205, 255), nil, 7)
 	tip.Rotation = 45
@@ -185,6 +187,84 @@ local EXPR = {
 	sheepish = {eyes = "normal", brows = {-16, 16, 0.25}, mouth = "Teeth", blush = true},
 }
 Kit.EXPR = EXPR
+
+-- Dieselben Ausdruecke fuer Dynamic Heads als FACS-Werte (0..1). Schluessel ohne Left/Right gelten fuer beide
+-- Seiten; einseitige Werte (schiefes Grinsen, eine Braue hoch) stehen mit Left/Right da.
+local FACS_RAW = {
+	calm = {LipCornerPuller = 0.2},
+	happy = {LipCornerPuller = 0.85, CheekRaiser = 0.45, JawDrop = 0.12},
+	proud = {LipCornerPuller = 0.75, CheekRaiser = 0.6, EyeClosed = 0.3, ChinRaiser = 0.25},
+	laugh = {LipCornerPuller = 1, CheekRaiser = 0.9, JawDrop = 0.5, EyeClosed = 0.55, UpperLipRaiser = 0.25},
+	nervous = {LipStretcher = 0.75, UpperLipRaiser = 0.35, LowerLipDepressor = 0.35, InnerBrowRaiser = 0.9, EyeUpperLidRaiser = 0.4},
+	fakesmile = {LipCornerPuller = 0.95, LipStretcher = 0.55, UpperLipRaiser = 0.35, LowerLipDepressor = 0.45, InnerBrowRaiser = 0.85, EyeClosed = 0.2},
+	shocked = {JawDrop = 0.85, Funneler = 0.3, InnerBrowRaiser = 1, OuterBrowRaiser = 1, EyeUpperLidRaiser = 1},
+	scared = {JawDrop = 0.35, LipStretcher = 0.8, LowerLipDepressor = 0.4, InnerBrowRaiser = 1, OuterBrowRaiser = 0.6, EyeUpperLidRaiser = 1},
+	panic = {JawDrop = 0.7, LipStretcher = 0.9, UpperLipRaiser = 0.35, InnerBrowRaiser = 1, OuterBrowRaiser = 0.8, EyeUpperLidRaiser = 1},
+	suspicious = {LeftBrowLowerer = 0.9, RightBrowLowerer = 0.3, RightOuterBrowRaiser = 0.4, EyeClosed = 0.35, LipPresser = 0.5, MouthLeft = 0.25},
+	angry = {BrowLowerer = 1, Corrugator = 0.8, NoseWrinkler = 0.4, LipStretcher = 0.35, LipCornerDown = 0.6, UpperLipRaiser = 0.3, LipPresser = 0.3},
+	sad = {InnerBrowRaiser = 1, LipCornerDown = 0.9, ChinRaiser = 0.5, EyeClosed = 0.2, EyesLookDown = 0.3},
+	cry = {InnerBrowRaiser = 1, LipCornerDown = 1, LipStretcher = 0.45, JawDrop = 0.2, ChinRaiser = 0.4, EyeClosed = 0.5},
+	smug = {LeftLipCornerPuller = 0.95, RightLipCornerPuller = 0.15, LeftCheekRaiser = 0.45, EyeClosed = 0.3, RightOuterBrowRaiser = 0.55, MouthLeft = 0.2},
+	sly = {LeftLipCornerPuller = 0.85, RightLipCornerPuller = 0.1, BrowLowerer = 0.4, EyeClosed = 0.35, EyesLookLeft = 0.35},
+	excited = {JawDrop = 0.45, LipCornerPuller = 1, CheekRaiser = 0.7, InnerBrowRaiser = 0.5, OuterBrowRaiser = 0.7, EyeUpperLidRaiser = 0.5},
+	confused = {LeftInnerBrowRaiser = 0.9, LeftOuterBrowRaiser = 0.6, RightBrowLowerer = 0.6, MouthRight = 0.35, LipCornerDown = 0.3},
+	blank = {LipsTogether = 0.3},
+	whisper = {Funneler = 0.4, Pucker = 0.25, JawDrop = 0.15, InnerBrowRaiser = 0.6},
+	strict = {BrowLowerer = 0.6, LipPresser = 0.7, LipCornerDown = 0.3, EyeClosed = 0.15},
+	sheepish = {LipCornerPuller = 0.6, LipStretcher = 0.5, UpperLipRaiser = 0.3, InnerBrowRaiser = 0.8, EyesLookDown = 0.3},
+	chew = {LipsTogether = 0.6, CheekPuff = 0.5, LipCornerPuller = 0.3, EyeClosed = 0.25},
+}
+local SIDED = {BrowLowerer = true, CheekPuff = true, CheekRaiser = true, Dimpler = true, EyeClosed = true,
+	EyeUpperLidRaiser = true, InnerBrowRaiser = true, LipCornerDown = true, LipCornerPuller = true, LipStretcher = true,
+	LowerLipDepressor = true, NoseWrinkler = true, OuterBrowRaiser = true, UpperLipRaiser = true}
+local FACS = {}
+local FACS_KEYS = {JawDrop = true, LeftEyeClosed = true, RightEyeClosed = true, Funneler = true, LipsTogether = true}
+for name, t in pairs(FACS_RAW) do
+	local out = {}
+	for k, v in pairs(t) do
+		if SIDED[k] then
+			out["Left" .. k] = v
+			out["Right" .. k] = v
+		else
+			out[k] = v
+		end
+	end
+	FACS[name] = out
+	for k in pairs(out) do FACS_KEYS[k] = true end
+end
+Kit.FACS = FACS
+EXPR.chew = EXPR.chew or {eyes = "arc", brows = {-6, 6, 0.24}, mouth = "Flat"}
+
+-- Mimik am Dynamic Head: Ausdruck weich anfahren (cur merkt sich die Werte), Mund beim Sprechen (mouth 0..1),
+-- Blinzeln schliesst die Augen ganz.
+local FACS_OK = {}   -- welche Regler es am FaceControls wirklich gibt (einmal geprueft)
+function Kit.setFacs(fc, cur, exprName, mouth, blink, dt)
+	if not fc then return end
+	local target = FACS[exprName] or FACS.calm
+	local a = (dt == nil) and 1 or (1 - math.exp(-dt * 14))
+	for k in pairs(FACS_KEYS) do
+		if FACS_OK[k] == nil then
+			FACS_OK[k] = pcall(function() return fc[k] end)
+		end
+		if not FACS_OK[k] then continue end
+		local goal = target[k] or 0
+		local v = cur[k] or 0
+		v = v + (goal - v) * a
+		cur[k] = v
+		local out = v
+		if mouth and mouth > 0 then
+			if k == "JawDrop" then
+				out = math.max(v, mouth)
+			elseif k == "LipsTogether" or k == "LipPresser" or k == "Pucker" then
+				out = v * clamp(1 - mouth * 2.5, 0, 1)
+			elseif k == "Funneler" then
+				out = math.max(v, mouth * 0.25)
+			end
+		end
+		if blink and (k == "LeftEyeClosed" or k == "RightEyeClosed") then out = 1 end
+		fc[k] = clamp(out, 0, 1)
+	end
+end
 
 local MOUTHS = {"Smile", "Frown", "Open", "D", "O", "Flat", "Wavy", "Teeth", "Smirk"}
 -- welcher Mund beim Sprechen "offen" ist (passend zum Ausdruck)
@@ -228,7 +308,7 @@ function Kit.setFace(g, exprName, talkOpen, blink)
 		pupil.Shine.Visible = (kind ~= "closed")
 		local brow = root["Brow" .. side]
 		brow.Rotation = e.brows[i]
-		brow.Position = UDim2.fromScale(side == "L" and 0.34 or 0.66, e.brows[3] - (kind == "wide" and 0.03 or 0))
+		brow.Position = UDim2.fromScale(side == "L" and 0.34 or 0.66, e.brows[3] + 0.085 - (kind == "wide" and 0.03 or 0))
 		root["Blush" .. side].Visible = e.blush == true
 	end
 	root.Sweat.Visible = e.sweat == true
@@ -390,7 +470,129 @@ local function colorBody(model, c)
 	if bc then bc:Destroy() end
 end
 
+-- Katalog-Avatare. Koerper ueberall der blockige R6-Look aus seinem Avatar, damit die Familie zusammenpasst.
+-- "Me" = sein Roblox-Avatar (UserId 1261779901), Stand 18.12.2026 fest abgeschrieben - bleibt so, auch wenn er
+-- seinen Avatar spaeter aendert. scale = ganze Figur nachtraeglich groesser (Eltern sichtbar groesser als er).
+local R6BODY = {Torso = 115549262489900, LeftArm = 104346518486342, RightArm = 99124156170983,
+	LeftLeg = 94860308529404, RightLeg = 80745343360808}
+local AVATARS = {
+	Me = {head = 10725826963, skin = {211, 167, 131},             -- Man Face (Dynamic Head)
+		scales = {h = 0.98, w = 0.86, d = 0.93, head = 1, bt = 0.4, pr = 0.42},
+		shirt = 855779323, pants = 855785499,                       -- Roblox Yellow Shirt / Shorts (unter dem Anzug)
+		rigid = {FaceAccessory = "14976500219"},                    -- pixel meme sunglasses
+		layered = {{"Jacket", 12730748589}, {"Hair", 91257853194406}}}, -- White Suit 1.0, Messy Flow Hair in Brown
+	Mom = {head = 10725626210, skin = {211, 167, 131}, scale = 1.12, -- Woman Face
+		scales = {h = 1, w = 0.9, d = 0.9, head = 1, bt = 0.3, pr = 0.3},
+		layered = {{"Pants", 85846099833104},                       -- rot-schwarz karierte Pyjamahose
+			{"Jacket", 10723372645},                                -- Cute Bathrobe - Pink
+			{"LeftShoe", 110304427838492}, {"RightShoe", 129394463797023}, -- pink bunny slippers
+			{"Hair", 140517059711550}}},                            -- Brown Soft Wavy Long Hair
+	Dad = {head = 11180212350, skin = {211, 167, 131}, torso = {240, 240, 240}, scale = 1.16, -- Classic Male Face
+		scales = {h = 1, w = 1, d = 1, head = 1, bt = 0.3, pr = 0.3},
+		rigid = {FaceAccessory = "4995497755"},                     -- Stubble Beard
+		layered = {{"Pants", 95314484998181},                       -- Black Dress Pants
+			{"Shirt", 131976806051839},                             -- White button up shirt w/tie
+			{"LeftShoe", 9482987287}, {"RightShoe", 9482991343},    -- Sneakers - White
+			{"Hair", 4903929776}}},                                 -- Brown Combed Cut
+}
+Kit.AVATARS = AVATARS
+
+-- Gelenke als Motor6D (neue Avatare kommen mit AnimationConstraints; Transform wirkt dort nicht wie gewohnt)
+local function toMotors(model)
+	for _, ac in ipairs(model:GetDescendants()) do
+		if ac:IsA("AnimationConstraint") then
+			local a0, a1 = ac.Attachment0, ac.Attachment1
+			if a0 and a1 then
+				local mo = Instance.new("Motor6D")
+				mo.Name = ac.Name
+				mo.Part0 = a0.Parent
+				mo.Part1 = a1.Parent
+				mo.C0 = a0.CFrame
+				mo.C1 = a1.CFrame
+				mo.Parent = ac.Parent
+			end
+			ac:Destroy()
+		elseif ac:IsA("BallSocketConstraint") then
+			ac:Destroy()
+		end
+	end
+end
+
+-- Teile entlang der Gelenke an ihren Platz rechnen (ausserhalb des Workspace loest das niemand fuer uns)
+local function assemble(model)
+	local root = model:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+	local byPart0 = {}
+	for _, mo in ipairs(model:GetDescendants()) do
+		if mo:IsA("Motor6D") and mo.Part0 and mo.Part1 then
+			byPart0[mo.Part0] = byPart0[mo.Part0] or {}
+			table.insert(byPart0[mo.Part0], mo)
+		end
+	end
+	local queue, seen = {root}, {[root] = true}
+	while #queue > 0 do
+		local p0 = table.remove(queue, 1)
+		for _, mo in ipairs(byPart0[p0] or {}) do
+			local p1 = mo.Part1
+			if not seen[p1] then
+				p1.CFrame = p0.CFrame * mo.C0 * mo.C1:Inverse()
+				seen[p1] = true
+				table.insert(queue, p1)
+			end
+		end
+	end
+end
+
+local function cleanModel(model, name)
+	model.Name = name
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	for _, s in ipairs(model:GetDescendants()) do
+		if s:IsA("Script") or s:IsA("LocalScript") then s:Destroy() end
+	end
+	toMotors(model)
+	model:SetAttribute("Actor", name)
+end
+
+local function buildAvatar(name, a)
+	local d = Instance.new("HumanoidDescription")
+	for k, v in pairs(R6BODY) do d[k] = v end
+	d.Head = a.head
+	local s = a.scales
+	d.HeightScale = s.h
+	d.WidthScale = s.w
+	d.DepthScale = s.d
+	d.HeadScale = s.head
+	d.BodyTypeScale = s.bt
+	d.ProportionScale = s.pr
+	local skin = rgb(a.skin[1], a.skin[2], a.skin[3])
+	d.HeadColor = skin
+	d.LeftArmColor = skin
+	d.RightArmColor = skin
+	d.LeftLegColor = skin
+	d.RightLegColor = skin
+	d.TorsoColor = a.torso and rgb(a.torso[1], a.torso[2], a.torso[3]) or skin
+	d.Shirt = a.shirt or 0
+	d.Pants = a.pants or 0
+	for k, v in pairs(a.rigid or {}) do d[k] = v end
+	local acc = {}
+	for i, l in ipairs(a.layered or {}) do
+		table.insert(acc, {Order = i, AssetId = l[2], AccessoryType = Enum.AccessoryType[l[1]], IsLayered = true})
+	end
+	if #acc > 0 then d:SetAccessories(acc, false) end
+	local model = Players:CreateHumanoidModelFromDescription(d, Enum.HumanoidRigType.R15)
+	cleanModel(model, name)
+	-- einmal in den Workspace, damit Accessoires und Layered Clothing sitzen (und mitskalieren)
+	model.Parent = workspace
+	if a.scale and a.scale ~= 1 then model:ScaleTo(a.scale) end
+	model.Parent = nil
+	assemble(model)
+	return model
+end
+
 function Kit.buildActor(name)
+	if AVATARS[name] then return buildAvatar(name, AVATARS[name]) end
 	local c = CAST[name]
 	local d = Instance.new("HumanoidDescription")
 	d.HeightScale = c.height
@@ -419,6 +621,7 @@ function Kit.buildActor(name)
 	local head = model:FindFirstChild("Head")
 	Kit.buildFace(head, c.skin)
 	addHair(model, head, c)
+	toMotors(model)
 	model:SetAttribute("Actor", name)
 	return model
 end
@@ -428,7 +631,12 @@ function Kit.buildActors()
 	if folder then folder:Destroy() end
 	folder = Instance.new("Folder")
 	folder.Name = "StoryActors"
+	local names = {}
+	for name in pairs(AVATARS) do names[name] = true end
 	for name in pairs(CAST) do
+		if not AVATARS[name] then names[name] = true end
+	end
+	for name in pairs(names) do
 		local m = Kit.buildActor(name)
 		m.Parent = folder
 	end
@@ -450,30 +658,32 @@ local JOINTS = {
 
 local function V(x, y, z) return Vector3.new(x or 0, y or 0, z or 0) end
 
+-- Arm-Winkel fuer die neuen Avatare: der Schulter-Drehpunkt sitzt innen am Rumpf (Ellbogen in Ruhe 0.54 aussen,
+-- 0.63 tiefer). Die Cookie-Posen sind darauf ausgerechnet (Ziel-Handposition -> Winkel), nicht geschaetzt.
 local POSES = {
 	idle = {},
 	stand = {},
-	arms_crossed = {RightShoulder = V(25, 65, -6), RightElbow = V(105), LeftShoulder = V(25, -65, 6), LeftElbow = V(105)},
+	arms_crossed = {RightShoulder = V(65, 60, -65), RightElbow = V(65), LeftShoulder = V(50, -70, 60), LeftElbow = V(70)},
 	hand_out = {RightShoulder = V(58, 0, 6), RightElbow = V(22), RightWrist = V(0, -80, 0)},
-	reach = {RightShoulder = V(98, 0, 2), RightElbow = V(8)},
+	reach = {RightShoulder = V(35, 10, -25), RightElbow = V(60)},
 	push = {RightShoulder = V(82, 0, 0), RightElbow = V(6), Waist = V(-8)},
 	block = {RightShoulder = V(0, 0, 82), LeftShoulder = V(0, 0, -82), RightElbow = V(12), LeftElbow = V(12)},
 	hold_chest = {RightShoulder = V(42, 22, -4), RightElbow = V(62), LeftShoulder = V(42, -22, 4), LeftElbow = V(62)},
-	hold_right = {RightShoulder = V(38, 12, 0), RightElbow = V(72)},
-	point = {RightShoulder = V(88, 0, 0), RightElbow = V(0)},
+	hold_right = {RightShoulder = V(-40, 10, 25), RightElbow = V(105)},
+	point = {RightShoulder = V(60, 30, -5), RightElbow = V(40)},
 	point_down = {RightShoulder = V(55, 0, 4), RightElbow = V(0)},
 	carry_low = {RightShoulder = V(6, 0, 8), LeftShoulder = V(6, 0, -8), RightElbow = V(14), LeftElbow = V(14)},
 	carry_box = {RightShoulder = V(52, 24, 0), RightElbow = V(48), LeftShoulder = V(52, -24, 0), LeftElbow = V(48), Waist = V(4)},
 	read = {RightShoulder = V(70, 26, 0), RightElbow = V(88), LeftShoulder = V(70, -26, 0), LeftElbow = V(88), Neck = V(-10)},
-	shrug = {RightShoulder = V(12, 0, 24), RightElbow = V(92), RightWrist = V(0, -60, 0), LeftShoulder = V(12, 0, -24), LeftElbow = V(92), LeftWrist = V(0, 60, 0), Neck = V(0, 0, 8)},
+	shrug = {RightShoulder = V(-10, -30, -45), RightElbow = V(105), RightWrist = V(0, -60, 0), LeftShoulder = V(-10, 30, 45), LeftElbow = V(105), LeftWrist = V(0, 60, 0), Neck = V(0, 0, 8)},
 	facepalm = {RightShoulder = V(122, 32, 0), RightElbow = V(124), Neck = V(-16)},
 	laugh = {Waist = V(12), Neck = V(14), RightShoulder = V(28, 22, -10), RightElbow = V(62), LeftShoulder = V(28, -22, 10), LeftElbow = V(62)},
-	scared = {RightShoulder = V(102, 30, -8), RightElbow = V(112), LeftShoulder = V(102, -30, 8), LeftElbow = V(112), Waist = V(8)},
-	shocked = {RightShoulder = V(18, 0, 22), LeftShoulder = V(18, 0, -22), RightElbow = V(30), LeftElbow = V(30), Waist = V(6), Neck = V(6)},
-	whisper = {RightShoulder = V(100, 42, 0), RightElbow = V(132), Neck = V(-6)},
+	scared = {RightShoulder = V(0, 60, -10), RightElbow = V(150), LeftShoulder = V(0, -60, 10), LeftElbow = V(150), Waist = V(8)},
+	shocked = {RightShoulder = V(-40, 10, 25), RightElbow = V(75), LeftShoulder = V(-40, -10, -25), LeftElbow = V(75), Waist = V(6), Neck = V(6)},
+	whisper = {RightShoulder = V(0, 80, -35), RightElbow = V(150), Neck = V(-6)},
 	grab_door = {RightShoulder = V(72, -10, 0), RightElbow = V(28), Waist = V(8)},
 	kick = {RightHip = V(-38), RightKnee = V(-42), Waist = V(-4), RightShoulder = V(20), LeftShoulder = V(-15)},
-	tiptoe = {RightShoulder = V(30, 0, 18), LeftShoulder = V(30, 0, -18), RightElbow = V(40), LeftElbow = V(40)},
+	tiptoe = {RightShoulder = V(-35, 20, 10), RightElbow = V(120), LeftShoulder = V(-35, -20, -10), LeftElbow = V(120)},
 	sit = {RightHip = V(90), LeftHip = V(90), RightKnee = V(-90), LeftKnee = V(-90), _sit = 1},
 	sit_write = {RightHip = V(90), LeftHip = V(90), RightKnee = V(-90), LeftKnee = V(-90), _sit = 1,
 		RightShoulder = V(40), RightElbow = V(52), LeftShoulder = V(34), LeftElbow = V(58), Neck = V(-14)},
@@ -481,11 +691,31 @@ local POSES = {
 		RightShoulder = V(112, 22, 0), RightElbow = V(128), Neck = V(0, 0, 10)},
 	sit_sad = {RightHip = V(90), LeftHip = V(90), RightKnee = V(-90), LeftKnee = V(-90), _sit = 1,
 		Waist = V(-12), Neck = V(-18), RightShoulder = V(30), LeftShoulder = V(30), RightElbow = V(40), LeftElbow = V(40)},
-	sad = {Neck = V(-18), Waist = V(-6), RightShoulder = V(4, 0, 4), LeftShoulder = V(4, 0, -4)},
+	sad = {Neck = V(-18), Waist = V(-6), RightShoulder = V(-25, 20, 0), RightElbow = V(50), LeftShoulder = V(-25, -20, 0), LeftElbow = V(50)},
 	hands_hips = {RightShoulder = V(8, 0, 34), RightElbow = V(96), LeftShoulder = V(8, 0, -34), LeftElbow = V(96)},
 	wave = {RightShoulder = V(10, 0, 150), RightElbow = V(30)},
 	chef = {RightShoulder = V(10, 0, 34), RightElbow = V(96), LeftShoulder = V(8, 0, -34), LeftElbow = V(96), Waist = V(6), Neck = V(8)},
 	type = {RightShoulder = V(40), RightElbow = V(50), LeftShoulder = V(40), LeftElbow = V(50), Neck = V(-10)},
+	-- Cookie-Story
+	jump = {RightShoulder = V(-10, 0, 0), LeftShoulder = V(-10, 0, 0), RightElbow = V(100), LeftElbow = V(100),
+		RightHip = V(28), LeftHip = V(8), RightKnee = V(-45), LeftKnee = V(-25)},
+	crouch = {RightHip = V(35), LeftHip = V(35), RightKnee = V(-55), LeftKnee = V(-55), Waist = V(14),
+		RightShoulder = V(30, 0, 14), LeftShoulder = V(30, 0, -14), RightElbow = V(40), LeftElbow = V(40), _sit = 0.35},
+	count = {RightShoulder = V(-25, 40, -10), RightElbow = V(105), LeftShoulder = V(-25, -40, 10), LeftElbow = V(105), Neck = V(-22)},
+	show_up = {RightShoulder = V(0, 60, -15), RightElbow = V(150)},
+	pour = {RightShoulder = V(0, 30, 0), RightElbow = V(85), LeftShoulder = V(-5, -40, 15), LeftElbow = V(85)},
+	hold_two = {RightShoulder = V(-30, 20, 5), RightElbow = V(120), LeftShoulder = V(-30, -20, -5), LeftElbow = V(120)},
+	hold_jar = {RightShoulder = V(-15, 30, -25), RightElbow = V(100), LeftShoulder = V(-15, -30, 25), LeftElbow = V(100)},
+	eat_two = {RightShoulder = V(0, 70, -30), RightElbow = V(135), LeftShoulder = V(-30, -20, -5), LeftElbow = V(120), Neck = V(-4)},
+	caught = {RightShoulder = V(0, 20, -20), RightElbow = V(150), LeftShoulder = V(0, -20, 20), LeftElbow = V(150), Neck = V(4)},
+	eat = {RightShoulder = V(0, 70, -30), RightElbow = V(135), Neck = V(-4)},
+	push_away = {RightShoulder = V(40, 30, -5), RightElbow = V(55), LeftShoulder = V(40, -30, 5), LeftElbow = V(55), Waist = V(-6), Neck = V(-14)},
+	sit_push = {RightHip = V(90), LeftHip = V(90), RightKnee = V(-90), LeftKnee = V(-90), _sit = 1,
+		RightShoulder = V(40, 30, -5), RightElbow = V(55), LeftShoulder = V(40, -30, 5), LeftElbow = V(55), Waist = V(-6), Neck = V(-14)},
+	hold_mug = {RightShoulder = V(-30, 40, -5), RightElbow = V(120)},
+	look_down = {Neck = V(-30), Waist = V(-8)},
+	mug_down = {RightShoulder = V(-30, 40, -5), RightElbow = V(120), Neck = V(-30), Waist = V(-8)},
+	switch = {RightShoulder = V(60, 10, -10), RightElbow = V(60)},
 }
 Kit.POSES = POSES
 
@@ -508,13 +738,42 @@ end
 
 local function setVisible(obj, on)
 	local parts = {}
-	if obj:IsA("BasePart") then table.insert(parts, obj) end
+	if obj:IsA("BasePart") or obj:IsA("Decal") then table.insert(parts, obj) end
 	for _, d in ipairs(obj:GetDescendants()) do
-		if d:IsA("BasePart") then table.insert(parts, d) end
+		if d:IsA("BasePart") or d:IsA("Decal") or d:IsA("Texture") then table.insert(parts, d) end
 		if d:IsA("SurfaceGui") then d.Enabled = on end
 	end
 	for _, p in ipairs(parts) do
-		if p.Name ~= "Hinge" then p.Transparency = on and 0 or 1 end
+		if p.Name ~= "Hinge" then
+			-- eigene Grund-Transparenz (Glas usw.) behalten
+			local base = p:GetAttribute("BaseT")
+			if base == nil then
+				base = p.Transparency < 1 and p.Transparency or 0
+				p:SetAttribute("BaseT", base)
+			end
+			p.Transparency = on and base or 1
+		end
+	end
+end
+
+-- weich ein-/ausblenden: v = 0 sichtbar (mit der eigenen Grund-Transparenz), 1 = unsichtbar
+local function fadeProp(obj, v)
+	local list = {obj}
+	for _, d in ipairs(obj:GetDescendants()) do table.insert(list, d) end
+	for _, d in ipairs(list) do
+		if d:IsA("BasePart") or d:IsA("Decal") or d:IsA("Texture") then
+			local base = d:GetAttribute("BaseT")
+			if base == nil then
+				base = d.Transparency
+				if base >= 1 then base = 0 end
+				d:SetAttribute("BaseT", base)
+			end
+			if not (d:IsA("BasePart") and d.Name == "Hinge") then
+				d.Transparency = base + (1 - base) * v
+			end
+		elseif d:IsA("SurfaceGui") then
+			d.Enabled = v < 0.98
+		end
 	end
 end
 
@@ -532,13 +791,32 @@ local function newActor(template, name)
 	self.root = m:FindFirstChild("HumanoidRootPart")
 	self.head = m:FindFirstChild("Head")
 	self.face = self.head:FindFirstChild("FaceGui")
+	self.fc = self.head:FindFirstChildOfClass("FaceControls")
+	self.facs = {}
 	self.hum = m:FindFirstChildOfClass("Humanoid")
+	toMotors(m)
 	self.motors = {}
+	-- Gelenk-Achsen: neue Avatare haben gedrehte Rig-Attachments (C0 mit Drehung). Die Posen sind im Koerper-Rahmen
+	-- gedacht (X = nach vorne heben, Z = zur Seite, Y = drehen); darum wird jede Drehung in den C0-Rahmen umgerechnet.
+	self.jrot, self.jrotInv = {}, {}
 	for joint, partName in pairs(JOINTS) do
 		local p = m:FindFirstChild(partName)
 		local mo = p and p:FindFirstChild(joint)
-		if mo and mo:IsA("Motor6D") then self.motors[joint] = mo end
+		if mo and mo:IsA("Motor6D") then
+			self.motors[joint] = mo
+			local r = mo.C0 - mo.C0.Position
+			self.jrot[joint], self.jrotInv[joint] = r, r:Inverse()
+		end
 	end
+	-- Abstand Wurzel -> Fusssohle aus der Geometrie (Skalierung und Schuhe inklusive)
+	assemble(m)
+	local minY = math.huge
+	for _, p in ipairs(m:GetDescendants()) do
+		if p:IsA("BasePart") and p ~= self.root and not p:FindFirstAncestorOfClass("Accessory") then
+			minY = math.min(minY, p.Position.Y - p.Size.Y / 2)
+		end
+	end
+	self.footY = self.root.Position.Y - minY
 	self.root.Anchored = true
 	for _, p in ipairs(m:GetDescendants()) do
 		if p:IsA("BasePart") then
@@ -557,7 +835,7 @@ local function newActor(template, name)
 	self.expr = "calm"
 	self.cf = self.root.CFrame
 	self.move = nil
-	self.hipY = self.root.Size.Y * 0.5 + (self.hum.HipHeight or 2)
+	self.hipY = (self.footY and self.footY < math.huge) and self.footY or (self.root.Size.Y * 0.5 + (self.hum.HipHeight or 2))
 	self.scale = (m:FindFirstChild("Head").Size.Y / 1.2)
 	self.lookYaw = 0
 	self.speaking = nil
@@ -575,11 +853,12 @@ function Actor:place(markName)
 	self.move = nil
 end
 
-function Actor:walkTo(markName, t, dur)
+function Actor:walkTo(markName, t, dur, arc)
 	local mk = findMark(markName)
 	if not mk then return end
 	local goal = CFrame.new(mk.Position + Vector3.new(0, self.hipY, 0)) * (mk.CFrame - mk.CFrame.Position)
-	self.move = {from = self.cf, to = goal, t0 = t, dur = math.max(0.2, dur or 1.0)}
+	-- arc > 0: Sprung (Bogen nach oben, Beine angezogen) statt Gehen
+	self.move = {from = self.cf, to = goal, t0 = t, dur = math.max(0.2, dur or 1.0), arc = arc}
 end
 
 function Actor:setPose(name, t, dur)
@@ -603,6 +882,34 @@ function Actor:currentPose(t)
 	return out
 end
 
+-- Drehung v (Grad, im Rahmen des Elternteils) als Motor6D.Transform im C0-Rahmen
+function Actor:jointCF(joint, v)
+	local r = self.jrot and self.jrot[joint]
+	if r then return self.jrotInv[joint] * angles(v) * r end
+	return angles(v)
+end
+
+-- wo die Haende in der Ziel-Pose landen (die Kamera wird gesetzt, bevor die Pose fertig eingeblendet ist)
+function Actor:predictHands()
+	local out = {}
+	local ut = self.model:FindFirstChild("UpperTorso")
+	if not ut then return out end
+	local function T(j)
+		local v = self.pose[j]
+		return v and self:jointCF(j, v) or CFrame.new()
+	end
+	for _, side in ipairs({"Right", "Left"}) do
+		local sh, el, wr = self.motors[side .. "Shoulder"], self.motors[side .. "Elbow"], self.motors[side .. "Wrist"]
+		if sh and el and wr then
+			local up = ut.CFrame * sh.C0 * T(side .. "Shoulder") * sh.C1:Inverse()
+			local low = up * el.C0 * T(side .. "Elbow") * el.C1:Inverse()
+			local hand = low * wr.C0 * T(side .. "Wrist") * wr.C1:Inverse()
+			table.insert(out, hand.Position)
+		end
+	end
+	return out
+end
+
 function Actor:update(t, dt)
 	-- Position (Gehen)
 	local walking = false
@@ -615,20 +922,32 @@ function Actor:update(t, dt)
 			self.cf = mv.to
 			self.move = nil
 		elseif a >= 0 then
-			walking = true
-			local e = smooth(a)
+			local jumping = mv.arc and mv.arc > 0
+			walking = not jumping
+			local e = jumping and a or smooth(a)
 			local pos = mv.from.Position:Lerp(mv.to.Position, e)
+			if jumping then pos = pos + Vector3.new(0, mv.arc * math.sin(math.pi * a), 0) end
 			local dir = (mv.to.Position - mv.from.Position) * Vector3.new(1, 0, 1)
-			local rot = mv.to - mv.to.Position
+			-- auf der Stelle: langsam umdrehen; beim Gehen: in Laufrichtung schauen
+			local rot = (mv.from - mv.from.Position):Lerp(mv.to - mv.to.Position, smooth(a))
 			if dir.Magnitude > 0.5 and a < 0.85 then
 				rot = CFrame.lookAt(Vector3.new(), dir.Unit) - Vector3.new()
 			end
 			cf = CFrame.new(pos) * rot
+			self.jumping = jumping
 		else
 			cf = mv.from
 		end
 	end
 	local pose = self:currentPose(t)
+	if self.move and self.move.arc and self.move.arc > 0 then
+		-- im Sprung: Beine anziehen, Arme raus
+		local a = clamp((t - self.move.t0) / self.move.dur, 0, 1)
+		local k = math.sin(math.pi * a)
+		for joint, v in pairs(POSES.jump) do
+			pose[joint] = (pose[joint] or V()):Lerp(v, k)
+		end
+	end
 	local s = self.scale
 	local sitDrop = (pose._sit or 0) * 1.0 * s
 	local bob = 0
@@ -664,22 +983,35 @@ function Actor:update(t, dt)
 	self.root.CFrame = cf + Vector3.new(0, bob - sitDrop, 0)
 	for joint, mo in pairs(self.motors) do
 		local v = pose[joint]
-		if v then mo.Transform = angles(v) end
+		if v then mo.Transform = self:jointCF(joint, v) end
 	end
 	-- Gesicht: Blinzeln und Mund
 	local blinkPhase = (t + self.seed * 1.7) % 3.6
 	local blink = blinkPhase < 0.12
 	local talk = nil
+	local mouth = nil
 	if self.speaking then
 		talk = false
+		mouth = 0
 		for _, w in ipairs(self.speaking) do
 			if t >= w[1] and t <= w[2] then
 				talk = (math.floor((t - w[1]) / 0.1) % 2 == 0)
+				-- etwa eine Silbe pro 0,16 s: Kiefer auf und zu
+				local len = math.max(0.08, w[2] - w[1])
+				local syl = math.max(1, math.floor(len / 0.16 + 0.5))
+				mouth = 0.16 + 0.34 * math.abs(math.sin((t - w[1]) / len * math.pi * syl))
 				break
 			end
 		end
 	end
-	Kit.setFace(self.face, self.expr, talk, blink)
+	if self.chewing and t >= self.chewing[1] and t <= self.chewing[2] then
+		mouth = math.max(mouth or 0, 0.06 + 0.16 * math.abs(math.sin((t - self.chewing[1]) * 9)))
+	end
+	if self.face then
+		Kit.setFace(self.face, self.expr, talk, blink)
+	elseif self.fc then
+		Kit.setFacs(self.fc, self.facs, self.expr, mouth, blink, dt)
+	end
 	-- Blass werden
 	if self.pale > 0 then
 		self.head.Color = self.skin:Lerp(rgb(245, 245, 240), self.pale)
@@ -689,6 +1021,77 @@ end
 -- Kamera relativ zu Figuren / Requisiten / Marken
 local function headPos(a) return a.head.Position end
 
+-- steht eine andere Figur zwischen Kamera p und Blickpunkt look? (Kopf und Bauch als Kugeln)
+local function blockedBy(A, p, look, own)
+	local seg = look - p
+	local len2 = seg:Dot(seg)
+	if len2 < 1e-4 then return false end
+	for _, B in pairs(State.actors) do
+		if B ~= A and B.root then
+			local flat = (p - B.root.Position) * Vector3.new(1, 0, 1)
+			if flat.Magnitude < 1.8 * B.scale and p.Y < B.head.Position.Y + 1.2 then return true end
+			local pts = {{B.head.Position, 1.0}, {B.root.Position, 1.4}}
+			for _, hn in ipairs({"RightHand", "LeftHand"}) do
+				local hp = B.model:FindFirstChild(hn)
+				if hp then table.insert(pts, {hp.Position, 0.75}) end
+			end
+			for _, hp in ipairs(B:predictHands()) do table.insert(pts, {hp, 0.75}) end
+			for _, q in ipairs(pts) do
+				local tt = clamp((q[1] - p):Dot(seg) / len2, 0, 1)
+				if (q[1] - (p + seg * tt)).Magnitude < q[2] * B.scale then return true end
+			end
+		end
+	end
+	-- eigene Haende und Gehaltenes zwischen Kamera und Gesicht
+	if own and A and A.model and A.head then
+		local face = A.head.Position
+		local seg2 = face - p
+		local l2 = seg2:Dot(seg2)
+		if l2 > 1e-4 then
+			-- nur die Haende der Ziel-Pose zaehlen (die jetzigen sind evtl. noch auf dem Weg dorthin)
+			local pts = {}
+			for _, hp in ipairs(A:predictHands()) do table.insert(pts, {hp, 0.4}) end
+			for _, h in pairs(State.holds) do
+				if State.actors[h.who] == A and h.hand ~= "Head" then
+					local pr = findProp(h.prop)
+					if pr then table.insert(pts, {pr:IsA("Model") and pr:GetPivot().Position or pr.Position, 0.6}) end
+				end
+			end
+			for _, q in ipairs(pts) do
+				local tt = (q[1] - p):Dot(seg2) / l2
+				if tt > 0 and tt < 0.85 and (q[1] - (p + seg2 * tt)).Magnitude < q[2] * A.scale then return true end
+			end
+		end
+	end
+	return false
+end
+
+-- Kamera nicht hinter Waende/Schraenke stellen: vom Blickpunkt zur Kamera pruefen, notfalls davor ziehen
+local function clearOfWalls(look, p)
+	local set = workspace:FindFirstChild("StorySet_Kitchen")
+	if not set then return p end
+	local params = RaycastParams.new()
+	-- Moebel-Requisiten (Stuehle usw.) zaehlen als Hindernis; nicht: Figuren, Marken, flache Bodensachen, Gehaltenes
+	local ex = {set:FindFirstChild("Marks")}
+	for _, B in pairs(State.actors) do table.insert(ex, B.model) end
+	for _, n in ipairs({"Flour", "Prints"}) do
+		local pr = set.Props:FindFirstChild(n)
+		if pr then table.insert(ex, pr) end
+	end
+	for _, h in pairs(State.holds) do
+		local pr = set.Props:FindFirstChild(h.prop)
+		if pr then table.insert(ex, pr) end
+	end
+	params.FilterDescendantsInstances = ex
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local r = workspace:Raycast(look, p - look, params)
+	if r then
+		local q = r.Position - (p - look).Unit * 0.35
+		return q, (q - look).Magnitude / math.max((p - look).Magnitude, 1e-3)
+	end
+	return p, 1
+end
+
 local function camFor(spec)
 	local kind = spec.kind
 	local A = spec.actor and State.actors[spec.actor]
@@ -697,43 +1100,67 @@ local function camFor(spec)
 		if not mk then return nil end
 		local look = mk:GetAttribute("LookAt")
 		local cf = look and CFrame.lookAt(mk.Position, look) or mk.CFrame
-		return cf, spec.fov or mk:GetAttribute("Fov") or 55
+		return cf, spec.fov or mk:GetAttribute("Fov") or 55, spec.focus and Vector3.new(spec.focus[1], spec.focus[2], spec.focus[3]) or look
 	elseif kind == "pos" then
 		local p = Vector3.new(spec.pos[1], spec.pos[2], spec.pos[3])
 		local l = Vector3.new(spec.look[1], spec.look[2], spec.look[3])
-		return CFrame.lookAt(p, l), spec.fov or 50
+		return CFrame.lookAt(p, l), spec.fov or 50, spec.focus and Vector3.new(spec.focus[1], spec.focus[2], spec.focus[3]) or l
 	elseif A then
 		local s = A.scale
 		local H = headPos(A)
 		local fwd = (A.root.CFrame.LookVector * Vector3.new(1, 0, 1)).Unit
-		local yaw = rad(spec.side or 0)
-		local dir = (CFrame.Angles(0, yaw, 0) * fwd)
 		local fov = spec.fov or 50
-		if kind == "close" then
-			local d = (spec.dist or 2.7) * s
-			local p = H + dir * d + Vector3.new(0, (spec.up or -0.05) * s, 0)
-			return CFrame.lookAt(p, H - Vector3.new(0, 0.42 * s, 0)), fov
-		elseif kind == "ecu" then
-			local d = (spec.dist or 1.5) * s
-			local p = H + dir * d
-			return CFrame.lookAt(p, H - Vector3.new(0, 0.12 * s, 0)), spec.fov or 40
-		elseif kind == "medium" then
-			local d = (spec.dist or 4.6) * s
-			local p = H + dir * d + Vector3.new(0, -0.3 * s, 0)
-			return CFrame.lookAt(p, H - Vector3.new(0, 1.25 * s, 0)), fov
-		elseif kind == "full" then
-			local d = (spec.dist or 7.5) * s
-			local p = H + dir * d + Vector3.new(0, -0.8 * s, 0)
-			return CFrame.lookAt(p, H - Vector3.new(0, 2.1 * s, 0)), fov
-		elseif kind == "low" then
-			local d = (spec.dist or 3.2) * s
-			local p = H + dir * d - Vector3.new(0, 2.2 * s, 0)
-			return CFrame.lookAt(p, H - Vector3.new(0, 0.2 * s, 0)), spec.fov or 55
-		elseif kind == "high" then
-			local d = (spec.dist or 3.2) * s
-			local p = H + dir * d + Vector3.new(0, 2.0 * s, 0)
-			return CFrame.lookAt(p, H - Vector3.new(0, 0.9 * s, 0)), spec.fov or 52
-		elseif kind == "ots" then
+		-- Kamera-Punkt, Blickpunkt, Brennweite und Fokus je Einstellungsgroesse fuer einen Seitenwinkel
+		local function framing(side)
+			-- Abstaende fuer Hochformat (9:16-Ausschnitt): Nahe zeigt Kopf und Schultern, Halbnah bis zur Huefte
+			local dir = CFrame.Angles(0, rad(side), 0) * fwd
+			if kind == "close" then
+				return H + dir * ((spec.dist or 3.7) * s) + Vector3.new(0, (spec.up or -0.05) * s, 0), H - Vector3.new(0, 0.6 * s, 0), spec.fov or 60, H
+			elseif kind == "ecu" then
+				return H + dir * ((spec.dist or 2.4) * s), H - Vector3.new(0, 0.15 * s, 0), spec.fov or 50, H
+			elseif kind == "medium" then
+				return H + dir * ((spec.dist or 5.4) * s) + Vector3.new(0, -0.3 * s, 0), H - Vector3.new(0, 1.3 * s, 0), spec.fov or 60, H - Vector3.new(0, 0.8 * s, 0)
+			elseif kind == "full" then
+				return H + dir * ((spec.dist or 7.7) * s) + Vector3.new(0, -0.8 * s, 0), H - Vector3.new(0, 2.1 * s, 0), spec.fov or 60, H - Vector3.new(0, 1.5 * s, 0)
+			elseif kind == "low" then
+				return H + dir * ((spec.dist or 4.2) * s) - Vector3.new(0, 1.9 * s, 0), H - Vector3.new(0, 0.4 * s, 0), spec.fov or 60, H
+			elseif kind == "high" then
+				return H + dir * ((spec.dist or 4.2) * s) + Vector3.new(0, 2.0 * s, 0), H - Vector3.new(0, 0.9 * s, 0), spec.fov or 60, H
+			end
+			return nil
+		end
+		local base = spec.side or 0
+		if spec._side and framing(spec._side) then
+			-- Winkel steht schon fest (mitfahrende Kamera, Schaerfe): nicht neu suchen, sonst springt das Bild
+			local p, look, f, focus = framing(spec._side)
+			p = clearOfWalls(look, p)
+			return CFrame.lookAt(p, look), f, focus
+		end
+		if framing(base) then
+			-- steht jemand im Bild oder eine Wand im Weg, den Winkel schrittweise wegdrehen;
+			-- sonst den am wenigsten schlechten nehmen
+			local best, bestScore
+			for i, off in ipairs({0, 35, -35, 70, -70, 100, -100}) do
+				local p, look, f, focus = framing(base + off)
+				local q, frac = clearOfWalls(look, p)
+				local blocked = blockedBy(A, q, look, kind ~= "full" and kind ~= "high")
+				local behind = math.abs(((base + off + 180) % 360) - 180) > 115
+				if not blocked and not behind and frac > 0.75 then
+					best = {q, look, f, focus, base + off}
+					break
+				end
+				-- lieber von vorne (auch leicht verdeckt) als von hinten: Winkel zur Blickrichtung der Figur zaehlt
+				local absAng = math.abs(((base + off + 180) % 360) - 180)
+				local score = (blocked and 0 or 2) + math.min(frac, 1) - absAng / 150 - (absAng > 115 and 3 or 0)
+				if not bestScore or score > bestScore then
+					bestScore = score
+					best = {q, look, f, focus, base + off}
+				end
+			end
+			spec._side = best[5]
+			return CFrame.lookAt(best[1], best[2]), best[3], best[4]
+		end
+		if kind == "ots" then
 			local B = State.actors[spec.to]
 			if not B then return nil end
 			local HB = headPos(B)
@@ -742,31 +1169,38 @@ local function camFor(spec)
 			toB = toB.Unit
 			local right = toB:Cross(Vector3.new(0, 1, 0)).Unit
 			local p = H - toB * (1.7 * s) + right * ((spec.shoulder or 0.55) * s) + Vector3.new(0, 0.15 * s, 0)
-			return CFrame.lookAt(p, HB - Vector3.new(0, 0.35 * B.scale, 0)), spec.fov or 45
+			return CFrame.lookAt(p, HB - Vector3.new(0, 0.35 * B.scale, 0)), spec.fov or 45, HB
 		elseif kind == "povprop" then
 			local pr = findProp(spec.prop)
 			if not pr then return nil end
 			local target = pr:IsA("Model") and pr:GetPivot().Position or pr.Position
 			local eye = H + fwd * 0.32 * s + Vector3.new(0, 0.08 * s, 0)
-			return CFrame.lookAt(eye, target), spec.fov or 45
+			return CFrame.lookAt(eye, target), spec.fov or 45, target
 		elseif kind == "pov" then
 			local B = State.actors[spec.to]
 			local target = B and (headPos(B) - Vector3.new(0, 0.4 * B.scale, 0)) or (H + fwd * 5)
-			return CFrame.lookAt(H + fwd * 0.3 * s, target), spec.fov or 55
+			return CFrame.lookAt(H + fwd * 0.3 * s, target), spec.fov or 55, target
+		elseif kind == "pan" then
+			-- fester Standpunkt, die Kamera dreht der Figur hinterher (mit track = true jedes Bild)
+			local p = Vector3.new(spec.pos[1], spec.pos[2], spec.pos[3])
+			local target = H - Vector3.new(0, (spec.down or 1.2) * s, 0)
+			return CFrame.lookAt(p, target), spec.fov or 50, H
 		end
 	elseif kind == "insert" then
 		local p = findProp(spec.prop)
 		if not p then return nil end
 		local pos = p:IsA("Model") and p:GetPivot().Position or p.Position
 		local dir = spec.dir and Vector3.new(spec.dir[1], spec.dir[2], spec.dir[3]).Unit or Vector3.new(0, 0.35, -1).Unit
-		local d = spec.dist or 1.8
-		return CFrame.lookAt(pos + dir * d, pos), spec.fov or 40
+		local d = spec.dist or 2.6
+		return CFrame.lookAt(pos + dir * d, pos), spec.fov or 50, pos
 	end
 	return nil
 end
 
 local function applyLight(kind)
 	local set = workspace:FindFirstChild("StorySet_Kitchen")
+	-- Belichtung je Stimmung (Tag drinnen ist sonst ueberstrahlt, die dunkle Nacht zu schwarz)
+	Lighting.ExposureCompensation = (kind == "day" and -0.25) or (kind == "dark" and 0.35) or 0
 	if kind == "night" then
 		Lighting.ClockTime = 21.2
 		Lighting.Brightness = 1.2
@@ -785,6 +1219,44 @@ local function applyLight(kind)
 		Lighting.ClockTime = 21.2
 		Lighting.Brightness = 1.0
 		Lighting.Ambient = rgb(40, 38, 44)
+	elseif kind == "dark" or kind == "lightson" then
+		-- Mitternacht: "dark" = alle Lampen aus, nur Mondlicht durchs Fenster; "lightson" = Licht an
+		local on = kind == "lightson"
+		Lighting.ClockTime = 0.5
+		Lighting.Brightness = on and 1.0 or 0.6
+		Lighting.Ambient = on and rgb(70, 66, 62) or rgb(30, 34, 56)
+		for _, l in ipairs(set:GetDescendants()) do
+			if l:IsA("PointLight") or l:IsA("SpotLight") or l:IsA("SurfaceLight") then
+				local owner = l.Parent and l.Parent.Name or ""
+				if owner:match("^CeilingLight") or owner:match("^CounterLight") then
+					l.Enabled = on
+					l.Brightness = on and 1.3 or 0
+					if l.Parent:IsA("BasePart") then l.Parent.Material = on and Enum.Material.Neon or Enum.Material.SmoothPlastic end
+				elseif owner == "Bulb" and l.Parent.Parent and l.Parent.Parent.Name == "TableLamp" then
+					l.Enabled = on
+					l.Parent.Material = on and Enum.Material.Neon or Enum.Material.SmoothPlastic
+				elseif owner == "MoonGlow" then
+					l.Enabled = not on
+				elseif owner == "Light" and l.Parent.Parent and l.Parent.Parent.Name == "Hallway" then
+					l.Enabled = on
+					l.Parent.Material = on and Enum.Material.Neon or Enum.Material.SmoothPlastic
+				end
+			end
+		end
+	end
+	if kind ~= "dark" and kind ~= "lightson" then
+		-- tagsueber/abends: Lampen wieder normal an, Mondlicht aus
+		for _, l in ipairs(set:GetDescendants()) do
+			if l:IsA("PointLight") or l:IsA("SpotLight") or l:IsA("SurfaceLight") then
+				local owner = l.Parent and l.Parent.Name or ""
+				if owner:match("^CeilingLight") or owner:match("^CounterLight") or owner == "Bulb" or owner == "Light" then
+					l.Enabled = true
+					if l.Parent:IsA("BasePart") then l.Parent.Material = Enum.Material.Neon end
+				elseif owner == "MoonGlow" then
+					l.Enabled = false
+				end
+			end
+		end
 	end
 end
 
@@ -811,7 +1283,24 @@ local function runCue(c, t)
 		local A = State.actors[c.actor]
 		if not A then return end
 		if c.place then A:place(c.place) end
-		if c.walk then A:walkTo(c.walk, t, c.dur) end
+		if c.walk then A:walkTo(c.walk, t, c.dur, c.arc) end
+		if c.chew then A.chewing = {t, t + c.chew} end
+		if c.shadow ~= nil then
+			local hl = A.model:FindFirstChild("StoryShadow")
+			if c.shadow and not hl then
+				hl = Instance.new("Highlight")
+				hl.Name = "StoryShadow"
+				hl.FillColor = Color3.fromRGB(6, 6, 12)
+				hl.FillTransparency = 0
+				hl.OutlineColor = Color3.fromRGB(110, 130, 190)
+				hl.OutlineTransparency = 0.65
+				hl.DepthMode = Enum.HighlightDepthMode.Occluded
+				hl.Adornee = A.model
+				hl.Parent = A.model
+			elseif not c.shadow and hl then
+				hl:Destroy()
+			end
+		end
 		if c.pose then A:setPose(c.pose, t, c.blend) end
 		if c.face then A.expr = c.face end
 		if c.look ~= nil then A.lookYaw = c.look end
@@ -835,6 +1324,15 @@ local function runCue(c, t)
 		local p = findProp(c.prop)
 		if p then
 			if c.show ~= nil then setVisible(p, c.show) end
+			if c.emit ~= nil then
+				for _, e in ipairs(p:GetDescendants()) do
+					if e:IsA("ParticleEmitter") then e.Enabled = c.emit end
+				end
+			end
+			if c.fade ~= nil then
+				-- weich ein-/ausblenden (0 = sichtbar, 1 = weg); merkt sich die Grund-Transparenz je Teil
+				State.fades[c.prop] = {to = c.fade, t0 = t, dur = c.dur or 1.0, from = State.fadeVal[c.prop] or 1}
+			end
 			if c.follow ~= nil and p:IsA("BasePart") then
 				local base = c.follow and findProp(c.follow)
 				if base and base:IsA("BasePart") then
@@ -860,14 +1358,13 @@ local function runCue(c, t)
 		end
 	end
 	if c.cam then
-		local cf, fov = camFor(c.cam)
-		if cf then
-			State.shot = {cf = cf, fov = fov, t0 = t, push = c.cam.push or 0.12, shake = c.cam.shake or 0, spec = c.cam, track = c.cam.track}
-		end
+		-- die Einstellung wird erst in update() berechnet, wenn alle Figuren schon an ihrem neuen Platz stehen
+		State.shot = {cf = nil, fov = nil, t0 = t, push = c.cam.push or 0.12, shake = c.cam.shake or 0, spec = c.cam, track = c.cam.track}
 	end
 	if c.light then applyLight(c.light) end
 	if c.dim ~= nil then
 		State.dim.BackgroundTransparency = 1 - c.dim
+		State.dim.Visible = c.dim > 0
 	end
 end
 
@@ -887,6 +1384,15 @@ local function update(t, dt)
 		end
 		if a >= 1 then State.doors[name] = nil end
 	end
+	-- weich ein-/ausblenden
+	for name, f in pairs(State.fades) do
+		local a = smooth((t - f.t0) / f.dur)
+		local v = f.from + (f.to - f.from) * a
+		State.fadeVal[name] = v
+		local p = findProp(name)
+		if p then fadeProp(p, v) end
+		if a >= 1 then State.fades[name] = nil end
+	end
 	-- bewegte Requisiten
 	for name, mv in pairs(State.moves) do
 		local a = smooth((t - mv.t0) / mv.dur)
@@ -899,6 +1405,10 @@ local function update(t, dt)
 		local A = State.actors[h.who]
 		local p = findProp(h.prop)
 		local hand = A and A.model:FindFirstChild(h.hand)
+		if A and h.hand == "Both" then
+			local r, l = A.model:FindFirstChild("RightHand"), A.model:FindFirstChild("LeftHand")
+			if r and l then hand = {Position = (r.Position + l.Position) / 2, CFrame = CFrame.new((r.Position + l.Position) / 2) * (A.root.CFrame - A.root.CFrame.Position)} end
+		end
 		if p and hand then
 			local off = h.off and (CFrame.new(h.off[1], h.off[2], h.off[3]) * CFrame.Angles(rad(h.off[4] or 0), rad(h.off[5] or 0), rad(h.off[6] or 0))) or CFrame.new(0, -0.35 * A.scale, -0.25 * A.scale)
 			if h.up then
@@ -921,6 +1431,14 @@ local function update(t, dt)
 	end
 	-- Kamera
 	local sh = State.shot
+	if sh and not sh.cf then
+		local cf, fov = camFor(sh.spec)
+		if cf then
+			sh.cf, sh.fov = cf, fov
+		else
+			sh = nil
+		end
+	end
 	if sh then
 		local cf = sh.cf
 		if sh.track then
@@ -933,8 +1451,25 @@ local function update(t, dt)
 			cf = cf * CFrame.Angles(rad(sh.shake * math.sin(t * 31)), rad(sh.shake * math.sin(t * 23 + 1)), 0)
 		end
 		local cam = workspace.CurrentCamera
+		-- andere Skripte (Studio-Werkzeuge, Kamera-Module) duerfen uns die Kamera nicht wegnehmen
+		if cam.CameraType ~= Enum.CameraType.Scriptable then cam.CameraType = Enum.CameraType.Scriptable end
 		cam.CFrame = cf
 		cam.FieldOfView = sh.fov
+		-- Tiefenunschaerfe: scharf auf das Motiv (Kopf / Requisite), Hintergrund weich - je naeher, desto staerker
+		local dof = State.dof
+		if dof then
+			local _, _, focus = camFor(sh.spec)
+			if focus then
+				local d = (focus - cf.Position).Magnitude
+				local k = sh.spec.kind
+				local tight = (k == "ecu" or k == "insert" or k == "close" or k == "povprop")
+				local mid = (k == "medium" or k == "ots" or k == "low" or k == "high" or k == "pov")
+				dof.FocusDistance = d
+				dof.InFocusRadius = clamp(d * (tight and 0.22 or 0.35), 0.6, 7)
+				dof.FarIntensity = sh.spec.blur or (tight and 0.85 or (mid and 0.6 or 0.32))
+				dof.NearIntensity = tight and 0.35 or 0.2
+			end
+		end
 	end
 end
 
@@ -952,6 +1487,17 @@ function Kit.prepare()
 	pcall(function() game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.All, false) end)
 	local cam = workspace.CurrentCamera
 	cam.CameraType = Enum.CameraType.Scriptable
+	local dof = Lighting:FindFirstChild("StoryDOF")
+	if not dof then
+		dof = Instance.new("DepthOfFieldEffect")
+		dof.Name = "StoryDOF"
+		dof.FarIntensity = 0.5
+		dof.NearIntensity = 0.2
+		dof.FocusDistance = 10
+		dof.InFocusRadius = 4
+		dof.Parent = Lighting
+	end
+	Kit.dof = dof
 	local pg = lp and lp:FindFirstChildOfClass("PlayerGui")
 	local gui = pg and pg:FindFirstChild("StoryOverlay")
 	if not gui and pg then
@@ -974,15 +1520,26 @@ function Kit.prepare()
 		d.BackgroundColor3 = rgb(0, 0, 0)
 		d.BackgroundTransparency = 1
 		d.BorderSizePixel = 0
+		-- unsichtbar lassen, solange nicht abgedunkelt wird (sonst zeichnet der Client ein graues Bild)
+		d.Visible = false
 		d.Parent = gui
 	end
+	-- nur unsere eigenen Effekte (Story...) - die der Baseplate-Vorlage (Bloom, SunRays, DepthOfField) blenden zu sehr
+	for _, e in ipairs(Lighting:GetChildren()) do
+		if e:IsA("PostEffect") and not e.Name:match("^Story") then e.Enabled = false end
+	end
+	local bloom = Lighting:FindFirstChild("StoryBloom")
+	if bloom then bloom.Intensity = 0.25 bloom.Size = 20 bloom.Threshold = 2.4 end
 	return gui
 end
 
-function Kit.play(json, startAt)
+function Kit.play(json, startAt, freeze)
+	-- freeze = true: Standbild bei startAt (zum Pruefen einzelner Einstellungen), laeuft bis zum naechsten play()
+	if Kit.conn then Kit.conn:Disconnect() Kit.conn = nil end
 	local data = HttpService:JSONDecode(json)
 	local gui = Kit.prepare()
-	State = {actors = {}, holds = {}, hats = {}, doors = {}, doorAngle = {}, moves = {}, follow = {}, shot = nil, dim = gui.Dim}
+	State = {actors = {}, holds = {}, hats = {}, doors = {}, doorAngle = {}, moves = {}, follow = {}, shot = nil, dim = gui.Dim,
+		fades = {}, fadeVal = {}, dof = Kit.dof}
 	-- Figuren aus den Vorlagen
 	local tmpl = RS:WaitForChild("StoryActors")
 	for _, a in ipairs(data.actors or {}) do
@@ -1003,7 +1560,26 @@ function Kit.play(json, startAt)
 	local set = workspace:FindFirstChild("StorySet_Kitchen")
 	State.follow = {}
 	for _, p in ipairs(set.Props:GetChildren()) do
-		if p:GetAttribute("Hidden") then setVisible(p, false) end
+		-- Ausgangslage merken bzw. wiederherstellen (bewegte Requisiten zurueck an ihren Platz)
+		if p:GetAttribute("Home") == nil then
+			p:SetAttribute("Home", propCF(p))
+		else
+			setPropCF(p, p:GetAttribute("Home"))
+		end
+		if p:GetAttribute("Hidden") then setVisible(p, false) else setVisible(p, true) end
+		if p:GetAttribute("Faded") then
+			fadeProp(p, 1)
+			State.fadeVal[p.Name] = 1
+		elseif not p:GetAttribute("Hidden") then
+			fadeProp(p, 0)
+			State.fadeVal[p.Name] = 0
+		end
+		for _, e in ipairs(p:GetDescendants()) do
+			if e:IsA("ParticleEmitter") then e.Enabled = false end
+		end
+		for _, sub in ipairs(p:GetDescendants()) do
+			if sub:GetAttribute("Hidden") then setVisible(sub, false) end
+		end
 		local base = p:GetAttribute("Follow") and set.Props:FindFirstChild(p:GetAttribute("Follow"))
 		if base and p:IsA("BasePart") then
 			State.follow[p] = {base = base, rel = base.CFrame:ToObjectSpace(p.CFrame)}
@@ -1015,7 +1591,8 @@ function Kit.play(json, startAt)
 	end
 	applyLight("day")
 	local cues = data.cues or {}
-	table.sort(cues, function(a, b) return a.t < b.t end)
+	for k, c in ipairs(cues) do c._i = k end
+	table.sort(cues, function(a, b) if a.t ~= b.t then return a.t < b.t end return a._i < b._i end)
 	-- alles bis startAt sofort ausfuehren (fuer Aufnahmen in Stuecken)
 	startAt = startAt or 0
 	local i = 1
@@ -1034,18 +1611,27 @@ function Kit.play(json, startAt)
 	Kit.playing = true
 	local conn
 	conn = RunService.RenderStepped:Connect(function(dt)
-		local t = os.clock() - t0
-		while i <= #cues and cues[i].t <= t do
-			runCue(cues[i], t)
-			i = i + 1
+		local t = freeze and startAt or (os.clock() - t0)
+		local ok, err = pcall(function()
+			while i <= #cues and cues[i].t <= t do
+				runCue(cues[i], t)
+				i = i + 1
+			end
+			update(t, freeze and 0.03 or dt)
+		end)
+		-- Zustand fuer die Fehlersuche von aussen (execute_luau sieht die Modul-Variablen nicht)
+		workspace:SetAttribute("StoryT", t)
+		if not ok and workspace:GetAttribute("StoryErr") ~= tostring(err) then
+			workspace:SetAttribute("StoryErr", tostring(err))
+			warn("StoryKit: " .. tostring(err))
 		end
-		update(t, dt)
-		if t >= dur + 0.6 and not done then
+		if not freeze and t >= dur + 0.6 and not done then
 			done = true
 			Kit.playing = false
 			conn:Disconnect()
 		end
 	end)
+	Kit.conn = conn
 	return true
 end
 

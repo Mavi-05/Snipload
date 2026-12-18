@@ -394,6 +394,218 @@ local carry = prop("CarryPC", Vector3.new(0.9, 1.8, 1.7), at(KELLER, -8.4, 12, 6
 local rgbs = prop("CarryPCRGB", Vector3.new(0.05, 1.5, 0.08), at(KELLER, -8.0, 12, 5.2), rgb(80, 255, 140), M.Neon, true)
 rgbs:SetAttribute("Follow", "CarryPC")
 
+--------------------------------------------------------------------------------------------- Cookie-Story
+-- "My mom set a trap for the cookie thief": Keksdose mit Glas, Mehl auf dem Boden, Hasen-Pantoffel-Spuren,
+-- Stuhl-Weg fuer den Jungen, Lichtschalter, Unterschrank-Licht, Mondlicht, Kaffee fuer Papa, Nachtisch.
+-- Requisiten aus dem Creator Store werden per GetObjects geladen (nur im Edit-Modus/Plugin), Skripte fliegen raus.
+local function asset(id)
+	local ok, objs = pcall(function() return game:GetObjects("rbxassetid://" .. id) end)
+	if not ok or not objs or not objs[1] then return nil end
+	local o = objs[1]
+	for _, d in ipairs(o:GetDescendants()) do
+		if d:IsA("LuaSourceContainer") or d:IsA("Camera") then d:Destroy() end
+	end
+	for _, d in ipairs(o:IsA("BasePart") and {o} or o:GetDescendants()) do
+		if d:IsA("BasePart") then d.Anchored = true d.CanCollide = false d.CanQuery = false end
+	end
+	return o
+end
+
+local COOKIE_ID = 11641572923                -- "Chocolate Chip Cookie" (Mesh mit Textur)
+local cookieTmpl = asset(COOKIE_ID)
+local function cookie(parent, name, cf, size)
+	local c
+	if cookieTmpl then
+		c = cookieTmpl:Clone()
+		c.Name = name
+		c.Size = Vector3.new(size or 0.6, (size or 0.6) * 0.18, size or 0.6)
+		c.CFrame = cf
+		c.Parent = parent
+	else
+		c = cyl(parent, name, 0.1, size or 0.6, cf, rgb(205, 150, 85))
+	end
+	return c
+end
+
+-- Keksdose (Glas) auf der Arbeitsplatte zwischen Herd und Spuele; Pivot = Mitte des Glases
+local CT = 2.955                              -- Oberkante Arbeitsplatte
+local JX, JZ = -4.6, 10.4
+local jar = Instance.new("Model")
+jar.Name = "CookieJar"
+jar.Parent = props
+local glass = cyl(jar, "Glass", 1.3, 1.05, at(O, JX, CT + 0.65, JZ), rgb(215, 235, 245), M.SmoothPlastic)
+glass.Transparency = 0.5
+glass.Reflectance = 0.2
+glass:SetAttribute("BaseT", 0.5)
+glass.CastShadow = false
+cyl(jar, "Bottom", 0.06, 1.0, at(O, JX, CT + 0.03, JZ), rgb(225, 240, 248), M.SmoothPlastic)
+cyl(jar, "Rim", 0.1, 1.09, at(O, JX, CT + 1.27, JZ), rgb(235, 245, 250), M.SmoothPlastic)
+cyl(jar, "Lid", 0.18, 1.14, at(O, JX, CT + 1.39, JZ), rgb(150, 98, 58), M.Wood)
+ball(jar, "Knob", Vector3.new(0.32, 0.26, 0.32), at(O, JX, CT + 1.58, JZ), rgb(120, 76, 44), M.Wood)
+local tag = part(jar, "Tag", Vector3.new(0.62, 0.3, 0.02), at(O, JX, CT + 0.95, JZ - 0.535), rgb(255, 245, 225), M.SmoothPlastic)
+label(tag, Enum.NormalId.Front, "COOKIES", rgb(150, 80, 40), rgb(255, 245, 225))
+jar.PrimaryPart = glass
+-- voll: 12 Kekse kreuz und quer gestapelt; fast leer: 1 Keks am Boden
+local full = Instance.new("Model")
+full.Name = "CookiesFull"
+full.Parent = jar
+local rnd = Random.new(7)
+for i = 1, 12 do
+	local y = CT + 0.12 + (i - 1) * 0.085
+	local ox, oz = (i % 2 == 0) and 0.14 or -0.12, (i % 3 == 0) and 0.1 or -0.08
+	cookie(full, "Cookie" .. i, at(O, JX + ox, y, JZ + oz) * CFrame.Angles(math.rad(rnd:NextNumber(-22, 22)), rnd:NextNumber(0, 6.28), math.rad(rnd:NextNumber(-22, 22))), 0.62)
+end
+local few = Instance.new("Model")
+few.Name = "CookiesFew"
+few.Parent = jar
+few:SetAttribute("Hidden", true)
+cookie(few, "Cookie1", at(O, JX + 0.1, CT + 0.11, JZ - 0.05) * CFrame.Angles(math.rad(8), 0.6, math.rad(-12)), 0.62)
+for _, d in ipairs(few:GetDescendants()) do if d:IsA("BasePart") then d.Transparency = 1 end end
+
+-- einzelne Kekse fuer die Haende (versteckt)
+for _, n in ipairs({"CookieKid", "CookieMomL", "CookieMomR", "CookieKidEnd"}) do
+	local c = cookie(props, n, at(O, JX, CT + 3, JZ), 0.62)
+	c.Transparency = 1
+	c:SetAttribute("Hidden", true)
+end
+
+-- Mehltuete (Papier, Aufschrift), mit Staub beim Ausschuetten
+local bag = Instance.new("Model")
+bag.Name = "FlourBag"
+bag.Parent = props
+local bagBody = part(bag, "Body", Vector3.new(0.95, 1.35, 0.62), at(O, 3.0, CT + 0.675, 11.2), rgb(246, 242, 232), M.Fabric)
+part(bag, "Fold", Vector3.new(0.97, 0.16, 0.64), at(O, 3.0, CT + 1.3, 11.2), rgb(232, 226, 212), M.Fabric)
+label(bagBody, Enum.NormalId.Front, "FLOUR", rgb(40, 90, 170), nil, Enum.Font.FredokaOne)
+bag.PrimaryPart = bagBody
+local spout = part(bag, "Spout", Vector3.new(0.3, 0.1, 0.3), at(O, 3.0, CT + 1.4, 11.2), rgb(246, 242, 232), M.Fabric, {Transparency = 1})
+spout:SetAttribute("BaseT", 1)
+local dust = Instance.new("ParticleEmitter")
+dust.Name = "Dust"
+dust.Enabled = false
+dust.Color = ColorSequence.new(rgb(255, 255, 252))
+dust.LightEmission = 0.15
+dust.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1.4)})
+dust.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1)})
+dust.Lifetime = NumberRange.new(0.6, 1.2)
+dust.Rate = 90
+dust.Speed = NumberRange.new(2, 4)
+dust.SpreadAngle = Vector2.new(25, 25)
+dust.Acceleration = Vector3.new(0, -14, 0)
+dust.EmissionDirection = Enum.NormalId.Bottom
+dust.Parent = spout
+
+-- Mehl auf dem ganzen Kuechenboden (startet unsichtbar, wird beim Ausschuetten eingeblendet)
+local flour = prop("Flour", Vector3.new(30, 0.04, 24), at(O, 0, 0.02, 0), rgb(250, 248, 242), M.Sand)
+flour.CastShadow = false
+flour:SetAttribute("Faded", true)
+flour.Transparency = 1
+
+-- Hasen-Pantoffel-Spuren im Mehl: von der Flurtuer bis vor die Keksdose (versteckt bis zum Licht)
+local prints = Instance.new("Model")
+prints.Name = "Prints"
+prints.Parent = props
+prints:SetAttribute("Hidden", true)
+local P0, P1 = Vector3.new(-14.2, 0, -1.7), Vector3.new(-3.4, 0, 8.3)
+local N = 12
+local PRINT = rgb(150, 112, 80)
+for i = 0, N - 1 do
+	local a = i / (N - 1)
+	local bend = math.sin(a * math.pi) * 1.2
+	local dir = (P1 - P0).Unit
+	local side = Vector3.new(-dir.Z, 0, dir.X)
+	local pos = P0:Lerp(P1, a) + side * (bend + ((i % 2 == 0) and 0.32 or -0.32))
+	local cf = CFrame.lookAt(O + pos + Vector3.new(0, 0.05, 0), O + pos + dir + Vector3.new(0, 0.05, 0))
+	ball(prints, "Sole" .. i, Vector3.new(0.58, 0.03, 0.98), cf, PRINT, M.SmoothPlastic)
+	for _, s in ipairs({-1, 1}) do
+		ball(prints, "Ear" .. i .. "_" .. s, Vector3.new(0.19, 0.03, 0.48), cf * CFrame.new(s * 0.16, 0, -0.72) * CFrame.Angles(0, math.rad(s * -14), 0), PRINT, M.SmoothPlastic)
+	end
+end
+for _, d in ipairs(prints:GetDescendants()) do if d:IsA("BasePart") then d.CastShadow = false d.Transparency = 1 end end
+
+-- Stuehle als Weg von der Tuer bis zur Arbeitsplatte (versteckt bis Mitternacht)
+local CHAIRS = {{-12.6, -1.4}, {-10.2, 1.8}, {-7.8, 4.9}, {-5.6, 7.9}}
+for i, c in ipairs(CHAIRS) do
+	local ch = Instance.new("Model")
+	ch.Name = "PathChair" .. i
+	ch.Parent = props
+	ch:SetAttribute("Hidden", true)
+	local yaw = (i == #CHAIRS) and 160 or -143 + (i % 2) * 18
+	local base = at(O, c[1], 0, c[2]) * CFrame.Angles(0, math.rad(yaw), 0)
+	part(ch, "Seat", Vector3.new(1.7, 0.25, 1.7), base * CFrame.new(0, 1.6, 0), rgb(120, 160, 190))
+	part(ch, "Back", Vector3.new(1.7, 2.0, 0.25), base * CFrame.new(0, 2.7, 0.75), rgb(120, 160, 190))
+	for _, s in ipairs({{-0.7, -0.7}, {0.7, -0.7}, {-0.7, 0.7}, {0.7, 0.7}}) do
+		part(ch, "Leg", Vector3.new(0.18, 1.5, 0.18), base * CFrame.new(s[1], 0.75, s[2]), DARK, M.Metal)
+	end
+	for _, d in ipairs(ch:GetDescendants()) do if d:IsA("BasePart") then d.Transparency = 1 d.CanCollide = false end end
+end
+
+-- Lichtschalter an der Rueckwand (Fliesenspiegel) links von der Dose
+local sw = Instance.new("Model")
+sw.Name = "LightSwitch"
+sw.Parent = props
+local plate = part(sw, "Plate", Vector3.new(0.42, 0.62, 0.05), at(O, -6.7, 4.35, 11.84), rgb(250, 250, 248), M.SmoothPlastic)
+sw.PrimaryPart = plate
+part(sw, "SwitchOff", Vector3.new(0.14, 0.24, 0.08), at(O, -6.7, 4.29, 11.79) * CFrame.Angles(math.rad(-18), 0, 0), rgb(235, 235, 232))
+local on = part(sw, "SwitchOn", Vector3.new(0.14, 0.24, 0.08), at(O, -6.7, 4.41, 11.79) * CFrame.Angles(math.rad(18), 0, 0), rgb(235, 235, 232))
+on.Transparency = 1
+on:SetAttribute("Hidden", true)
+
+-- Unterschrank-Licht (geht nachts mit dem Schalter an)
+for i, x in ipairs({-10.5, -7.0}) do
+	local l = part(k, "CounterLight" .. i, Vector3.new(2.6, 0.06, 0.3), at(O, x, 6.97, 11.1), rgb(255, 240, 210), M.Neon)
+	light(l, "SpotLight", rgb(255, 228, 190), 2.2, 12, {Face = Enum.NormalId.Bottom, Angle = 110, Name = "Glow"})
+end
+-- Mondlicht durchs Fenster (nur in der dunklen Nacht an)
+local moon = part(k, "MoonGlow", Vector3.new(0.5, 0.5, 0.5), CFrame.lookAt(O + Vector3.new(-1, 10.5, 16), O + Vector3.new(-3.5, 0, 6.5)), rgb(0, 0, 0), M.SmoothPlastic, {Transparency = 1, CastShadow = false})
+light(moon, "SpotLight", rgb(150, 170, 255), 3, 30, {Face = Enum.NormalId.Front, Angle = 38, Enabled = false, Name = "Glow"})
+
+-- Kaffeebecher fuer Papa (mit Dampf), versteckt bis zum Morgen
+local mug = asset(12380346849)
+if mug then
+	mug.Name = "CoffeeMug"
+	if mug:IsA("Model") then
+		mug:ScaleTo(1.3)
+		mug:PivotTo(at(O, 5.6, CT + 0.45, 10.6))
+	end
+	mug.Parent = props
+	mug:SetAttribute("Hidden", true)
+	for _, d in ipairs(mug:GetDescendants()) do
+		if d:IsA("BasePart") then d:SetAttribute("BaseT", d.Transparency) d.Transparency = 1 end
+	end
+end
+
+-- Nachtisch (Schokopudding auf Teller) fuer Mamas Platz am Tisch
+local dessert = Instance.new("Model")
+dessert.Name = "Dessert"
+dessert.Parent = props
+dessert:SetAttribute("Hidden", true)
+local plateD = cyl(dessert, "Plate", 0.08, 1.1, at(O, -5.6, 2.79, -1.7), rgb(252, 252, 252), M.SmoothPlastic)
+cyl(dessert, "Pudding", 0.5, 0.62, at(O, -5.6, 3.08, -1.7), rgb(96, 56, 34), M.SmoothPlastic)
+ball(dessert, "Cream", Vector3.new(0.5, 0.25, 0.5), at(O, -5.6, 3.38, -1.7), rgb(255, 250, 240), M.SmoothPlastic)
+ball(dessert, "Cherry", Vector3.new(0.18, 0.18, 0.18), at(O, -5.6, 3.55, -1.7), rgb(210, 30, 40), M.SmoothPlastic)
+dessert.PrimaryPart = plateD
+for _, d in ipairs(dessert:GetDescendants()) do if d:IsA("BasePart") then d.Transparency = 1 end end
+
+-- Schoko im Gesicht (haengt sich per hold an Mamas Kopf; versteckt bis sie erwischt wird)
+local choco = Instance.new("Model")
+choco.Name = "ChocoSmudge"
+choco.Parent = props
+choco:SetAttribute("Hidden", true)
+local cc = at(O, 0, 30, 0)
+local center = part(choco, "Center", Vector3.new(0.05, 0.05, 0.05), cc, rgb(0, 0, 0), M.SmoothPlastic, {Transparency = 1})
+center:SetAttribute("BaseT", 1)
+-- {x, y, Breite, Hoehe, Drehung}: Streifen ueber der Oberlippe, vom Mundwinkel zur Wange, Wange, Kinn, Fleck
+-- (seitliche Teile leicht nach hinten und zur Wange gedreht, damit sie auf dem runden Kopf liegen)
+for i, s in ipairs({{0.0, -0.13, 0.34, 0.07, 4}, {0.24, -0.08, 0.24, 0.08, 28}, {-0.26, -0.02, 0.22, 0.07, -22}, {0.05, -0.3, 0.13, 0.09, 0}, {0.3, 0.1, 0.09, 0.07, 0}}) do
+	local back = math.abs(s[1]) > 0.2 and 0.05 or 0
+	local yaw = s[1] > 0.2 and -22 or (s[1] < -0.2 and 22 or 0)
+	local b = ball(choco, "Smear" .. i, Vector3.new(s[3], s[4], 0.05), cc * CFrame.new(s[1], s[2], back) * CFrame.Angles(0, math.rad(yaw), math.rad(s[5])), rgb(92, 50, 26), M.SmoothPlastic)
+	b.Reflectance = 0.08
+	b.CastShadow = false
+	b.Transparency = 1
+end
+choco.PrimaryPart = center
+
 --------------------------------------------------------------------------------------------- Marken
 local marks = Instance.new("Folder")
 marks.Name = "Marks"
@@ -437,6 +649,31 @@ mark("Mom_Table", O, -1.0, 0, -1.0, 56)
 mark("Kid_Lineup", O, 5.6, 0, 4.6, 180)
 mark("Dad_Lineup", O, 7.2, 0, 4.6, 180)
 mark("Mom_Counter", O, 6.0, 0, 8.3, 180)
+-- Cookie-Story (Stuhl-Marken auf Sitzhoehe 1.725)
+local SEAT = 1.725
+mark("CK_Offstage", O, 0, 0, -30, 0)
+mark("CK_KidDay", O, 0.4, 0, 4.0, 135)
+mark("CK_MomDay", O, -3.2, 0, 7.6, -45)
+mark("CK_KidJar", O, -5.2, 0, 8.3, -164)
+mark("CK_KidJarTurn", O, -5.2, 0, 8.3, 20)
+mark("CK_MomPourA", O, -12.0, 0, 4.0, -69.4)
+mark("CK_MomPourB", O, -4.0, 0, 1.0, -69.4)
+mark("CK_KidHall", O, -17.0, 0, -1.8, -90)
+mark("CK_KidDoor", O, -14.4, 0, -1.6, -90)
+mark("CK_Chair1", O, -12.6, SEAT, -1.4, -143.1)
+mark("CK_Chair2", O, -10.2, SEAT, 1.8, -142.3)
+mark("CK_Chair3", O, -7.8, SEAT, 4.9, -143.7)
+mark("CK_Chair4", O, -5.6, SEAT, 7.9, -158.2)
+mark("CK_Chair4Mom", O, -5.6, SEAT, 7.9, -104.9)
+mark("CK_MomDark", O, -2.6, 0, 8.7, 130.4)
+mark("CK_MomCaught", O, -2.6, 0, 8.7, 30)
+mark("CK_DadHall", O, -19.5, 0, -2.0, -90)
+mark("CK_DadDoor", O, -14.6, 0, -2.0, -90)
+mark("CK_DadTurn", O, -14.6, 0, -2.0, -121.4)
+mark("CK_KidMorning", O, -4.8, 0, 2.6, 64.9)
+mark("CK_KidTurn", O, -4.8, 0, 2.6, -135.9)
+mark("CK_MomMorning", O, -1.5, 0, 6.0, 44.1)
+mark("CK_MomSeat", O, -5.6, 0, -0.4, 0)
 mark("Dad_StairsTop", KELLER, -8.4, 11.4, 6.6, 0)
 mark("Dad_StairsBottom", KELLER, -8.4, 0, -4.4, 0)
 mark("Dad_DeskBasement", KELLER, 3.6, 0, 4.6, 180)
@@ -457,6 +694,19 @@ cam("Cam_TableTop", O, Vector3.new(-4.6, 6.4, -1.4), Vector3.new(-4.6, 2.8, -2.7
 cam("Cam_Stairs", KELLER, Vector3.new(-3.5, 5.5, -6.5), Vector3.new(-8.4, 5.5, 1.0), 60)
 cam("Cam_Basement", KELLER, Vector3.new(0.7, 4.6, -3.0), Vector3.new(0.7, 3.4, 7.0), 58)
 cam("Cam_Freezer", O, Vector3.new(8.2, 3.9, 6.6), Vector3.new(8.2, 3.6, 10.6), 50)
+-- Cookie-Story
+cam("CK_Cam_Night", O, Vector3.new(-3.5, 6.0, -5.5), Vector3.new(-12.5, 1.5, 0.0), 60)
+cam("CK_Cam_Jar", O, Vector3.new(1.2, 4.4, 4.6), Vector3.new(-3.4, 3.8, 9.4), 50)
+cam("CK_Cam_JarDay", O, Vector3.new(-4.6, 4.4, 7.3), Vector3.new(-4.6, 3.75, 10.4), 42)
+cam("CK_Cam_Prints", O, Vector3.new(-12.8, 9.0, -0.4), Vector3.new(-8.3, 0, 3.5), 55)
+-- dunkle Silhouette an der Dose: vom Raum aus gegen das Mondfenster
+cam("CK_Cam_Dark", O, Vector3.new(-4.8, 4.8, 1.6), Vector3.new(-3.43, 4.4, 9.99), 55)
+cam("CK_Cam_Wide", O, Vector3.new(7.0, 6.8, -7.0), Vector3.new(-6.0, 1.8, 3.0), 60)
+cam("CK_Cam_Pour", O, Vector3.new(2.5, 5.5, 6.5), Vector3.new(-8.0, 1.0, 2.0), 60)
+cam("CK_Cam_Slippers", O, Vector3.new(-0.99, 2.05, 1.03), Vector3.new(-1.5, 0.45, 6.0), 40)
+cam("CK_Cam_Table", O, Vector3.new(-5.6, 4.3, -4.2), Vector3.new(-5.6, 3.6, -0.6), 50)
+cam("CK_Cam_Switch", O, Vector3.new(-6.3, 4.6, 10.6), Vector3.new(-6.7, 4.35, 11.84), 40)
+cam("CK_Cam_Door", O, Vector3.new(-9.5, 4.0, 1.5), Vector3.new(-15.5, 3.4, -2.0), 50)
 
 root.Parent = workspace
 for _, d in ipairs(root:GetDescendants()) do

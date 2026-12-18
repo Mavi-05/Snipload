@@ -202,7 +202,149 @@ REPORT_CARD = {
     ],
 }
 
-SHEETS = {"report-card-freezer": REPORT_CARD}
+# --------------------------------------------------------------------------------------------- Cookie-Falle
+# Hauptfigur = sein Avatar (Vorlage "Me"), Mama im rosa Bademantel mit Hasen-Pantoffeln, Papa mit Kaffee.
+# Rueckblende am Anfang (Mama mit Mehl, Silhouette an der Dose), dann der Reihe nach: Keks klauen, leere Dose,
+# Mehl-Falle, Stuhl-Weg, Licht an, Spuren am Morgen, Mama ohne Nachtisch, er kommt davon.
+CT = 2.955                                   # Oberkante Arbeitsplatte
+JAR_HOME = W(-4.6, CT + 0.65, 10.4)          # Mitte des Glases
+UPRIGHT = [0, 0, 90]                         # Dose aufrecht (Glas ist ein liegender Roblox-Zylinder)
+COOKIE_UP = [90, 0, 0]                       # Keks hochkant zur Kamera
+
+COOKIE = {
+    "roles": {"narrator": "Kid", "mom": "Mom", "dad": "Dad"},
+    # der Junge spricht sichtbar nur hier (sonst Erzaehler aus dem Off)
+    "say": {4: (0, None), 16: (0, 1)},
+    "actors": [
+        {"name": "Kid", "template": "Me", "place": "CK_Offstage", "face": "calm"},
+        {"name": "Mom", "place": "CK_MomPourB", "face": "smug"},
+        {"name": "Dad", "place": "CK_Offstage", "face": "calm"},
+    ],
+    "start": [
+        light("night"),
+        prop("Flour", fade=0, dur=0.01),
+        prop("FlourBag", show=True),
+        act("Mom", pose="hold_right", hold="FlourBag", up=True, off=[0.15, -0.55, -0.35, 0, 0, 0]),
+    ],
+    "beats": [
+        # 0 "My mom set a trap to catch the cookie thief in our house, and it caught the last person anyone expected."
+        (0, 0, cam("close", actor="Mom", side=30, push=0.1), act("Mom", face="smug")),
+        (0, 5, light("dark"), cam("insert", prop="CookieJar", dist=2.8, dir=[-0.35, 0.3, -1], push=0.08)),
+        (0, 13, cam("mark", name="CK_Cam_Dark", push=0.15), act("Mom", hold=False, place="CK_MomDark", pose="eat_two", face="chew"),
+         prop("FlourBag", show=False), prop("CookieMomL", show=True), prop("CookieMomR", show=True),
+         act("Mom", hold="CookieMomR", hand="RightHand", up=True, off=[0, 0.45, -0.15] + COOKIE_UP),
+         act("Mom", hold="CookieMomL", hand="LeftHand", up=True, off=[0, 0.45, -0.15] + COOKIE_UP), act("Mom", chew=2.0),
+         act("Mom", shadow=True)),
+        # 1 "Okay, I'll be honest. Every night at midnight, I sneak one cookie. Just one."
+        (1, 0, prop("Flour", fade=1, dur=0.01), act("Mom", hold=False, hand="RightHand"), act("Mom", hold=False, hand="LeftHand"),
+         prop("CookieMomL", show=False), prop("CookieMomR", show=False), act("Mom", shadow=False),
+         act("Mom", place="CK_Offstage", pose="idle", face="calm"),
+         act("Kid", place="CK_KidJar", face="sly"), cam("close", actor="Kid", side=-35)),
+        (1, 4, act("Kid", place="CK_KidDoor", pose="tiptoe", face="sly"), act("Kid", walk="CK_KidJar", dur=2.4),
+         cam("medium", actor="Kid", side=70, track=True, push=0)),
+        (1, 8, cam("insert", prop="CookieJar", dist=2.6, dir=[0.25, 0.4, -1]), act("Kid", pose="reach")),
+        (1, 11, prop("CookieKid", show=True), act("Kid", hold="CookieKid", up=True, off=[0, 0.1, -0.4] + COOKIE_UP)),
+        (1, 12, act("Kid", place="CK_KidJarTurn", pose="show_up", face="smug"), cam("close", actor="Kid", side=35)),
+        # 2 "But this morning, the jar was almost empty."
+        (2, 0, light("day"), act("Kid", hold=False, place="CK_Offstage", pose="idle"), prop("CookieKid", show=False),
+         prop("CookiesFull", show=False), prop("CookiesFew", show=True), cam("mark", name="CK_Cam_JarDay", push=0.1)),
+        (2, 6, cam("insert", prop="CookieJar", dist=2.0, dir=[0, 0.25, -1], push=0.06)),
+        # 3 Mama: "Twelve cookies. Gone. In one night! Whoever did this is grounded for a month!"
+        (3, 0, act("Mom", place="CK_MomDay", face="angry", pose="hold_jar", hold="CookieJar", hand="Both", up=True,
+                   off=[0, -0.1, -0.1] + UPRIGHT),
+         act("Kid", place="CK_KidDay", face="nervous", pose="idle"), cam("medium", actor="Mom", side=25)),
+        (3, 6, cam("close", actor="Mom", side=35)),
+        (3, 10, cam("ecu", actor="Mom", side=10, shake=0.4, push=0.1)),
+        # 4 Junge: "Twelve? I only took one! So who ate the other eleven?"
+        (4, 0, cam("close", actor="Kid", side=45), act("Kid", face="shocked", pose="shrug")),
+        (4, 1, act("Kid", pose="count", face="confused"), cam("medium", actor="Kid", side=30)),
+        (4, 5, cam("close", actor="Kid", side=40, push=0.15), act("Kid", pose="idle", face="suspicious", look=25)),
+        # 5 "That night, Mom covered the entire kitchen floor in flour."
+        (5, 0, light("night"), act("Kid", place="CK_Offstage", look=0),
+         act("Mom", hold=False, hand="Both"), prop("CookieJar", to=JAR_HOME, rot=UPRIGHT, dur=0.01),
+         prop("FlourBag", show=True), prop("FlourBag", emit=True),
+         act("Mom", place="CK_MomPourA", pose="pour", face="smug", hold="FlourBag", up=True, off=[0, -0.55, -0.15, -110, 0, 0]),
+         act("Mom", walk="CK_MomPourB", dur=3.0), prop("Flour", fade=0, dur=3.2),
+         cam("pan", actor="Mom", pos=W(0.5, 5.0, 7.0), fov=45, down=1.5, track=True, push=0)),
+        (5, 7, cam("pan", actor="Mom", pos=W(-6.0, 9.0, 8.5), fov=55, down=1.5, track=True, push=0)),
+        # 6 Mama: "Footprints don't lie."
+        (6, 0, prop("FlourBag", emit=False), act("Mom", hold=False, pose="arms_crossed", face="smug"),
+         prop("FlourBag", show=False), cam("medium", actor="Mom", side=25, push=0.1)),
+        # 7 "So at midnight, I didn't touch the floor. I climbed onto a chair and jumped from chair to chair,
+        #    all the way to the counter."
+        (7, 0, light("dark"), act("Mom", place="CK_Offstage", pose="idle"),
+         prop("PathChair1", show=True), prop("PathChair2", show=True), prop("PathChair3", show=True),
+         prop("PathChair4", show=True), act("Kid", place="CK_KidDoor", pose="tiptoe", face="sly"),
+         cam("mark", name="CK_Cam_Night", push=0.08)),
+        (7, 3, cam("close", actor="Kid", side=30)),
+        (7, 8, act("Kid", walk="CK_Chair1", arc=1.6, dur=0.55), cam("full", actor="Kid", side=70, track=True, push=0)),
+        (7, 14, act("Kid", walk="CK_Chair2", arc=2.2, dur=0.6), cam("full", actor="Kid", side=90, track=True, push=0)),
+        (7, 16, act("Kid", walk="CK_Chair3", arc=2.2, dur=0.6)),
+        (7, 19, act("Kid", walk="CK_Chair4", arc=2.0, dur=0.6), cam("medium", actor="Kid", side=100, track=True, push=0)),
+        (7, 23, act("Kid", place="CK_Chair4Mom", face="proud", pose="idle"), cam("close", actor="Kid", side=0)),
+        # 8 Fluestern: "Then I heard it. Crunch. Crunch. Someone was standing in the dark, right next to the cookie jar."
+        (8, 0, cam("close", actor="Kid", side=60), act("Kid", face="whisper", pose="whisper"),
+         act("Mom", place="CK_MomDark", pose="eat_two", face="chew"),
+         prop("CookieMomL", show=True), prop("CookieMomR", show=True), prop("ChocoSmudge", show=True),
+         act("Mom", hold="CookieMomR", hand="RightHand", up=True, off=[0, 0.45, -0.15] + COOKIE_UP),
+         act("Mom", hold="CookieMomL", hand="LeftHand", up=True, off=[0, 0.45, -0.15] + COOKIE_UP),
+         act("Mom", hold="ChocoSmudge", hand="Head", off=[0, -0.3, -0.64, 0, 0, 0]), act("Mom", shadow=True)),
+        (8, 4, cam("mark", name="CK_Cam_Dark", push=0.12), act("Mom", chew=2.2)),
+        (8, 5, cam("mark", name="CK_Cam_Dark", fov=42, push=0.2)),
+        (8, 6, cam("pos", pos=W(-2.3, 6.4, 6.6), look=W(-5.68, 6.5, 7.88), fov=50, shake=0.3),
+         act("Kid", face="scared", pose="caught")),
+        (8, 12, cam("mark", name="CK_Cam_Dark", fov=48, push=0.2)),
+        # 9 "My heart was pounding. I flipped on the light... and it was Mom. In her bunny slippers. A cookie in each hand."
+        (9, 0, cam("close", actor="Kid", side=60, shake=0.5, push=0.25), act("Kid", pose="idle")),
+        (9, 4, cam("mark", name="CK_Cam_Switch"), act("Kid", pose="switch")),
+        (9, 8, prop("SwitchOff", show=False), prop("SwitchOn", show=True), light("lightson"), prop("Prints", show=True),
+         act("Mom", place="CK_MomCaught", face="shocked", pose="caught", shadow=False),
+         act("Kid", place="CK_Chair4Mom", face="shocked", pose="shocked"),
+         cam("full", actor="Mom", side=0)),
+        (9, 12, cam("close", actor="Mom", side=-15)),
+        (9, 13, cam("pos", pos=W(-5.85, 2.0, 3.07), look=W(-2.6, 0.4, 8.7), fov=40, push=0.05)),
+        (9, 17, cam("medium", actor="Mom", side=-20), act("Mom", pose="hold_two")),
+        # 10 Mama: "I'm... checking the trap."
+        (10, 0, cam("close", actor="Mom", side=-25), act("Mom", face="fakesmile", wiggle={"amp": 6, "hz": 3, "dur": 1.2})),
+        # 11 "With chocolate all over her face."
+        (11, 0, cam("ecu", actor="Mom", side=-10, push=0.15), act("Mom", face="sheepish")),
+        # 12 "The next morning, Dad walked in and stared at the floor."
+        (12, 0, light("day"), act("Mom", hold=False, hand="RightHand"), act("Mom", hold=False, hand="LeftHand"),
+         act("Mom", hold=False, hand="Head"), prop("CookieMomL", show=False), prop("CookieMomR", show=False),
+         prop("ChocoSmudge", show=False), act("Mom", place="CK_MomMorning", pose="idle", face="calm"),
+         act("Kid", place="CK_KidMorning", pose="idle", face="calm"),
+         prop("PathChair1", show=False), prop("PathChair2", show=False), prop("PathChair3", show=False),
+         prop("PathChair4", show=False),
+         prop("CoffeeMug", show=True), act("Dad", place="CK_DadHall", pose="hold_mug", face="calm", hold="CoffeeMug",
+                                           up=True, off=[0, -0.1, -0.3, 0, 0, 0]),
+         cam("mark", name="CK_Cam_Door")),
+        (12, 3, act("Dad", walk="CK_DadDoor", dur=1.2)),
+        (12, 7, cam("close", actor="Dad", side=20, track=True, push=0), act("Dad", pose="mug_down", face="shocked")),
+        # 13 Papa: "Bunny slippers? Who in this house wears bunny slippers?"
+        (13, 0, cam("pos", pos=W(-12.6, 5.8, -1.0), look=W(-8.0, 0, 3.6), fov=55, push=0.1)),
+        (13, 2, cam("close", actor="Dad", side=-15), act("Dad", pose="hold_mug", face="suspicious")),
+        (13, 6, cam("medium", actor="Dad", side=10), act("Dad", face="confused")),
+        # 14 "Everybody slowly turned to Mom. She was still wearing them."
+        (14, 0, cam("close", actor="Kid", side=-30), act("Kid", walk="CK_KidTurn", dur=1.2, face="suspicious"),
+         act("Dad", walk="CK_DadTurn", dur=1.2, face="suspicious")),
+        (14, 1, cam("close", actor="Dad", side=-40)),
+        (14, 3, cam("close", actor="Mom", side=0), act("Mom", face="fakesmile")),
+        (14, 5, cam("mark", name="CK_Cam_Slippers", push=0.08)),
+        # 15 "That day, Mom grounded herself. No dessert for a whole month."
+        (15, 0, act("Mom", place="CK_MomSeat", pose="sit", face="sad"), prop("Dessert", show=True),
+         act("Kid", place="CK_Offstage"), act("Dad", place="CK_Offstage", hold=False), prop("CoffeeMug", show=False),
+         cam("mark", name="CK_Cam_Table", push=0.08)),
+        (15, 5, act("Mom", pose="sit_push", face="cry"), prop("Dessert", to=W(-5.6, 2.79, -3.4), dur=0.6)),
+        (15, 9, cam("close", actor="Mom", side=10), act("Mom", pose="sit")),
+        # 16 Junge: "And me? Nobody ever found a single footprint of mine."
+        (16, 0, act("Kid", place="CK_KidMorning", face="smug", pose="eat"), prop("CookieKidEnd", show=True),
+         act("Kid", hold="CookieKidEnd", up=True, off=[0, 0.25, -0.15] + COOKIE_UP), cam("close", actor="Kid", side=10)),
+        (16, 2, cam("mark", name="CK_Cam_Prints", push=0.06), act("Kid", chew=3.5, face="chew")),
+        (16, 7, cam("close", actor="Kid", side=20, push=0.06), act("Kid", face="sly")),
+    ],
+}
+
+SHEETS = {"report-card-freezer": REPORT_CARD, "cookie-trap": COOKIE}
 
 
 def _by_line(words):
