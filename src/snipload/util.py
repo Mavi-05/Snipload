@@ -131,7 +131,9 @@ def load_settings():
     if data.get("name_template") == "{titel} [{start} bis {ende}]":   # alter deutscher Standard
         data["name_template"] = DEFAULTS["name_template"]
     out = dict(DEFAULTS)
-    out.update({k: v for k, v in data.items() if k in DEFAULTS or k.startswith("_")})
+    # ALLES uebernehmen, nicht nur die Schluessel aus DEFAULTS: vorher fielen beim Start still alle spaeter
+    # dazugekommenen Einstellungen weg (ElevenLabs-Schluessel, Stimmen der Stories, AE-Vorlage, Facecam-Ordner ...)
+    out.update(data)
     if not out.get("folder"):
         out["folder"] = default_folder()
     if not isinstance(out.get("history"), list):

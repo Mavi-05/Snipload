@@ -689,6 +689,34 @@ def run(out_path):
                 f"{', '.join(f'{k}={v[:6]}' for k, v in cast.items())}; v4 -> v3")
     step("Roblox-Stories: eigene Stimme als Hauptfigur", story_eigene_stimme)
 
+    def einstellungen_bleiben():
+        # Nach einem Neustart muss alles wieder da sein - auch Einstellungen, die nicht in DEFAULTS stehen
+        # (frueher fielen ElevenLabs-Schluessel, Stimmen je Story, AE-Vorlage usw. beim Laden still weg)
+        from . import stories, util
+        real = util.config_dir
+        tmp = os.path.join(work, "cfgtest")
+        os.makedirs(tmp, exist_ok=True)
+        util.config_dir = lambda: tmp
+        try:
+            cfg = util.load_settings()
+            cfg.update({"story_casts": {"x": {"mom": "v"}}, "ae_template": "C:/vorlage.aep", "story_tempo": 1.1})
+            stories.key_set(cfg, "sk_test_123")
+            util.save_settings(cfg)
+            back = util.load_settings()
+            if back.get("story_casts") != {"x": {"mom": "v"}} or back.get("ae_template") != "C:/vorlage.aep" \
+                    or back.get("story_tempo") != 1.1 or stories.key_get(back) != "sk_test_123":
+                raise RuntimeError(f"nach Neustart fehlt etwas: {sorted(k for k in cfg if k not in back)}")
+            # auch ohne den Eintrag in settings.json: der Schluessel steht zusaetzlich in eigener Datei
+            if stories.key_get({}) != "sk_test_123":
+                raise RuntimeError("Ersatzdatei fuer den Schluessel")
+            stories.key_set(back, "")
+            if stories.key_get({}) or stories.key_get(back):
+                raise RuntimeError("Trennen loescht den Schluessel nicht")
+        finally:
+            util.config_dir = real
+        return "unbekannte Einstellungen bleiben, Schluessel mit Ersatzdatei, Trennen loescht ihn"
+    step("Einstellungen: alles bleibt nach Neustart", einstellungen_bleiben)
+
     def story_schnitt():
         # Roblox-Story fertig schneiden: Szenen (hier Testbilder, quer wie aus Roblox) im Takt der Stimme,
         # Hochformat 1080x1920, Untertitel eingebrannt, Ton = Stimme

@@ -13,12 +13,15 @@ gespeichert). Ganze Story in einem Rutsch ueber text-to-dialogue (jede Rolle ihr
 geht das nicht (Tarif, Modell), Zeile fuer Zeile ueber text-to-speech mit Zeiten.
 """
 import base64
+import http.client
 import json
 import os
 import re
 import shutil
 import subprocess
 import tempfile
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -34,7 +37,7 @@ MODELS_DIALOG = ("eleven_v4", "eleven_v3")
 MODEL_DIALOG = MODELS_DIALOG[0]
 MODEL_TTS = "eleven_multilingual_v2"    # Ersatz: Zeile fuer Zeile
 LANG = "en"                             # die Stories sind englisch (bei v4 wichtig: sonst raet es die Sprache)
-DIALOG_MAX = 1900                       # Zeichen je Dialog-Anfrage (ElevenLabs empfiehlt hoechstens 2000)
+DIALOG_MAX = 1000                       # Zeichen je Dialog-Anfrage (ElevenLabs erlaubt 2000; kleiner = schneller da)
 LINE_GAP = 0.18                         # Pause zwischen zwei Zeilen beim Ersatzweg (Sekunden)
 
 MAIN = "narrator"                       # die Hauptfigur: in jeder Story der Nutzer selbst (seine Stimme, sein Roblox-Look)
@@ -221,6 +224,10 @@ class StoryFatal(StoryError):
     """Schluessel falsch oder Guthaben leer: dann hilft auch der Ersatzweg nicht."""
 
 
+class StoryCancelled(StoryError):
+    """Vom Nutzer abgebrochen."""
+
+
 def get(sid):
     for s in STORIES:
         if s["id"] == sid:
@@ -339,10 +346,24 @@ def _dpapi(data, protect):
         ctypes.windll.kernel32.LocalFree(out.pbData)
 
 
+def _key_file():
+    from .util import config_dir
+    return os.path.join(config_dir(), "elevenlabs.key")
+
+
 def key_get(cfg):
     v = cfg.get("elevenlabs_key")
     if not v:
-        return None
+        # Ersatz: eigene Datei neben settings.json (gleich verschluesselt) - der Schluessel wird nur einmal angezeigt,
+        # er darf nie verloren gehen
+        try:
+            with open(_key_file(), encoding="ascii") as f:
+                v = f.read().strip()
+        except (OSError, UnicodeDecodeError):
+            v = None
+        if not v:
+            return None
+        cfg["elevenlabs_key"] = v
     if isinstance(v, str) and v.startswith("dpapi:"):
         try:
             return _dpapi(base64.b64decode(v[6:]), False).decode("utf-8")
@@ -355,14 +376,39 @@ def key_set(cfg, key):
     key = (key or "").strip()
     if not key:
         cfg.pop("elevenlabs_key", None)
+        try:
+            os.remove(_key_file())
+        except OSError:
+            pass
         return
+    stored = key
     if IS_WIN:
         try:
-            cfg["elevenlabs_key"] = "dpapi:" + base64.b64encode(_dpapi(key.encode("utf-8"), True)).decode("ascii")
-            return
+            stored = "dpapi:" + base64.b64encode(_dpapi(key.encode("utf-8"), True)).decode("ascii")
         except Exception:
-            pass
-    cfg["elevenlabs_key"] = key
+            stored = key
+    cfg["elevenlabs_key"] = stored
+    try:
+        tmp = _key_file() + ".tmp"
+        with open(tmp, "w", encoding="ascii") as f:
+            f.write(stored)
+        os.replace(tmp, _key_file())
+    except OSError:
+        pass
+
+
+def _log(msg):
+    """Was mit ElevenLabs passiert ist (ohne Schluessel): %APPDATA%\\Snipload\\stories.log - zum Nachsehen, wenn etwas
+    haengt oder schiefgeht."""
+    try:
+        from .util import config_dir
+        p = os.path.join(config_dir(), "stories.log")
+        if os.path.isfile(p) and os.path.getsize(p) > 300_000:
+            os.replace(p, p + ".old")
+        with open(p, "a", encoding="utf-8") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + msg + "\n")
+    except Exception:
+        pass
 
 
 # --------------------------------------------------------------------------------------------- ElevenLabs
@@ -374,9 +420,14 @@ def _call(method, path, key, body=None, query=None, timeout=180):
     req = urllib.request.Request(url, data=data, method=method, headers={
         "xi-api-key": key, "Content-Type": "application/json", "Accept": "application/json",
         "User-Agent": "Snipload"})
+    t0 = time.time()
+    what = f"{method} {path}" + (f" model={body.get('model_id')} chars={sum(len(i.get('text', '')) for i in body.get('inputs') or [])}"
+                                  if isinstance(body, dict) and body.get("model_id") else "")
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            return json.loads(r.read().decode("utf-8"))
+            out = json.loads(r.read().decode("utf-8"))
+        _log(f"{what} -> ok {time.time() - t0:.1f}s")
+        return out
     except urllib.error.HTTPError as e:
         try:
             msg = e.read().decode("utf-8", "replace")
@@ -390,6 +441,7 @@ def _call(method, path, key, body=None, query=None, timeout=180):
         except Exception:
             detail = msg[:200]
         low = (detail + " " + msg[:400]).lower()
+        _log(f"{what} -> {e.code} {time.time() - t0:.1f}s {(detail or msg)[:200]}")
         if "missing_permissions" in low or "missing the permission" in low:
             # eingeschraenkter Schluessel ohne die noetige Freigabe (ElevenLabs: 401 "missing_permissions")
             m = re.search(r"missing the permission ([a-z_]+)", low)
@@ -404,7 +456,12 @@ def _call(method, path, key, body=None, query=None, timeout=180):
             raise StoryFatal(_("Your ElevenLabs credits are used up for this month.") + (f" ({detail})" if detail else ""))
         raise StoryError(f"ElevenLabs {e.code}: {detail or e.reason}")
     except urllib.error.URLError as e:
+        _log(f"{what} -> nicht erreichbar {time.time() - t0:.1f}s {e.reason}")
         raise StoryFatal(_("ElevenLabs can't be reached. Check your internet connection.") + f" ({e.reason})")
+    except (OSError, http.client.HTTPException, ValueError) as e:
+        # Antwort kam nicht rechtzeitig, Verbindung abgerissen oder kaputte Antwort: kein Grund aufzugeben
+        _log(f"{what} -> {type(e).__name__} {time.time() - t0:.1f}s {e}")
+        raise StoryError(f"ElevenLabs: {type(e).__name__} {e}".strip())
 
 
 def _is_own(v):
@@ -684,11 +741,45 @@ def _not_found(err):
 
 
 _dialog_ok = None                       # Dialog-Modell, das bei diesem Programmstart geklappt hat
+REQUEST_MAX = 240                       # laenger wartet keiner auf ein Stueck Stimme (Sekunden)
 
 
-def _dialogue(items, key, timeout=300):
-    """text-to-dialogue/with-timestamps, erst Eleven v4, geht das Modell nicht, Eleven v3. -> (Antwort, Modell)
-    Stimme nicht gefunden, Schluessel, Guthaben: sofort weiterreichen (das liegt nicht am Modell)."""
+def _waiting(fn, tick=None, cancelled=None, limit=None):
+    """fn() in eigenem Faden: jede Sekunde tick(sekunden), Abbrechen geht sofort, nach limit Sekunden ist Schluss.
+    (Eine abgebrochene Anfrage laeuft im Hintergrund zu Ende, ihr Ergebnis wird verworfen.)"""
+    limit = REQUEST_MAX if limit is None else limit
+    box = {}
+
+    def run():
+        try:
+            box["res"] = fn()
+        except BaseException as e:  # noqa - wird unten weitergereicht
+            box["err"] = e
+    th = threading.Thread(target=run, daemon=True)
+    t0 = time.time()
+    th.start()
+    while th.is_alive():
+        th.join(1.0)
+        if not th.is_alive():
+            break
+        el = time.time() - t0
+        if cancelled and cancelled():
+            _log(f"abgebrochen nach {el:.0f}s")
+            raise StoryCancelled(_("Cancelled"))
+        if tick:
+            tick(el)
+        if el > limit:
+            _log(f"keine Antwort nach {el:.0f}s - aufgegeben")
+            raise StoryError(f"ElevenLabs: no answer after {int(el)} s")
+    if "err" in box:
+        raise box["err"]
+    return box.get("res")
+
+
+def _dialogue(items, key, timeout=300, tick=None, cancelled=None):
+    """text-to-dialogue/with-timestamps, erst Eleven v4, geht das Modell nicht (oder antwortet es nicht), Eleven v3.
+    -> (Antwort, Modell). Stimme nicht gefunden, Schluessel, Guthaben, Abbruch: sofort weiterreichen.
+    tick(sekunden, modell) kommt jede Sekunde, solange ElevenLabs arbeitet."""
     global _dialog_ok
     order = sorted(MODELS_DIALOG, key=lambda m: m != _dialog_ok)
     err = None
@@ -696,9 +787,10 @@ def _dialogue(items, key, timeout=300):
         body = {"inputs": [{"text": it["text"], "voice_id": it["voice_id"]} for it in items], "model_id": m,
                 "language_code": LANG}
         try:
-            res = _call("POST", "/v1/text-to-dialogue/with-timestamps", key, body,
-                        query={"output_format": "mp3_44100_128"}, timeout=timeout)
-        except StoryFatal:
+            res = _waiting(lambda b=body: _call("POST", "/v1/text-to-dialogue/with-timestamps", key, b,
+                                                query={"output_format": "mp3_44100_128"}, timeout=timeout),
+                           tick=(lambda sec, mm=m: tick(sec, mm)) if tick else None, cancelled=cancelled)
+        except (StoryFatal, StoryCancelled):
             raise
         except StoryError as e:
             if _not_found(e):
@@ -921,7 +1013,13 @@ def _by_dialogue(inputs, key, tmp, progress, cancelled):
         if progress:
             progress(0.05 + 0.85 * k / len(chunks), _("ElevenLabs is speaking … {n}/{total}").format(
                 n=k + 1, total=len(chunks)))
-        res, model = _dialogue(ch, key)
+        def tick(sec, model, k=k):
+            if progress:
+                part = min(0.95, sec / 75.0)          # ein Stueck dauert meist unter eineinhalb Minuten
+                progress(0.05 + 0.85 * (k + part) / len(chunks),
+                         _("ElevenLabs is speaking … {n}/{total}").format(n=k + 1, total=len(chunks))
+                         + f" · {int(sec) // 60}:{int(sec) % 60:02d}")
+        res, model = _dialogue(ch, key, tick=tick, cancelled=cancelled)
         audio = base64.b64decode(res.get("audio_base64") or "")
         if not audio:
             raise StoryError("ElevenLabs: no audio")
