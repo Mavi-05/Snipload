@@ -885,4 +885,19 @@ KEYS = [
     "Hear this role's first line in this voice",  # 882
     'Voices with ∞ come from ElevenLabs itself and stay available for good.',  # 883
     'Changing the speed costs no credits.',  # 884
+    'Main character',  # 885
+    "Tells the story and speaks the kid's own lines. Best with your own voice.",  # 886
+    "The kid's dad",  # 887
+    "The kid's mom",  # 888
+    'A little girl, about 7',  # 889
+    'A little boy, about 7',  # 890
+    "The kid's best friend",  # 891
+    'A teacher at school',  # 892
+    "The kid's grandma",  # 893
+    'Anyone else in the story',  # 894
+    'your voice',  # 895
+    'Want your own voice for the main character? Clone it at ElevenLabs (Voices → + → Instant Voice Clone), then press “{button}”.',  # 896
+    'How do I clone my voice?',  # 897
+    'Your own voice now speaks the main character.',  # 898
+    'Your ElevenLabs key is missing a permission ({perm}). In ElevenLabs, allow “Text to Speech” and “Voices: Write” for the key, or create a new key.',  # 899
 ]

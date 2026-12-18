@@ -27,22 +27,28 @@ from .i18n import _
 from .util import IS_WIN, NO_WINDOW, clean_env
 
 API = "https://api.elevenlabs.io"
-MODEL_DIALOG = "eleven_v3"              # Dialog: mehrere Stimmen in einem Rutsch, sehr ausdrucksstark
+# Dialog: mehrere Stimmen in einem Rutsch. Eleven v4 (seit 28.09.2026) ist ElevenLabs' bestes Modell: geklonte Stimmen
+# klingen echter, und ein Klon aus deutscher Aufnahme spricht fluessiges Englisch ohne deutschen Akzent. Geht v4 nicht
+# (Konto, Modell), Eleven v3.
+MODELS_DIALOG = ("eleven_v4", "eleven_v3")
+MODEL_DIALOG = MODELS_DIALOG[0]
 MODEL_TTS = "eleven_multilingual_v2"    # Ersatz: Zeile fuer Zeile
+LANG = "en"                             # die Stories sind englisch (bei v4 wichtig: sonst raet es die Sprache)
 DIALOG_MAX = 1900                       # Zeichen je Dialog-Anfrage (ElevenLabs empfiehlt hoechstens 2000)
 LINE_GAP = 0.18                         # Pause zwischen zwei Zeilen beim Ersatzweg (Sekunden)
 
-# Rollen: Anzeigename, wer das ist
+# Rollen: Anzeigename, wer das ist. Die Hauptfigur erzaehlt und spricht ihre eigenen Saetze - am besten mit der
+# eigenen (bei ElevenLabs geklonten) Stimme des Nutzers, alle anderen Figuren mit eigenen Stimmen.
 ROLES = {
-    "narrator": ("Narrator", "the kid who tells the story (about 12)"),
-    "dad": ("Dad", "the dad"),
-    "mom": ("Mom", "the mom"),
-    "sister": ("Little sister", "a little girl (about 7)"),
-    "brother": ("Little brother", "a little boy (about 7)"),
-    "friend": ("Best friend", "the narrator's best friend"),
-    "teacher": ("Teacher", "a teacher"),
-    "grandma": ("Grandma", "the grandma"),
-    "other": ("Someone else", "any other character"),
+    "narrator": ("Main character", "Tells the story and speaks the kid's own lines. Best with your own voice."),
+    "dad": ("Dad", "The kid's dad"),
+    "mom": ("Mom", "The kid's mom"),
+    "sister": ("Little sister", "A little girl, about 7"),
+    "brother": ("Little brother", "A little boy, about 7"),
+    "friend": ("Best friend", "The kid's best friend"),
+    "teacher": ("Teacher", "A teacher at school"),
+    "grandma": ("Grandma", "The kid's grandma"),
+    "other": ("Someone else", "Anyone else in the story"),
 }
 
 # Stimmen-Vorschlaege je Rolle (erste = Standard). Die alten Standardstimmen (Liam, Chris ...) laufen am 31.12.2026
@@ -51,9 +57,11 @@ ROLES = {
 # Stimmen aus der Community-Bibliothek, die ihr Besitzer irgendwann zurueckziehen kann.
 #   (voice_id, Name in der Bibliothek, inf)
 PICKS = {
-    # Erzaehler: jung, energisch, fuer Shorts. Arthur steht in ElevenLabs' eigener Sammlung "Popular TikTok voices";
-    # Lawrence (Infinity) klang ihm "wie ein alter Opa mit Halsschmerzen" - die Infinity-Stimmen nur noch als Ersatz
-    "narrator": [("TtRFBnwQdH1k01vR0hMz", "Arthur - Energetic American Male Narrator", False),
+    # Hauptfigur: am liebsten seine eigene geklonte Stimme (wird automatisch gesetzt, siehe cast_with_own). Sonst
+    # jung, hell, energisch - "dass die Kinder zuhoeren wollen, aber auch Erwachsene". Cody ist laut Bibliothek fuer
+    # Kinder-Inhalte gemacht; Lawrence (Infinity) klang ihm "wie ein alter Opa mit Halsschmerzen", Arthur nicht kindgerecht
+    "narrator": [("9XfYMbJVZqPHaQtYnTAO", "Cody - Energetic and Upbeat Educator", False),
+                 ("TtRFBnwQdH1k01vR0hMz", "Arthur - Energetic American Male Narrator", False),
                  ("yl2ZDV1MzN4HbQJbMihG", "Alex - Upbeat, Energetic and Clear", False),
                  ("x8xv0H8Ako6Iw3cKXLoC", "Haven Sands", False),
                  ("hxPRa8HUuKYsm1kiWDEi", "Jake - Informative and Energetic", False),
@@ -339,6 +347,11 @@ def _call(method, path, key, body=None, query=None, timeout=180):
         except Exception:
             detail = msg[:200]
         low = (detail + " " + msg[:400]).lower()
+        if "missing_permissions" in low or "missing the permission" in low:
+            # eingeschraenkter Schluessel ohne die noetige Freigabe (ElevenLabs: 401 "missing_permissions")
+            m = re.search(r"missing the permission ([a-z_]+)", low)
+            txt = _("Your ElevenLabs key is missing a permission ({perm}). In ElevenLabs, allow “Text to Speech” and “Voices: Write” for the key, or create a new key.")  # noqa: E501
+            raise StoryFatal(txt.format(perm=m.group(1) if m else "?"))
         if any(w in low for w in ("free tier", "free users", "free_users", "paid plan", "subscription", "upgrade")) \
                 and "quota" not in low and "credits" not in low:
             raise StoryFatal(_("These voices only work through the API with a paid ElevenLabs plan (Starter is enough)."))
@@ -351,17 +364,61 @@ def _call(method, path, key, body=None, query=None, timeout=180):
         raise StoryFatal(_("ElevenLabs can't be reached. Check your internet connection.") + f" ({e.reason})")
 
 
+def _is_own(v):
+    """Eigener Klon (Instant oder Professional Voice Clone) - keine Bibliotheksstimme, die nur hinzugefuegt wurde
+    (die haben sharing.status "copied" und is_owner false), und kein Klon eines anderen aus dem Team."""
+    sh = v.get("sharing") or {}
+    if sh.get("status") in ("copied", "copied_disabled") or v.get("is_owner") is False:
+        return False
+    cat = v.get("category")
+    return cat == "cloned" or (cat == "professional" and v.get("is_owner") is True)
+
+
+def _voices_raw(key):
+    """Stimmen im Konto: /v2/voices seitenweise, geht das nicht, das alte /v1/voices."""
+    try:
+        out, token = [], None
+        for _page in range(20):
+            q = {"page_size": 100, "include_total_count": "false"}
+            if token:
+                q["next_page_token"] = urllib.parse.quote(str(token))
+            res = _call("GET", "/v2/voices", key, query=q, timeout=30)
+            out += res.get("voices") or []
+            token = res.get("next_page_token")
+            if not res.get("has_more") or not token:
+                break
+        return out
+    except StoryFatal:
+        raise
+    except StoryError:
+        return _call("GET", "/v1/voices", key, timeout=30).get("voices") or []
+
+
 def voices(key):
-    """Alle Stimmen im Konto (fertige + selbst hinzugefuegte) -> [{"id", "name", "desc"}]."""
-    res = _call("GET", "/v1/voices", key, timeout=30)
+    """Alle Stimmen im Konto -> [{"id", "name", "desc", "preview", "own", "made"}] (own = eigener Klon)."""
     out = []
-    for v in res.get("voices") or []:
+    for v in _voices_raw(key):
         lab = v.get("labels") or {}
         desc = ", ".join(str(x) for x in (lab.get("gender"), lab.get("age"), lab.get("accent"),
                                            lab.get("description") or lab.get("descriptive")) if x)
+        try:
+            made = int(v.get("created_at_unix") or 0)
+        except (TypeError, ValueError):
+            made = 0
         out.append({"id": v.get("voice_id"), "name": v.get("name") or "?", "desc": desc,
-                    "preview": v.get("preview_url")})
-    return [v for v in out if v["id"]]
+                    "preview": v.get("preview_url"), "own": _is_own(v), "made": made})
+    seen, uniq = set(), []
+    for v in out:
+        if v["id"] and v["id"] not in seen:
+            seen.add(v["id"])
+            uniq.append(v)
+    return uniq
+
+
+def own_voices(vlist):
+    """Eigene Klone im Konto, der neueste zuerst -> [voice_id]"""
+    own = sorted((v for v in vlist if v.get("own")), key=lambda v: -int(v.get("made") or 0))
+    return [v["id"] for v in own]
 
 
 def picks_flat():
@@ -406,7 +463,7 @@ def options(vlist, lib=None):
     out = []
     for vid, e in picks_flat().items():
         v = have.get(vid) or {}
-        out.append({"id": vid, "name": e["name"], "inf": e["inf"], "pick": e["roles"],
+        out.append({"id": vid, "name": e["name"], "inf": e["inf"], "pick": e["roles"], "own": False,
                     "preview": (lib.get(vid) or {}).get("preview") or v.get("preview"), "desc": v.get("desc", "")})
     for v in vlist:
         if v["id"] not in picks_flat():
@@ -433,6 +490,18 @@ def default_cast(vlist, have=None):
             out[role] = pick
             used.add(pick)
     return out
+
+
+def cast_with_own(vlist, have=None, seen=()):
+    """Wie default_cast, nur: ein neuer eigener Klon (noch nicht in seen) wird die Hauptfigur - einmal je Klon,
+    danach bleibt, was der Nutzer selbst waehlt. -> (cast, seen neu, id des neuen Klons oder None)"""
+    have = dict(have or {})
+    seen = set(seen or ())
+    own = own_voices(vlist)
+    new = next((v for v in own if v not in seen), None)
+    if new:
+        have["narrator"] = new
+    return default_cast(vlist, have), sorted(seen | set(own)), new
 
 
 def add_to_account(key, vid):
@@ -563,7 +632,36 @@ def _duration(path):
 
 def _not_found(err):
     t = str(err).lower()
+    if "model" in t and "voice" not in t:            # Modell gibt es nicht/geht nicht - das ist kein Stimmen-Problem
+        return False
     return "voice_not_found" in t or "not found" in t or "404" in t or "does not exist" in t
+
+
+_dialog_ok = None                       # Dialog-Modell, das bei diesem Programmstart geklappt hat
+
+
+def _dialogue(items, key, timeout=300):
+    """text-to-dialogue/with-timestamps, erst Eleven v4, geht das Modell nicht, Eleven v3. -> (Antwort, Modell)
+    Stimme nicht gefunden, Schluessel, Guthaben: sofort weiterreichen (das liegt nicht am Modell)."""
+    global _dialog_ok
+    order = sorted(MODELS_DIALOG, key=lambda m: m != _dialog_ok)
+    err = None
+    for m in order:
+        body = {"inputs": [{"text": it["text"], "voice_id": it["voice_id"]} for it in items], "model_id": m,
+                "language_code": LANG}
+        try:
+            res = _call("POST", "/v1/text-to-dialogue/with-timestamps", key, body,
+                        query={"output_format": "mp3_44100_128"}, timeout=timeout)
+        except StoryFatal:
+            raise
+        except StoryError as e:
+            if _not_found(e):
+                raise
+            err = e
+            continue
+        _dialog_ok = m
+        return res, m
+    raise err or StoryError("ElevenLabs: no model")
 
 
 def _speak(inputs, key, tmp, progress, cancelled):
@@ -610,7 +708,8 @@ def make_voice(cfg, sid, key, cast, progress=None, cancelled=None, tempo=None):
         with open(os.path.join(d, "words_raw.json"), "w", encoding="utf-8") as f:
             json.dump(words, f, ensure_ascii=False)
         with open(os.path.join(d, "timing.json"), "w", encoding="utf-8") as f:
-            json.dump({"how": how, "model": MODEL_DIALOG if how == "dialogue" else MODEL_TTS, "cast": cast,
+            models = sorted({r.get("model") for r in raw if r.get("model")}) if how == "dialogue" else [MODEL_TTS]
+            json.dump({"how": how, "model": "+".join(models) or MODEL_DIALOG, "cast": cast,
                        "lines": [{"who": w, "text": t} for w, t in story["lines"]], "segments": segs,
                        "raw": raw}, f, ensure_ascii=False)
         tempo = set_tempo(cfg, sid, tempo if tempo is not None else cfg.get("story_tempo", TEMPO_DEFAULT))
@@ -725,10 +824,9 @@ def sample(cfg, key, role, vid, tempo=None):
         return os.path.join(d, f"{role}_{vid}_{h}_x{tempo:.2f}.mp3")
     if not os.path.isfile(raw):
         def once():
+            # derselbe Weg wie bei der ganzen Story, damit die Probe genauso klingt
             try:
-                return _call("POST", f"/v1/text-to-speech/{vid}/with-timestamps", key,
-                             {"text": text, "model_id": MODEL_DIALOG}, query={"output_format": "mp3_44100_128"},
-                             timeout=120)
+                return _dialogue([{"text": text, "voice_id": vid}], key, timeout=120)[0]
             except StoryFatal:
                 raise
             except StoryError as e:
@@ -776,9 +874,7 @@ def _by_dialogue(inputs, key, tmp, progress, cancelled):
         if progress:
             progress(0.05 + 0.85 * k / len(chunks), _("ElevenLabs is speaking … {n}/{total}").format(
                 n=k + 1, total=len(chunks)))
-        body = {"inputs": [{"text": it["text"], "voice_id": it["voice_id"]} for it in ch], "model_id": MODEL_DIALOG}
-        res = _call("POST", "/v1/text-to-dialogue/with-timestamps", key, body,
-                    query={"output_format": "mp3_44100_128"}, timeout=300)
+        res, model = _dialogue(ch, key)
         audio = base64.b64decode(res.get("audio_base64") or "")
         if not audio:
             raise StoryError("ElevenLabs: no audio")
@@ -804,7 +900,7 @@ def _by_dialogue(inputs, key, tmp, progress, cancelled):
                     idx_line[c] = it["line"]
                 pos += len(it["text"])
         words += words_from_chars(chars, t0, t1, line_of=lambda i: idx_line.get(i), offset=offset)
-        raw.append({"chars": len(chars), "segments": vs})
+        raw.append({"chars": len(chars), "segments": vs, "model": model})
         dur = _duration(p) or (t1[-1] if t1 else 0.0)
         parts.append((p, 0.0))
         offset += dur

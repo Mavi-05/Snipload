@@ -1078,7 +1078,7 @@ class Backend:
 
     def api_stories(self):
         """Alle Stories mit Stand (Stimme, Aufnahmen, Video) + ob ElevenLabs verbunden ist."""
-        roles = {k: {"label": _(v[0]), "desc": v[1]} for k, v in stories.ROLES.items()}
+        roles = {k: {"label": _(v[0]), "desc": _(v[1])} for k, v in stories.ROLES.items()}
         return {"stories": stories.listing(self.cfg), "key": bool(self._story_key()),
                 "cast": dict(self.cfg.get("story_cast") or {}), "folder": stories.base_dir(self.cfg),
                 "roles": roles, "tempo": self._story_tempo(), "tempos": list(stories.TEMPOS)}
@@ -1087,11 +1087,18 @@ class Backend:
         return stories._tempo_ok(self.cfg.get("story_tempo", stories.TEMPO_DEFAULT))
 
     def _story_cast_for(self, vl):
-        cast = stories.default_cast(vl, self.cfg.get("story_cast"))
-        if cast != self.cfg.get("story_cast"):
+        """Je Rolle eine Stimme. Taucht ein neuer eigener Klon im Konto auf (die Stimme des Nutzers), spricht er ab
+        jetzt die Hauptfigur - einmal je Klon, danach bleibt, was der Nutzer selbst waehlt. -> (cast, Name oder None)"""
+        cast, seen, new = stories.cast_with_own(vl, self.cfg.get("story_cast"), self.cfg.get("story_own_seen"))
+        if cast != self.cfg.get("story_cast") or seen != sorted(self.cfg.get("story_own_seen") or []):
             self.cfg["story_cast"] = cast
+            self.cfg["story_own_seen"] = seen
             self.save()
-        return cast
+        return cast, next((v["name"] for v in vl if new and v["id"] == new), None)
+
+    def _story_voices_reply(self, vl):
+        cast, own_new = self._story_cast_for(vl)
+        return {"key": True, "voices": stories.options(vl), "cast": cast, "own_new": own_new}
 
     def api_story_key(self, key=None):
         """ElevenLabs-Schluessel speichern (vorher pruefen: Stimmen abrufen); leer = entfernen."""
@@ -1108,7 +1115,7 @@ class Backend:
         stories.key_set(self.cfg, key)
         self.save()
         self._story_voices = vl
-        return {"key": True, "voices": stories.options(vl), "cast": self._story_cast_for(vl)}
+        return self._story_voices_reply(vl)
 
     def api_story_voices(self, fresh=False):
         """Stimmen-Auswahl: Vorschlaege (Infinity-Stimmen von ElevenLabs) + Stimmen im Konto, und je Rolle die Wahl."""
@@ -1122,7 +1129,7 @@ class Backend:
             except stories.StoryError as e:
                 raise ApiError(str(e))
             self._story_voices = vl
-        return {"key": True, "voices": stories.options(vl), "cast": self._story_cast_for(vl)}
+        return self._story_voices_reply(vl)
 
     def api_story_cast(self, role, voice):
         cast = dict(self.cfg.get("story_cast") or {})

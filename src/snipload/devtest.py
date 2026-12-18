@@ -39,7 +39,11 @@ def run(out_path):
         with open(out_path, "w", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
 
+    only = [x for x in os.environ.get("SNIPLOAD_DEVTEST_ONLY", "").split("|") if x]
+
     def step(name, fn):
+        if only and name != "Werkzeuge laden" and not any(x in name for x in only):
+            return None                                   # zum Ausprobieren einzelner Schritte (nicht im Build)
         t0 = time.time()
         try:
             res = fn()
@@ -545,7 +549,14 @@ def run(out_path):
             with open(path, "rb") as f:
                 return f.read()
 
+        seen_models = []
+
         def fake(method, path, key, body=None, query=None, timeout=180):
+            seen_models.append(body.get("model_id"))
+            if body.get("model_id") == "eleven_v4" and no_v4[0]:
+                raise stories.StoryError("ElevenLabs 400: model_not_found: The model eleven_v4 does not exist")
+            if body.get("language_code") != "en":
+                raise RuntimeError(f"language_code fehlt: {body.get('language_code')}")
             txt = "".join(it["text"] for it in body["inputs"])
             segs, pos = [], 0
             for i, it in enumerate(body["inputs"]):
@@ -559,13 +570,24 @@ def run(out_path):
                                   "character_end_times_seconds": [(i + 1) * 0.04 for i in range(len(txt))]}}
         real = stories._call
         stories._call = fake
+        no_v4 = [True]
+        models = []
         try:
             cfg = {"stories_dir": os.path.join(work, "stories")}
             st = stories.STORIES[0]
             cast = {r: "v" + r for r in stories.roles(st)}
-            r = stories.make_voice(cfg, st["id"], "KEY", cast)
+            # erst ohne Eleven v4 (Konto/Modell geht nicht) -> Eleven v3, dann mit v4
+            for flag in (True, False):
+                no_v4[0] = flag
+                stories._dialog_ok = None
+                r = stories.make_voice(cfg, st["id"], "KEY", cast)
+                with open(os.path.join(r["folder"], "timing.json"), encoding="utf-8") as f:
+                    models.append(json.load(f)["model"])
         finally:
             stories._call = real
+            stories._dialog_ok = None
+        if models != ["eleven_v3", "eleven_v4"]:
+            raise RuntimeError(f"Modelle: {models} ({seen_models})")
         with open(os.path.join(r["folder"], "words.json"), encoding="utf-8") as f:
             words = json.load(f)
         if r["how"] != "dialogue" or len(words) != stories.word_count(st) or not (r["seconds"] > 10):
@@ -574,8 +596,83 @@ def run(out_path):
             raise RuntimeError("Woerter: " + json.dumps(words[:3]))
         if not stories.status(cfg, st)["voice"]:
             raise RuntimeError("Stand: keine Stimme")
-        return f"{len(words)} Woerter, {r['seconds']} s, Rollen {', '.join(stories.roles(st))}"
+        return (f"{len(words)} Woerter, {r['seconds']} s, Rollen {', '.join(stories.roles(st))}; "
+                f"ohne v4 -> v3, sonst v4")
     step("Roblox-Stories: Stimme mit Wortzeiten", story_stimme)
+
+    def story_eigene_stimme():
+        # Hauptfigur mit der eigenen (geklonten) Stimme: nur eigene Klone zaehlen (keine Bibliotheksstimmen, die man
+        # nur hinzugefuegt hat, keine Klone von Kollegen), der neueste wird einmal die Hauptfigur, eine Handwahl bleibt
+        from . import stories
+        arthur, alex = "TtRFBnwQdH1k01vR0hMz", "yl2ZDV1MzN4HbQJbMihG"
+        page1 = [{"voice_id": "l7kNoIfnJKPg7779LI2t", "name": "Eddie", "category": "premade", "is_owner": False},
+                 {"voice_id": arthur, "name": "Arthur", "category": "professional", "is_owner": False,
+                  "sharing": {"status": "copied"}}]
+        page2 = [{"voice_id": "own_old", "name": "Alt", "category": "cloned", "is_owner": True, "created_at_unix": 1000},
+                 {"voice_id": "own_new", "name": "Mavi", "category": "cloned", "is_owner": True,
+                  "created_at_unix": 2000},
+                 {"voice_id": "ws", "name": "Kollege", "category": "cloned", "is_owner": False}]
+        calls = []
+
+        def fake(method, path, key, body=None, query=None, timeout=180):
+            calls.append((path, dict(query or {})))
+            if path == "/v2/voices" and v2_ok[0]:
+                if (query or {}).get("next_page_token") == "p2":
+                    return {"voices": page2, "has_more": False, "next_page_token": None}
+                return {"voices": page1, "has_more": True, "next_page_token": "p2"}
+            if path == "/v2/voices":
+                raise stories.StoryError("ElevenLabs 404: Not Found")
+            if path == "/v1/voices":
+                return {"voices": page1 + page2}
+            if path == "/v1/text-to-dialogue/with-timestamps":
+                if body["model_id"] == "eleven_v4":
+                    raise stories.StoryError(errors[0])
+                return {"audio_base64": "", "model": body["model_id"]}
+            raise RuntimeError("unerwartet: " + path)
+        real = stories._call
+        stories._call = fake
+        v2_ok = [True]
+        try:
+            vl = stories.voices("KEY")
+            own = stories.own_voices(vl)
+            if [v["id"] for v in vl] != ["l7kNoIfnJKPg7779LI2t", arthur, "own_old", "own_new", "ws"] or \
+                    own != ["own_new", "own_old"]:
+                raise RuntimeError(f"Stimmen: {[(v['id'], v['own']) for v in vl]}")
+            v2_ok[0] = False
+            if stories.own_voices(stories.voices("KEY")) != own:
+                raise RuntimeError("Ersatz /v1/voices")
+            cast, seen, new = stories.cast_with_own(vl, {"narrator": arthur}, [])
+            if cast["narrator"] != "own_new" or new != "own_new" or seen != ["own_new", "own_old"]:
+                raise RuntimeError(f"neuer Klon: {cast}, {seen}, {new}")
+            cast2, seen2, new2 = stories.cast_with_own(vl, dict(cast, narrator=alex), seen)
+            if cast2["narrator"] != alex or new2 or seen2 != seen:
+                raise RuntimeError(f"Handwahl ueberschrieben: {cast2}")
+            vl3 = vl + [{"id": "own_3", "name": "Neu", "own": True, "made": 3000}]
+            cast3, _s3, new3 = stories.cast_with_own(vl3, cast2, seen2)
+            if cast3["narrator"] != "own_3" or new3 != "own_3":
+                raise RuntimeError(f"noch neuerer Klon: {cast3}")
+            if stories.cast_with_own([v for v in vl if not v["own"]], {}, [])[0]["narrator"] != \
+                    stories.PICKS["narrator"][0][0]:
+                raise RuntimeError("ohne Klon nicht der erste Vorschlag")
+            # Modell: v4 geht nicht -> v3; Stimme nicht gefunden -> sofort Fehler (nicht am Modell)
+            stories._dialog_ok = None
+            errors = ["ElevenLabs 422: [{'loc': ['body', 'model_id'], 'msg': 'invalid model'}]"]
+            res, m = stories._dialogue([{"text": "Hi.", "voice_id": "own_new"}], "KEY")
+            if m != "eleven_v3" or stories._dialog_ok != "eleven_v3":
+                raise RuntimeError(f"v4 -> v3: {m}")
+            stories._dialog_ok = None
+            errors = ["ElevenLabs 404: A voice with voice_id own_new was not found."]
+            try:
+                stories._dialogue([{"text": "Hi.", "voice_id": "own_new"}], "KEY")
+                raise RuntimeError("Stimme fehlt, trotzdem weiter")
+            except stories.StoryError as e:
+                if not stories._not_found(e):
+                    raise
+        finally:
+            stories._call = real
+            stories._dialog_ok = None
+        return f"{len(vl)} Stimmen, eigene {own}; Hauptfigur {cast['narrator']}, Handwahl bleibt; v4 -> v3"
+    step("Roblox-Stories: eigene Stimme als Hauptfigur", story_eigene_stimme)
 
     def story_schnitt():
         # Roblox-Story fertig schneiden: Szenen (hier Testbilder, quer wie aus Roblox) im Takt der Stimme,

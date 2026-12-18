@@ -66,3 +66,17 @@ Titel: kurz, erste Person oder Rätsel, ein Emoji am Ende („He Promised Me Unl
 - **Posen** über die Gelenke (Arme verschränkt, Hand ausstrecken, zeigen, tragen), dazu Gehen.
 - Snipload schneidet danach: 9:16-Ausschnitt, Stimme, Untertitel Wort für Wort.
 - **Tempo**: Stimme automatisch auf ~3,5 Wörter/s (höchstens 1,25×), Ziel 90–120 s pro Story.
+
+## Stimmen (Stand 18.12.2026)
+
+- **Hauptfigur = die eigene Stimme des Nutzers**: Er klont sie bei ElevenLabs (Instant Voice Clone, ab
+  Starter-Abo, 1–2 Minuten saubere Aufnahme). Snipload erkennt eigene Klone im Konto (Kategorie `cloned`, bzw.
+  `professional` mit `is_owner`; keine aus der Bibliothek hinzugefügten Stimmen) und setzt einen neuen Klon einmal
+  als Hauptfigur. Wählt er danach selbst etwas anderes, bleibt das.
+- **Nebenfiguren** (Papa, Mama, Schwester …) behalten je Rolle ihre eigene Stimme in allen Stories – so klingt
+  es wie ein Hörspiel statt wie ein Vorleser.
+- **Modell**: Eleven v4 über `text-to-dialogue/with-timestamps` (`language_code: en`), geht das nicht, Eleven v3.
+  Laut ElevenLabs bildet v4 Instant-Klone genauer ab und spricht bei einem Klon aus einer anderen Sprache
+  flüssiges Englisch ohne den Akzent der Aufnahme.
+- **API-Schlüssel**: trägt der Nutzer selbst in Snipload ein (unter Windows verschlüsselt). Eingeschränkter
+  Schlüssel braucht „Text to Speech“ und „Voices: Write“; fehlt eine Freigabe, sagt Snipload welche.

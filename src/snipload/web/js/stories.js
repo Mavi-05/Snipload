@@ -3,6 +3,7 @@
 import { S, api, runTask, t, h, icon, clear, definePage, toast, Btn, Select, Sec, Row, Note, Empty, busy, mediaUrl, pathText } from './core.js';
 
 const V = { data: null, voices: null, tasks: {}, open: new Set(), playing: null };
+const CLONE_HELP = 'https://elevenlabs.io/docs/eleven-creative/voices/voice-cloning/instant-voice-cloning';
 let root;
 
 export function initStories() {
@@ -24,8 +25,14 @@ async function loadVoices(fresh) {
   try {
     V.voices = await api('story_voices', { fresh: !!fresh });
     if (V.data) V.data.cast = V.voices.cast || {};
+    ownToast(V.voices);
   } catch (e) { V.voices = { error: e.message, voices: [] }; }
   if (S.page === 'stories') paint();
+}
+
+// ein neuer eigener Klon im ElevenLabs-Konto spricht ab jetzt die Hauptfigur - einmal Bescheid sagen
+function ownToast(r) {
+  if (r && r.own_new) toast(t('Your own voice now speaks the main character.'), 'success');
 }
 
 function head() {
@@ -48,6 +55,7 @@ function keyBox() {
       V.voices = { key: true, voices: r.voices, cast: r.cast };
       V.data.cast = r.cast;
       toast(t('ElevenLabs is connected.'), 'success');
+      ownToast(r);
       paint();
     } catch (err) { toast(err.message, 'error'); }
   }) });
@@ -74,15 +82,21 @@ function castBox() {
         disconnectBtn()));
   }
   const all = vo.voices || [];
+  const own = all.filter(v => v.own);                 // eigene Klone (die Stimme des Nutzers)
   const rows = usedRoles().map(role => {
     const r = (V.data.roles || {})[role] || { label: role };
     const cur = (V.data.cast || {})[role] || '';
-    // erst die Vorschlaege fuer diese Rolle (der erste = meine Wahl), dann die anderen Vorschlaege, dann das Konto
-    const mine = all.filter(v => (v.pick || []).includes(role));
-    const more = all.filter(v => (v.pick || []).length && !(v.pick || []).includes(role));
-    const acct = all.filter(v => !(v.pick || []).length);
-    const label = (v, star) => (v.inf ? '∞ ' : '') + v.name + (star ? ' ★' : '') + (v.desc ? ` – ${v.desc}` : '');
-    const opts = [...mine.map((v, i) => [v.id, label(v, i === 0)]), ...more.map(v => [v.id, label(v)]), ...acct.map(v => [v.id, label(v)])];
+    // Hauptfigur: erst die eigene Stimme. Dann die Vorschlaege fuer diese Rolle (der erste = meine Wahl), die anderen
+    // Vorschlaege und das Konto
+    const lead = role === 'narrator' ? own : [];
+    const mine = all.filter(v => !v.own && (v.pick || []).includes(role));
+    const more = all.filter(v => !v.own && (v.pick || []).length && !(v.pick || []).includes(role));
+    const acct = all.filter(v => !v.own && !(v.pick || []).length);
+    const tail = role === 'narrator' ? [] : own;
+    const best = (lead[0] || mine[0] || {}).id;
+    const label = v => (v.own ? '🎙 ' : v.inf ? '∞ ' : '') + v.name + (v.id === best ? ' ★' : '')
+      + (v.own ? ` – ${t('your voice')}` : v.desc ? ` – ${v.desc}` : '');
+    const opts = [...lead, ...mine, ...more, ...acct, ...tail].map(v => [v.id, label(v)]);
     if (cur && !opts.some(o => o[0] === cur)) opts.push([cur, cur]);
     const play = Btn('', { sm: true, kind: 'ghost', icon: 'play', tip: t('Listen to this voice'),
       onclick: e => busy(e.currentTarget, async () => {
@@ -101,10 +115,14 @@ function castBox() {
   const tempo = Row(t('Speed'), Select(tempos, V.data.tempo || 'auto', v => api('story_tempo', { tempo: v })
     .then(r => { V.data.tempo = r.tempo; V.data.stories = r.stories; paint(); }).catch(e => toast(e.message, 'error')), { style: { maxWidth: '220px' } }),
     { hint: t('Changing the speed costs no credits.') });
+  // noch kein eigener Klon im Konto: sagen, wie die eigene Stimme an die Hauptfigur kommt
+  const cloneHint = !own.length && usedRoles().includes('narrator') ? Note('info',
+    t('Want your own voice for the main character? Clone it at ElevenLabs (Voices → + → Instant Voice Clone), then press “{button}”.', { button: t('Reload voices') }), ' ',
+    h('a', { onclick: () => api('open_url', { url: CLONE_HELP }) }, t('How do I clone my voice?'))) : null;
   return Sec(t('Voices from ElevenLabs'),
     h('p.hint', { style: { marginBottom: '6px' } }, t('Each role keeps its voice in every story. Voices you add to your ElevenLabs account show up here too.'), ' ',
       t('Voices with ∞ come from ElevenLabs itself and stay available for good.')),
-    rows, tempo,
+    cloneHint, rows, tempo,
     h('div.hstack', { style: { marginTop: '10px', gap: '8px' } },
       Btn(t('Reload voices'), { sm: true, kind: 'ghost', icon: 'refresh-cw', onclick: () => { V.voices = null; paint(); loadVoices(true); } }),
       disconnectBtn()));
