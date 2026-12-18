@@ -98,6 +98,9 @@ function castBox() {
       + (v.own ? ` – ${t('your voice')}` : v.desc ? ` – ${v.desc}` : '');
     const opts = [...lead, ...mine, ...more, ...acct, ...tail].map(v => [v.id, label(v)]);
     if (cur && !opts.some(o => o[0] === cur)) opts.push([cur, cur]);
+    // eigene Klone haben meist keine Hoerprobe von ElevenLabs - dann nur "Ausprobieren"
+    const cv = all.find(v => v.id === cur) || {};
+    const canPlay = cur && !(cv.own && !cv.preview);
     const play = Btn('', { sm: true, kind: 'ghost', icon: 'play', tip: t('Listen to this voice'),
       onclick: e => busy(e.currentTarget, async () => {
         try { const x = await api('story_preview', { voice: cur }); preview(x.url); } catch (err) { toast(err.message, 'error'); }
@@ -108,7 +111,7 @@ function castBox() {
       }) });
     return Row(r.label, h('div.hstack', { style: { gap: '6px', minWidth: '0' } },
       Select(opts, cur, v => api('story_cast', { role, voice: v }).then(c => { V.data.cast = c; paint(); }).catch(e => toast(e.message, 'error')), { style: { maxWidth: '340px' } }),
-      cur ? play : null, cur ? probe : null), { hint: r.desc });
+      canPlay ? play : null, cur ? probe : null), { hint: r.desc });
   });
   const fmtX = x => { try { return new Intl.NumberFormat(S.lang, { minimumFractionDigits: 1, maximumFractionDigits: 2 }).format(x) + '×'; } catch (_) { return x + '×'; } };
   const tempos = [['auto', t('Decide automatically')], ...(V.data.tempos || [1, 1.05, 1.1, 1.15, 1.2, 1.25]).map(x => [x, fmtX(x)])];
