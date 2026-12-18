@@ -83,7 +83,15 @@ export async function runTask(name, args, onProgress, handle) {
     if (handle.wantCancel) handle.cancel();       // Abbrechen wurde gedrueckt, bevor die Aufgabe angelegt war
   }
   return new Promise((resolve, reject) => {
-    taskWait.set(task, { resolve, reject, onProgress });
+    // Sicherheitsnetz: verpasst die Oberflaeche das Fertig-Ereignis (Live-Verbindung kurz weg), fragt sie selbst nach
+    const poll = setInterval(() => {
+      if (!taskWait.has(task)) { clearInterval(poll); return; }
+      api('task_status', { id: task }).then(d => { if (d && d.status && d.status !== 'running') settleTask(d); }).catch(() => {});
+    }, 2500);
+    taskWait.set(task, {
+      resolve: v => { clearInterval(poll); resolve(v); },
+      reject: e => { clearInterval(poll); reject(e); },
+      onProgress });
     const seen = taskSeen.get(task);
     if (seen) settleTask(seen);
   });

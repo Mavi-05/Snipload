@@ -647,6 +647,15 @@ class Backend:
         img.save(p)
         return self.media(p)
 
+    def api_task_status(self, id):
+        """Stand einer Aufgabe - die Oberflaeche fragt selbst nach, falls sie ein Ereignis verpasst hat
+        (z. B. wenn die Live-Verbindung kurz weg war und das "fertig" nie ankam)."""
+        t = self.tasks.get(id)
+        if not t:
+            return {"id": id, "status": "running"}
+        return {"id": t.id, "kind": t.kind, "label": t.label, "progress": t.progress, "status": t.status,
+                "error": t.error, "result": t.result if t.status == "done" else None}
+
     def api_task_cancel(self, id):
         """Abbrechen wirkt sofort in der Oberflaeche. Die Arbeit selbst hoert beim naechsten Halt auf (eine laufende
         Anfrage an einen Dienst kann nicht mittendrin gestoppt werden) - ihr Ergebnis wird dann verworfen."""
