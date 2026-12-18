@@ -122,6 +122,66 @@ TEMPO_MAX = 1.25                        # schneller klingt es gepresst
 # Einstellungen: was die Kamera in Roblox zeigt, ab welcher Zeile (Kuerzel siehe roblox_shots.lua).
 STORIES = [
     {
+        # ~60 s: erst mal kurz (Wunsch 18.12.). Gleiches Set wie die Zeugnis-Story (Kueche, Nacht/Tag)
+        "id": "cookie-trap",
+        "title": "My mom set a trap for the cookie thief 🍪",
+        "set": "kitchen",
+        "cast": {
+            # stellt die Falle, ist selbst die Diebin - streng, dann ertappt
+            "mom": ("Mom", "Sets a flour trap for the cookie thief – and is the thief herself",
+                    ["Qhy2bSYK542yAXdN9GOb", "dRRLDzRFSmezEXHCe9CL", "QtY3JBOUKEB5xzrRfOKc"]),
+            # ein trockener Satz am Morgen - ruhig und tief wirkt am lustigsten
+            "dad": ("Dad", "Finds the bunny-slipper footprints the next morning",
+                    ["rMR2aFus0sn0UHn8eNS0", "tb9W2lO0OGBhOGgSG7EC", "gOupLcAkjEnguROwi4oS"]),
+        },
+        "lines": [
+            # Aufhaenger: verspricht den Twist, verraet ihn nicht
+            ("narrator", "My mom set a trap to catch the cookie thief in our house, and it caught the last person "
+                         "anyone expected."),
+            ("narrator", "Okay, I'll be honest. Every night at midnight, I sneak one cookie. Just one."),
+            ("narrator", "But this morning, the jar was almost empty."),
+            ("mom", "[angry] Twelve cookies. Gone. In one night! Whoever did this is grounded for a month!"),
+            ("narrator", "Twelve? I only took one! So who ate the other eleven?"),
+            ("narrator", "That night, Mom covered the entire kitchen floor in flour."),
+            ("mom", "[smugly] Footprints don't lie."),
+            ("narrator", "So at midnight, I didn't touch the floor. I climbed onto a chair and jumped from chair to "
+                         "chair, all the way to the counter."),
+            ("narrator", "[whispers] Then I heard it. Crunch. Crunch. Someone was standing in the dark, right next "
+                         "to the cookie jar."),
+            ("narrator", "My heart was pounding. I flipped on the light... and it was Mom. In her bunny slippers. "
+                         "A cookie in each hand."),
+            ("mom", "[nervously] I'm... checking the trap."),
+            ("narrator", "With chocolate all over her face."),
+            ("narrator", "The next morning, Dad walked in and stared at the floor."),
+            ("dad", "Bunny slippers? Who in this house wears bunny slippers?"),
+            ("narrator", "Everybody slowly turned to Mom. She was still wearing them."),
+            ("narrator", "That day, Mom grounded herself. No dessert for a whole month."),
+            # Pointe mit Rueckgriff auf die Stuehle: er selbst kommt davon
+            ("narrator", "And me? Nobody ever found a single footprint of mine."),
+        ],
+        # Kamera-Plan (der Roblox-Regisseur schneidet danach, eine Aufnahme fuer die ganze Story)
+        "shots": [
+            {"line": 0, "shot": "insert_jar", "do": "the cookie jar on the counter, a hand reaches in"},
+            {"line": 0, "at": 0.6, "shot": "mom_close", "do": "mom with flour, eyes narrow (flash-forward)"},
+            {"line": 1, "shot": "kitchen_night", "do": "night: kid tiptoes in, takes ONE cookie"},
+            {"line": 2, "shot": "insert_jar", "do": "morning: the jar is almost empty"},
+            {"line": 3, "shot": "mom_close", "do": "mom, furious, holding the jar"},
+            {"line": 4, "shot": "kid_close", "do": "kid, confused, counting on his fingers"},
+            {"line": 5, "shot": "wide", "do": "mom pours flour over the whole floor"},
+            {"line": 6, "shot": "mom_close", "do": "mom, smug, arms crossed"},
+            {"line": 7, "shot": "kitchen_night", "do": "kid jumps from chair to chair to the counter"},
+            {"line": 8, "shot": "dark_jar", "do": "a dark shape next to the jar, crunching"},
+            {"line": 9, "shot": "light_on", "do": "light flips on: mom in bunny slippers, a cookie in each hand"},
+            {"line": 10, "shot": "mom_close", "do": "mom, caught, fake smile"},
+            {"line": 11, "shot": "insert_face", "do": "chocolate all over mom's face"},
+            {"line": 12, "shot": "wide", "do": "morning: dad stares at the floor"},
+            {"line": 13, "shot": "insert_prints", "do": "bunny-slipper footprints in the flour, to the jar"},
+            {"line": 14, "shot": "wide", "do": "everyone turns to mom - she still wears the slippers"},
+            {"line": 15, "shot": "mom_close", "do": "mom, defeated, pushes her dessert away"},
+            {"line": 16, "shot": "kid_close", "do": "kid winks, eats a cookie"},
+        ],
+    },
+    {
         "id": "report-card-freezer",
         "title": "I hid my report card in the freezer 🧊",
         "set": "kitchen",
@@ -254,7 +314,8 @@ def word_count(story):
 
 
 def est_seconds(story):
-    return round(word_count(story) / 2.6, 1)        # so schnell erzaehlen Story-Shorts etwa
+    # gesprochen wird auf TARGET_WPS gebracht (Tempo "automatisch"), dazu kurze Pausen zwischen den Zeilen
+    return round(word_count(story) / TARGET_WPS + 0.15 * len(story["lines"]), 1)
 
 
 # --------------------------------------------------------------------------------------------- Ordner
