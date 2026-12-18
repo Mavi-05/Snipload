@@ -1101,7 +1101,14 @@ class Backend:
         roles = {k: {"label": _(v[0]), "desc": _(v[1])} for k, v in stories.ROLES.items()}
         return {"stories": stories.listing(self.cfg), "key": bool(self._story_key()), "main": self._story_main(),
                 "folder": stories.base_dir(self.cfg), "roles": roles, "tempo": self._story_tempo(),
-                "tempos": list(stories.TEMPOS), "main_picks": list(stories.MAIN_PICKS)}
+                "tempos": list(stories.TEMPOS), "main_picks": list(stories.MAIN_PICKS),
+                "captions": bool(self.cfg.get("story_captions", False))}
+
+    def api_story_captions(self, on):
+        """Untertitel ins fertige Video einbrennen (aus = der Nutzer macht sie selbst im Schnittprogramm)."""
+        self.cfg["story_captions"] = bool(on)
+        self.save()
+        return {"captions": self.cfg["story_captions"]}
 
     def _story_tempo(self):
         return stories._tempo_ok(self.cfg.get("story_tempo", stories.TEMPO_DEFAULT))

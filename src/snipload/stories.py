@@ -979,12 +979,67 @@ def _auto_tempo(words):
     return round(min(TEMPO_MAX, max(1.0, TARGET_WPS / (len(words) / span))), 3)
 
 
-def _atempo(src, dst, tempo):
+LEVEL = 2                 # Fassung des Lautstaerke-Ausgleichs (steht in tempo.json; aeltere Stimmen werden nachgezogen)
+LEVEL_TARGET = -16.0      # Ziel-Lautheit in LUFS (ueblich fuer Shorts)
+
+
+def _line_spans(words):
+    """Je Zeile (Start, Ende) aus den Wortzeiten; die Grenzen liegen in der Pause zwischen zwei Zeilen."""
+    by = {}
+    for w in words:
+        a, b = by.get(w["line"], (w["t0"], w["t1"]))
+        by[w["line"]] = (min(a, w["t0"]), max(b, w["t1"]))
+    lines = sorted(by)
+    out = []
+    for i, ln in enumerate(lines):
+        t0, t1 = by[ln]
+        lo = 0.0 if i == 0 else (by[lines[i - 1]][1] + t0) / 2
+        hi = None if i == len(lines) - 1 else (t1 + by[lines[i + 1]][0]) / 2
+        out.append((ln, t0, t1, lo, hi))
+    return out
+
+
+def _lufs(ff, src, t0, t1):
+    r = subprocess.run([ff, "-hide_banner", "-nostats", "-ss", f"{t0:.3f}", "-t", f"{max(0.05, t1 - t0):.3f}", "-i", src,
+                        "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True, creationflags=NO_WINDOW,
+                       env=clean_env())
+    val = None
+    for line in (r.stderr or "").splitlines():
+        m = re.match(r"\s*I:\s*(-?[\d.]+) LUFS", line)
+        if m:
+            val = float(m.group(1))
+    return val if val is not None and val > -60 else None
+
+
+def _level_filter(ff, src, words):
+    """Jede Zeile auf dieselbe Lautheit (ElevenLabs spricht wuetende/andere Stimmen oft deutlich lauter) -> Filter"""
+    spans = _line_spans(words)
+    loud = {ln: _lufs(ff, src, t0, t1) for ln, t0, t1, _lo, _hi in spans if t1 - t0 >= 0.5}
+    known = sorted(v for v in loud.values() if v is not None)
+    if not known:
+        return []
+    mid = known[len(known) // 2]
+    flt = []
+    for ln, _t0, _t1, lo, hi in spans:
+        cur = loud.get(ln)
+        if cur is None:
+            cur = mid                                    # sehr kurze Zeile: wie die Mitte behandeln
+        gain = max(-12.0, min(9.0, LEVEL_TARGET - cur))
+        when = f"between(t,{lo:.3f},{hi:.3f})" if hi is not None else f"gte(t,{lo:.3f})"
+        flt.append(f"volume=volume={gain:.2f}dB:enable='{when}'")
+    flt.append("alimiter=limit=0.89:attack=3:release=60:level=disabled")
+    return flt
+
+
+def _atempo(src, dst, tempo, words=None):
     ff = _ffmpeg()
     if not ff:
         raise StoryError(_("ffmpeg is missing."))
     part = dst + ".part.mp3"
-    af = ["-filter:a", f"atempo={tempo:.3f}"] if abs(tempo - 1.0) > 1e-3 else []
+    chain = _level_filter(ff, src, words) if words else []
+    if abs(tempo - 1.0) > 1e-3:
+        chain.append(f"atempo={tempo:.3f}")
+    af = ["-filter:a", ",".join(chain)] if chain else []
     r = subprocess.run([ff, "-hide_banner", "-loglevel", "error", "-y", "-i", src, *af, "-c:a", "libmp3lame",
                         "-b:a", "192k", "-f", "mp3", part], capture_output=True, text=True, creationflags=NO_WINDOW,
                        env=clean_env())
@@ -1009,13 +1064,26 @@ def set_tempo(cfg, sid, tempo):
     auto = tempo == "auto"
     if auto:
         tempo = _auto_tempo(words)
-    _atempo(raw, voice, tempo)
+    _atempo(raw, voice, tempo, words)
     out = [dict(w, t0=round(w["t0"] / tempo, 3), t1=round(w["t1"] / tempo, 3)) for w in words]
     with open(wpath, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False)
     with open(os.path.join(d, "tempo.json"), "w", encoding="utf-8") as f:
-        json.dump({"tempo": tempo, "auto": auto}, f)
+        json.dump({"tempo": tempo, "auto": auto, "level": LEVEL}, f)
     return tempo
+
+
+def ensure_level(cfg, sid):
+    """Stimme von vor dem Lautstaerke-Ausgleich nachziehen (gleiches Tempo, kein Guthaben, Wortzeiten bleiben)."""
+    try:
+        with open(os.path.join(story_dir(cfg, sid), "tempo.json"), encoding="utf-8") as f:
+            j = json.load(f)
+    except Exception:
+        return False
+    if j.get("level") == LEVEL:
+        return False
+    set_tempo(cfg, sid, "auto" if j.get("auto") else j.get("tempo", 1.0))
+    return True
 
 
 def story_tempo(cfg, sid):

@@ -136,10 +136,13 @@ function castBox() {
   const tempo = Row(t('Speed'), Select(tempos, V.data.tempo || 'auto', v => api('story_tempo', { tempo: v })
     .then(r => { V.data.tempo = r.tempo; V.data.stories = r.stories; paint(); }).catch(e => toast(e.message, 'error')), { style: { maxWidth: '220px' } }),
     { hint: t('Changing the speed costs no credits.') });
+  const caps = Row(t('Captions'), Select([['off', t('Off')], ['on', t('Show')]], V.data.captions ? 'on' : 'off',
+    v => api('story_captions', { on: v === 'on' }).then(r => { V.data.captions = r.captions; paint(); })
+      .catch(e => toast(e.message, 'error')), { style: { maxWidth: '220px' } }));
   return Sec(t('Voices from ElevenLabs'),
     h('p.hint', { style: { marginBottom: '6px' } }, t('The main character is you in every story. Everyone else gets a fitting voice for each story – you can change it in the story.'), ' ',
       t('Voices with ∞ come from ElevenLabs itself and stay available for good.')),
-    cloneHint, row, tempo,
+    cloneHint, row, tempo, caps,
     h('div.hstack', { style: { marginTop: '10px', gap: '8px' } },
       Btn(t('Reload voices'), { sm: true, kind: 'ghost', icon: 'refresh-cw', onclick: () => { V.voices = null; paint(); loadVoices(true); } }),
       disconnectBtn()));

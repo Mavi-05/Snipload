@@ -178,8 +178,13 @@ def missing(cfg, sid):
 
 def cut(cfg, sid, progress=None, cancelled=None, placeholders=False, allow_hw=None):
     """Fertiges Video in den Story-Ordner (Dateiname = Titel). -> Pfad"""
+    try:
+        stories.ensure_level(cfg, sid)             # aeltere Stimme: Lautstaerke der Figuren angleichen
+    except stories.StoryError:
+        pass
     story, d, voice, words, total, tl = _load(cfg, sid)
     prog = progress or (lambda p, l=None: None)
+    caps = bool(cfg.get("story_captions", False))      # Untertitel einbrennen? (aus: der Nutzer macht sie selbst)
     take = take_path(d)
     gone = [] if take else [k + 1 for k, _a, _b in tl if not clip_path(d, k)]
     if gone and not placeholders:
@@ -195,8 +200,9 @@ def cut(cfg, sid, progress=None, cancelled=None, placeholders=False, allow_hw=No
     try:
         prog(0.03, _("Putting the story together …"))
         ass = os.path.join(tmp, "caps.ass")
-        with open(ass, "w", encoding="utf-8") as f:
-            f.write(captions.build_ass(caption_words(words), STYLE, W, H))
+        if caps:
+            with open(ass, "w", encoding="utf-8") as f:
+                f.write(captions.build_ass(caption_words(words), STYLE, W, H))
         args, flt = [], []
         shots = story.get("shots") or []
         if take:
@@ -231,7 +237,8 @@ def cut(cfg, sid, progress=None, cancelled=None, placeholders=False, allow_hw=No
         n = len(tl)
         args += ["-i", voice]
         flt.append("".join(f"[v{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=0[cat]")
-        flt.append(f"[cat]{captions.ffmpeg_filter(ass, captions.fonts_dir_for(STYLE, tmp))}[vout]")
+        flt.append(f"[cat]{captions.ffmpeg_filter(ass, captions.fonts_dir_for(STYLE, tmp))}[vout]" if caps
+                   else "[cat]null[vout]")
         flt.append(f"[{n}:a]apad=pad_dur={TAIL:.2f},atrim=duration={total:.3f},aresample=48000[aout]")
         prog(0.06, _("Rendering the video …"))
         last_err = ""
