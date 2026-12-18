@@ -878,4 +878,5 @@ T = {
     912: 'ElevenLabs crée les sons …',
     913: 'Filigrane',
     914: 'Ton nom, petit et translucide dans la vidéo. Laisse vide pour ne rien afficher.',
+    915: 'Ta clé ElevenLabs n’a pas encore le droit de faire ça ({perm}). Dans ElevenLabs, ouvre « API Keys », modifie ta clé et autorise « Music Generation » et « Sound Effects » – ou crée une nouvelle clé sans restrictions.',
 }

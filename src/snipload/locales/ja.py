@@ -878,4 +878,5 @@ T = {
     912: 'ElevenLabs が効果音を作成中 …',
     913: '透かし',
     914: '動画に小さく半透明で入るあなたの名前。空欄なら表示しません。',
+    915: 'お使いの ElevenLabs キーにはまだこの権限がありません（{perm}）。ElevenLabs の「API Keys」でキーを編集して「Music Generation」と「Sound Effects」を許可するか、制限なしの新しいキーを作成してください。',
 }

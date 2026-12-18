@@ -605,8 +605,12 @@ def _call(method, path, key, body=None, query=None, timeout=180, raw=False):
         if "missing_permissions" in low or "missing the permission" in low:
             # eingeschraenkter Schluessel ohne die noetige Freigabe (ElevenLabs: 401 "missing_permissions")
             m = re.search(r"missing the permission ([a-z_]+)", low)
-            txt = _("Your ElevenLabs key is missing a permission ({perm}). In ElevenLabs, allow “Text to Speech” and “Voices: Write” for the key, or create a new key.")  # noqa: E501
-            raise StoryFatal(txt.format(perm=m.group(1) if m else "?"))
+            perm = m.group(1) if m else "?"
+            if "music" in path or "sound" in path:
+                txt = _("Your ElevenLabs key isn't allowed to do this yet ({perm}). In ElevenLabs open API Keys, edit your key and allow “Music Generation” and “Sound Effects” – or create a new key without restrictions.")  # noqa: E501
+            else:
+                txt = _("Your ElevenLabs key is missing a permission ({perm}). In ElevenLabs, allow “Text to Speech” and “Voices: Write” for the key, or create a new key.")  # noqa: E501
+            raise StoryFatal(txt.format(perm=perm))
         if any(w in low for w in ("free tier", "free users", "free_users", "paid plan", "subscription", "upgrade")) \
                 and "quota" not in low and "credits" not in low:
             raise StoryFatal(_("These voices only work through the API with a paid ElevenLabs plan (Starter is enough)."))

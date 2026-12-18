@@ -915,4 +915,5 @@ T = {
     912: 'ElevenLabs macht die Sounds …',
     913: 'Wasserzeichen',
     914: 'Dein Name, klein und durchscheinend im Video. Leer lassen = keins.',
+    915: 'Dein ElevenLabs-Schlüssel darf das noch nicht ({perm}). Öffne bei ElevenLabs „API Keys“, bearbeite deinen Schlüssel und erlaube „Music Generation“ und „Sound Effects“ – oder erstelle einen neuen Schlüssel ohne Einschränkungen.',
 }

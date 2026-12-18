@@ -878,4 +878,5 @@ T = {
     912: 'ElevenLabs 正在制作音效 …',
     913: '水印',
     914: '视频里小而半透明的你的名字。留空则不显示。',
+    915: '你的 ElevenLabs 密钥还没有这项权限（{perm}）。在 ElevenLabs 打开“API Keys”，编辑密钥并允许“Music Generation”和“Sound Effects”，或者新建一个不受限制的密钥。',
 }

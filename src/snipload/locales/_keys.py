@@ -915,4 +915,5 @@ KEYS = [
     'ElevenLabs is making the sounds …',  # 912
     'Watermark',  # 913
     'Your name, small and see-through in the video. Leave empty for none.',  # 914
+    "Your ElevenLabs key isn't allowed to do this yet ({perm}). In ElevenLabs open API Keys, edit your key and allow “Music Generation” and “Sound Effects” – or create a new key without restrictions.",  # 915
 ]

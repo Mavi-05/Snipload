@@ -878,4 +878,5 @@ T = {
     912: 'ElevenLabs sesleri oluşturuyor …',
     913: 'Filigran',
     914: 'Videoda küçük ve yarı saydam görünen adın. Boş bırakırsan gösterilmez.',
+    915: 'ElevenLabs anahtarının buna henüz izni yok ({perm}). ElevenLabs’te “API Keys” bölümünü aç, anahtarını düzenle ve “Music Generation” ile “Sound Effects” iznini ver – ya da kısıtlamasız yeni bir anahtar oluştur.',
 }

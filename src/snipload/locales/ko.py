@@ -878,4 +878,5 @@ T = {
     912: 'ElevenLabs가 효과음을 만드는 중 …',
     913: '워터마크',
     914: '영상에 작고 반투명하게 들어가는 내 이름. 비워 두면 표시하지 않아요.',
+    915: 'ElevenLabs 키에 아직 이 권한이 없어요({perm}). ElevenLabs의 “API Keys”에서 키를 편집해 “Music Generation”과 “Sound Effects”를 허용하거나, 제한 없는 새 키를 만들어 주세요.',
 }

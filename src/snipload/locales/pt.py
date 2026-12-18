@@ -878,4 +878,5 @@ T = {
     912: 'ElevenLabs está criando os sons …',
     913: 'Marca-d’água',
     914: 'Seu nome, pequeno e translúcido no vídeo. Deixe vazio para não mostrar.',
+    915: 'Sua chave da ElevenLabs ainda não tem permissão para isso ({perm}). Na ElevenLabs, abra “API Keys”, edite sua chave e permita “Music Generation” e “Sound Effects” – ou crie uma chave nova sem restrições.',
 }
