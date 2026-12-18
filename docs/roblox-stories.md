@@ -87,3 +87,42 @@ Titel: kurz, erste Person oder Rätsel, ein Emoji am Ende („He Promised Me Unl
   flüssiges Englisch ohne den Akzent der Aufnahme.
 - **API-Schlüssel**: trägt der Nutzer selbst in Snipload ein (unter Windows verschlüsselt). Eingeschränkter
   Schlüssel braucht „Text to Speech“ und „Voices: Write“; fehlt eine Freigabe, sagt Snipload welche.
+
+## Nachgeholt am 18.12.2026: Bewegung Bild für Bild angesehen (nicht nur Standbilder)
+
+Anlass: Feedback zur ersten fertigen Story (cookie-trap) – „Animationen machen keinen Sinn", Papa zu laut, Mama
+nervig, und es war keine Story von His Story, sondern eine selbst geschriebene. Diesmal im Browser Einzelbilder im
+Abstand von 0,14 s angesehen (His Story „She Had A Plan", Gneef „Snake Tales").
+
+**His Story (Vorbild für Format und Kamera)**
+- Weitwinkel ganz nah am Gesicht (wirkt wie Handkamera/Fischauge), oft von unten oder oben, leicht schräg.
+- Die Kamera steht nie: Reißschwenk von einer Figur zur anderen (0,2–0,3 s, verwischt), Ruck-Zoom raus oder rein
+  auf das betonte Wort (z. B. von ganz nah auf halbnah in 0,6 s bei „How?!"), dazwischen leichtes Wackeln.
+- Alle 1–2 s ein neues Bild; jedes Bild zeigt genau das, was der Satz gerade sagt (Ausweis in der Hand bei
+  „badge", Auto bei „drove past").
+- Schauspiel vor allem im Gesicht (stark überzeichnet), dazu EINE einfache Geste passend zum Wort
+  (Hände an die Brust bei „our savings", Arme auseinander bei „already"). Figuren schauen oft direkt in die Kamera.
+
+**Gneef (Vorbild für Roblox-Umsetzung)**
+- Klassische eckige Figuren mit gemalten Gesichtern; in Nahaufnahmen bewegt sich fast nur das Gesicht
+  (Mund auf/zu im Takt, Ausdruck wechselt hart), der Körper steht.
+- Pro Einstellung EINE klare, schnelle Aktion (Wurf in den Wagen in 0,4 s, Haut fliegt nach oben weg) – keine
+  langen Abläufe, keine „herumfuchtelnden" Arme.
+- Gespräche über die Schulter: Hinterkopf der anderen Figur unscharf im Vordergrund.
+- Jede Szene hat ein eigenes, detailreiches Set und eine klare Lichtstimmung (warm/kalt), harte Schatten.
+
+**Was bei cookie-trap falsch war**
+- Lange ruhige Tele-Einstellungen statt naher Weitwinkel-Bilder mit Kamerabewegung.
+- Arm-Posen als Hauptmittel (und oft im Bild im Weg) statt Gesicht + eine Geste.
+- Bilder zeigten nicht immer das, was gerade gesagt wird.
+
+**Daraus für StoryKit (nächster Umbau)**
+- Kamera-Bausteine: Reißschwenk zwischen Figuren, Ruck-Zoom auf ein Wort, Handkamera-Wackeln, Schräglage;
+  Standard Weitwinkel (FOV 80–90) nah am Gesicht statt FOV 50–60 aus der Distanz.
+- Über-die-Schulter als Standard im Dialog; Figur schaut beim Erzählen in die Kamera.
+- Gesten-Satz klein halten und jede einzeln im Bild prüfen; pro Einstellung höchstens eine Aktion.
+- Nächste Story: eine echte His-Story-Geschichte als Vorlage (gleiche Handlungsschritte, eigene Worte).
+
+## Stimmen und Ton
+- Jede Zeile wird auf dieselbe Lautheit gebracht (ElevenLabs sprach wütende Zeilen ~7 dB lauter).
+- Untertitel brennt Snipload nur noch auf Wunsch ein – er macht sie selbst in Premiere.
