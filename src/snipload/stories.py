@@ -108,6 +108,12 @@ VOICES = {
     "2gPFXx8pN3Avh27Dw5Ma": ("Oxley - Evil Character", False, "man, ominous villain"),
     "flHkNRp1BlvT73UL6gyz": ("Jessica Anne Bogart - Character and Animation", False, "woman, calm villain"),
 }
+# Wem eine Bibliotheksstimme gehoert (fuer /v1/voices/add/{owner}/{voice_id}). Die "The ..."-Stimmen sind von
+# ElevenLabs selbst und haben alle denselben Besitzer (steht in den "Open in App"-Links ihrer Bibliotheksseiten:
+# elevenlabs.io/app/voice-lab/share/<owner>/<voice_id>). Fuer alle anderen wird der Besitzer gesucht.
+EL_OWNER = "779d91788b0d9e364d32e0a0e4273ec722b92887fa710d82f50b2d034a9fb97b"
+OWNERS = {vid: EL_OWNER for vid, (name, _inf, _d) in VOICES.items() if name.startswith("The ")}
+
 # Hauptfigur, solange es keinen eigenen Klon gibt: jung, hell, energisch - "dass die Kinder zuhoeren wollen, aber auch
 # Erwachsene". Lawrence (Infinity) klang ihm "wie ein alter Opa mit Halsschmerzen", Arthur nicht kindgerecht genug
 MAIN_PICKS = ["9XfYMbJVZqPHaQtYnTAO", "TtRFBnwQdH1k01vR0hMz", "yl2ZDV1MzN4HbQJbMihG", "x8xv0H8Ako6Iw3cKXLoC",
@@ -482,7 +488,9 @@ def _call(method, path, key, body=None, query=None, timeout=180):
         "xi-api-key": key, "Content-Type": "application/json", "Accept": "application/json",
         "User-Agent": "Snipload"})
     t0 = time.time()
-    what = f"{method} {path}" + (f" model={body.get('model_id')} chars={sum(len(i.get('text', '')) for i in body.get('inputs') or [])}"
+    nchars = (sum(len(i.get("text", "")) for i in body.get("inputs") or []) + len(body.get("text") or "")
+              if isinstance(body, dict) else 0)
+    what = f"{method} {path}" + (f" model={body.get('model_id')} chars={nchars}"
                                   if isinstance(body, dict) and body.get("model_id") else "")
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -591,10 +599,12 @@ def library_info(key, ids):
         e = VOICES.get(vid)
         if not e or vid in _lib:
             continue
-        for q in (e[0], e[0].split(" - ")[0]):
+        for q in (e[0], e[0].split(" - ")[0], vid):
+            query = {"search": urllib.parse.quote(q), "page_size": 50}
+            if OWNERS.get(vid):
+                query["owner_id"] = OWNERS[vid]
             try:
-                res = _call("GET", "/v1/shared-voices", key, query={"search": urllib.parse.quote(q), "page_size": 50},
-                            timeout=30)
+                res = _call("GET", "/v1/shared-voices", key, query=query, timeout=30)
             except StoryFatal:
                 raise
             except StoryError:
@@ -673,16 +683,38 @@ def add_to_account(key, vid):
     e = VOICES.get(vid)
     if not e:
         return False
-    info = library_info(key, {vid}).get(vid) or {}
-    if not info.get("owner"):
+    owner = OWNERS.get(vid) or (library_info(key, {vid}).get(vid) or {}).get("owner")
+    if not owner:
         return False
     try:
-        _call("POST", f"/v1/voices/add/{info['owner']}/{vid}", key, {"new_name": e[0]}, timeout=30)
+        _call("POST", f"/v1/voices/add/{owner}/{vid}", key, {"new_name": e[0]}, timeout=30)
         return True
     except StoryFatal:
         raise
     except StoryError:
         return False
+
+
+def ensure_voices(key, ids, progress=None):
+    """Bibliotheksstimmen aus meiner Sammlung, die noch nicht im Konto sind, vorher hinzufuegen - sonst antwortet
+    ElevenLabs mit "voice not found". -> Liste der hinzugefuegten"""
+    try:
+        have = {v["id"] for v in voices(key)}
+    except StoryFatal:
+        raise
+    except StoryError:
+        return []
+    added = []
+    for vid in sorted(set(ids)):
+        if vid in have or vid not in VOICES or VOICES[vid][1]:      # schon da / nicht von mir / Infinity
+            continue
+        if progress:
+            progress(0.03, _("ElevenLabs is speaking …"))
+        if add_to_account(key, vid):
+            added.append(vid)
+    if added:
+        _log("ins Konto geholt: " + ", ".join(VOICES[v][0] for v in added))
+    return added
 
 
 def _chunks(inputs):
@@ -869,9 +901,9 @@ def _speak(inputs, key, tmp, progress, cancelled):
         return (*_by_dialogue(inputs, key, tmp, progress, cancelled), "dialogue")
     except StoryFatal:
         raise
-    except StoryError:
-        if cancelled and cancelled():
-            raise
+    except StoryError as e:
+        if cancelled and cancelled() or _not_found(e):
+            raise                                   # fehlende Stimme: erst holen (make_voice), nicht anders weiter
         return (*_by_lines(inputs, key, tmp, progress, cancelled), "lines")
 
 
@@ -886,6 +918,7 @@ def make_voice(cfg, sid, key, cast, progress=None, cancelled=None, tempo=None):
         if not vid:
             raise StoryError(_("Pick a voice for every role first."))
         inputs.append({"text": text, "voice_id": vid, "line": i})
+    ensure_voices(key, [it["voice_id"] for it in inputs], progress)
     tmp = tempfile.mkdtemp(prefix="snip_story_")
     try:
         try:

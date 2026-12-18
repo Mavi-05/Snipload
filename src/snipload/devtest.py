@@ -552,6 +552,8 @@ def run(out_path):
         seen_models = []
 
         def fake(method, path, key, body=None, query=None, timeout=180):
+            if method == "GET":                     # Stimmen im Konto (vor dem Sprechen geprueft)
+                return {"voices": [], "has_more": False}
             seen_models.append(body.get("model_id"))
             if body.get("model_id") == "eleven_v4" and no_v4[0]:
                 raise stories.StoryError("ElevenLabs 400: model_not_found: The model eleven_v4 does not exist")
@@ -716,6 +718,57 @@ def run(out_path):
             util.config_dir = real
         return "unbekannte Einstellungen bleiben, Schluessel mit Ersatzdatei, Trennen loescht ihn"
     step("Einstellungen: alles bleibt nach Neustart", einstellungen_bleiben)
+
+    def story_stimmen_holen():
+        # Bibliotheksstimmen, die noch nicht im Konto sind, werden VOR dem Sprechen geholt (ElevenLabs findet sie
+        # sonst nicht: "A voice with voice_id ... was not found") - die "The ..."-Stimmen ueber ihren bekannten Besitzer
+        import base64 as b64
+        from . import stories
+        konto = {"own_clone"}
+        added = []
+
+        def fake(method, path, key, body=None, query=None, timeout=180):
+            if path == "/v2/voices":
+                return {"voices": [{"voice_id": v, "name": v, "category": "cloned" if v == "own_clone" else "professional",
+                                    "is_owner": v == "own_clone"} for v in sorted(konto)], "has_more": False}
+            if path.startswith("/v1/voices/add/"):
+                owner, vid = path.split("/")[-2:]
+                added.append((owner, vid))
+                konto.add(vid)
+                return {"voice_id": vid}
+            if path == "/v1/shared-voices":
+                return {"voices": []}
+            if path == "/v1/text-to-dialogue/with-timestamps":
+                for it in body["inputs"]:
+                    if it["voice_id"] not in konto:
+                        raise stories.StoryError(f"ElevenLabs 404: A voice with voice_id '{it['voice_id']}' was not found.")
+                txt = "".join(it["text"] for it in body["inputs"])
+                return {"audio_base64": b64.b64encode(b"\xff\xfb\x90\x00" * 64).decode(),
+                        "alignment": {"characters": list(txt), "character_start_times_seconds": [i * 0.04 for i in range(len(txt))],
+                                      "character_end_times_seconds": [(i + 1) * 0.04 for i in range(len(txt))]}}
+            raise RuntimeError("unerwartet: " + path)
+        real, real_speak = stories._call, stories._speak
+        stories._call = fake
+        try:
+            st = stories.get("cookie-trap")
+            cast = stories.cast_for({"story_cast": {"narrator": "own_clone"}}, st)
+            stories.ensure_voices("KEY", cast.values())
+            want = {(stories.EL_OWNER, v) for c, v in cast.items() if c != "narrator"}
+            if set(added) != want:
+                raise RuntimeError(f"geholt: {added}, erwartet {want}")
+            # ein Dialog mit allen Stimmen geht jetzt durch
+            res, _m = stories._dialogue([{"text": "Hi.", "voice_id": v} for v in cast.values()], "KEY")
+            if not res.get("audio_base64"):
+                raise RuntimeError("Dialog")
+            # "Stimme nicht gefunden" darf nicht in den Zeile-fuer-Zeile-Ersatz laufen
+            err = stories.StoryError("ElevenLabs 404: A voice with voice_id 'x' was not found.")
+            if not stories._not_found(err):
+                raise RuntimeError("nicht gefunden nicht erkannt")
+        finally:
+            stories._call, stories._speak = real, real_speak
+            stories._dialog_ok = None
+        return f"{len(added)} Bibliotheksstimmen vorher ins Konto geholt (Besitzer ElevenLabs), Dialog geht"
+    step("Roblox-Stories: Bibliotheksstimmen vorher holen", story_stimmen_holen)
 
     def story_schnitt():
         # Roblox-Story fertig schneiden: Szenen (hier Testbilder, quer wie aus Roblox) im Takt der Stimme,
