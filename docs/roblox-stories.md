@@ -160,33 +160,83 @@ auch), Untertitel sind wieder an (Montserrat, weicher Schatten), kleines wandern
 Wortzeiten (Tempo, Pausen, neue Stimme), zieht der Schnitt die vorhandene Roblox-Aufnahme mit
 (clips/take_words.json = Zeiten, zu denen gedreht wurde) - neu drehen muss man nur, wenn sich das Bild aendern soll.
 
+## Bauplan (Auswertung vom 19.12.2026 - VOR JEDER STORY LESEN)
 
-## So ist eine Story gebaut (aus den meistgesehenen His-Story-Videos, 19.12.2026)
+Anlass: Der Nutzer war zu Recht sauer, weil die erste Fassung dieses Abschnitts aus vier Videos geraten war.
+Diese Fassung stuetzt sich auf: 624 Shorts von His Story (Titel + Aufrufe), 52 davon mit vollem Wortlaut (Untertitel,
+u. a. die 40 meistgesehenen der letzten 624), 11 davon Satz fuer Satz gelesen, Bildreihen im 0,25-s-Raster aus vier
+Videos von His Story und aus dem meistgesehenen Roblox-Video von Gneef (36 Mio.). Die erste Fassung lag in zwei
+Punkten falsch (siehe "Was ich falsch hatte").
 
-Der Nutzer will eigene Geschichten: Aufhaenger und Machart duerfen vom Vorbild kommen, die Handlung nicht ("nicht 1:1").
-Ausgewertet: die 60 meistgesehenen Shorts (Titel, Aufrufe) und der Wortlaut von vier davon (Untertitel), darunter die
-Nummer 1 (86 Mio.) und eine reine Rache-Komoedie unter Kindern. Was sie gemeinsam haben:
+### Zahlen (52 Videos)
+| | Vorbild | unser 2. Video | shock-tower neu |
+|---|---|---|---|
+| Laenge | Mittel 115 s (82-163) | 87 s | ~103 s |
+| Tempo | 3,95 Woerter/s, fast immer 3,9-4,0 | 3,5 | Ziel 3,95 (TARGET_WPS) |
+| Woerter | ~450 | ~300 | 401 |
+| Woerter je Satz | 11,5 (Saetze mit but/so/and verkettet) | - | 10,3 |
+| erster Satz | ~19 Woerter | - | 27 |
+| letzter Satz | ~12 Woerter, 18 von 52 hoechstens 8 | - | 12 |
+| Zeitspruenge ("next day", "later") | 1,3 je Story | 2 | 0 |
+| Zeugen (Klasse, Menge, Handys) | 37 von 52 | nein | ja |
+| Bildwechsel | alle ~1-2,5 s, Aktion bis ~6 s am Stueck | ~3,2 s | 55 Einstellungen, ~1,9 s |
 
-1. **Der erste Satz ist schon die ganze Lage** - mitten in der Handlung, mit Ungerechtigkeit und einer offenen Frage
-   ("... weil ihre Lehrerin nicht weiss, welche Farbe Blut hat", "... aber ich hatte eine zweite Hose drunter, weil
-   ich wusste, dass dieser Tag kommt"). Keine Vorrede, kein "Ich bin so geboren".
-2. **Ein Gegner mit Namen und Macht**, der noch nie verloren hat (Lehrerin seit 22 Jahren, der Schul-Prankster).
-3. **Drei Runden, jede groesser**: Der Gegner legt nach, der Held dreht es um. Einsatz und Publikum wachsen
-   (Flur -> Toilette -> Aula mit 1.200 Schuelern). Oft laeuft eine Frist.
-4. **Zahlen und Einzelheiten** statt Allgemeinem: 28 Kinder, elf Versuche, 1.200 Schueler, das Buch ist von 1998.
-5. **Viel woertliche Rede**, kurz. Nach jeder Runde eine Drohung des Gegners ("This isn't over") und ein knapper
-   Spruch des Helden. Zeugen reagieren (Handys raus, die Halle tobt).
-6. **Die Abrechnung spiegelt den Anfang**: Der Gegner faellt auf sein eigenes Mittel herein, vor dem groessten Publikum.
-7. **Schluss: ein kurzer Satz**, der den Anfang aufgreift ("Truce?", "... or is it just a Mrs. Miller truth?").
-8. **Dichte**: 3,9-4,2 Woerter je Sekunde, jeder Satz ein neues Bild, kein erklaerender Satz. Laenge 100-180 s.
-9. **Was am besten laeuft** (Aufrufe): Ungerechtigkeit gegen Kinder/Schwaechere, die sich umdreht; Schule und Familie;
-   ein Geheimnis ("Don't go in there"); ruehrend geht genauso gut wie lustig (Platz 1 ist ein ruehrendes).
+Aufrufe (624 Videos): Median 1,6 Mio., 69 ueber 5 Mio., 16 ueber 10 Mio. Familie (Papa, Mama, Oma, Bruder, Sohn) ist
+das staerkste Feld: 21 der 69 Videos ueber 5 Mio. Danach Geheimnis/"das ist nicht mein ...", Schule/Lehrer, Essen.
 
-Jede neue Story wird gegen diese neun Punkte geprueft, bevor die Stimme gemacht wird.
+### Text
+1. **Einstieg: "I was [etwas Normales], when [das Problem]."** 40 von 52 beginnen so oder mit "My X did Y" - mitten
+   in der Szene, Ich-Form, Vergangenheit, ein Satz mit ~19 Woertern. KEINE Vorrede, KEIN Vorgriff, KEINE Rueckblende.
+2. **Eine Szene, ein Ort, Echtzeit.** Die meistgesehenen spielen an einem Ort ohne Zeitsprung (Etagenbett,
+   Haibecken, Turnhalle, Wasserrutsche). Die Story ist EINE Lage, die immer schlimmer wird.
+3. **Der Motor: "X passiert, so I ..., but ...".** Fast jeder Satz ist eine sichtbare Handlung und haengt mit
+   but / so / that's when am vorigen. Etwa 4 Saetze je Story beginnen damit, viel mehr haben es in der Mitte.
+4. **Einsatz ausgesprochen als "because if":** Koerpergefuehl + Grund + Folge ("mein Magen sackte ab, weil wenn das
+   Glas bricht, ..."). 2-3 mal je Story, jedes Mal steht mehr auf dem Spiel.
+5. **Der Gegner hoert nicht zu und macht es schlimmer** (Lehrerin, Coach, Bully, Aushilfslehrer). Der Held hat recht,
+   keiner glaubt ihm. Der Gegner hat einen Namen und einen Spitznamen fuer den Helden ("Einstein", "nerd", "bud").
+6. **Der Held gewinnt durch eine IDEE, nicht durch eine Gabe.** Bei ~65 % kommt "da fiel mir ein / da sah ich":
+   Physik, Schwindel, Quittungen sammeln. Eine Faehigkeit allein (kein Schmerz, Profi-Spieler) traegt nicht.
+7. **Spruch pflanzen, Spruch zurueckgeben.** Der Gegner sagt frueh einen Satz, der Held sagt ihn am Ende gegen ihn
+   (seine Regel, sein Lieblingswort). Das ist das haeufigste Ende der Top-Videos.
+8. **Der Gegner endet sichtbar laecherlich festgesetzt** (klebt an der Scheibe, liegt auf dem Ruecken, sitzt im
+   Kinderbecken). Die Zeugen lachen erst ueber den Helden, dann jubeln sie ihm zu.
+9. **Viel woertliche Rede, kurz** (im Schnitt 9 Anfuehrungszeichen), erste Rede nach ~24 % des Textes oder sofort.
+   Genaue Dinge statt allgemeiner: Markenchips, Klemmbrett, gepolsterte Stange, 150-Pfund-Schild.
+10. **Schluss:** ein Satz, Rueckgriff auf den Anfang oder den gepflanzten Spruch. Keine Moral.
 
-### Ideen fuer naechste Stories (eigene Handlung, gleiche Machart)
-- *The lunch thief didn't know my mom is a chili farmer* - der Pausenbrot-Dieb, drei Runden, jede schaerfer.
-- *My teacher said I cheated, so I took the test again. In front of the whole school.*
-- *The babysitter didn't know our house has cameras* - Geheimnis, Frist bis die Eltern heimkommen.
-- *He bet his whole allowance I couldn't hold my breath* - Wette unter Kindern, der Held hat einen Grund, den keiner kennt.
-- *Grandpa let me win at chess for ten years. On his last day he didn't.* - ruehrend.
+### Bild (His Story: 3D-Figuren; Gneef: Roblox - fuer uns massgeblich)
+1. **Erstes Bild = Totale.** Ort, Held, Gegner und der wichtige Gegenstand sind schon zu sehen, langsame Fahrt ran.
+2. **Das Bild zeigt, was gerade gesagt wird.** Faellt ein Ding oder eine Person im Satz, ist sie in dem Moment gross
+   im Bild ("my teacher" -> Lehrerin, "clipboard" -> Klemmbrett, "the crack" -> der Riss). Neuer Satzteil = neues Bild.
+3. **Bildwechsel alle 1-2,5 s.** Im Haibecken-Video ~14 Bilder in den ersten 12 s. Nur der Hoehepunkt laeuft am Stueck
+   (Rutsche ~6 s), dann mit mitfahrender Kamera.
+4. **Abstand (unser Hauptfehler):** Standard ist AB KNIE oder GANZE FIGUR, Figur mittig. Bei Gneef sieht man fast
+   immer den ganzen Koerper, in Totalen fuellt eine Figur nur 20-35 % der Bildhoehe. Gesicht gross nur fuer den einen
+   Gefuehls-Satz, als langsame Fahrt. Gegner von unten.
+5. **Gegenstaende gross, lesbar, von der Seite.** Die Hand und das Ding sind zusammen im Bild, nichts verdeckt die
+   Aktion. Chipstuete, Schild, Schubkarre fuellen ein Viertel des Bildes; Zahlen/Schilder sind lesbar.
+6. **Die Kamera steht nie still:** langsame Fahrt ran oder Schwenk; zwischen zwei Figuren Reissschwenk mit
+   Bewegungsunschaerfe statt hartem Schnitt.
+7. **Ein Ort = eine kraeftige Farbe**, hell, aufgeraeumt (Aquarium tuerkis, Rutsche orange, Gneef: Wiese/Himmel).
+8. **Roblox-Animation ist einfach, aber eindeutig** (Gneef): laufen, springen, stehen, zeigen; Gesichter wechseln
+   (Mund auf, wuetend); eine Idee je Bild. Lieber 50 klare einfache Bilder als 20 aufwendige unklare.
+9. **Untertitel:** 1-2 Woerter, klein, weiss mit dunklem Rand, bei ~70 % der Hoehe.
+
+### Was ich falsch hatte (erste Fassung, aus 4 Videos)
+- "Drei Runden ueber mehrere Tage" - stimmt nur fuer wenige; die Regel ist EINE durchgehende Szene.
+- "Erster Satz fasst die ganze Lage zusammen" - nein, er beginnt mitten in einer Handlung ("I was ... when").
+- Abgehackte Kurzsaetze ("Eight. Nine. Ten.") sind meine Gewohnheit, nicht sein Stil: er verkettet.
+- Vorgriff/Rueckblende ("It started an hour earlier") kommt bei ihm nicht vor.
+
+### Pruefliste vor "Make the voice"
+Einstieg "I was ... when"? Ein Ort, keine Zeitspruenge? Gegner mit Namen und Spruch? Mindestens zwei "because if"?
+Idee des Helden bei ~65 %? Spruch kommt zurueck? Gegner am Ende festgesetzt, Zeugen jubeln? 100-120 s, ~10 Woerter
+je Satz? Je ~2 s eine Einstellung, und jede zeigt das gerade Gesagte? Erstes Bild Totale?
+
+### Ideen fuer naechste Stories (eigene Handlung; je EINE Szene, Familie/Schule bevorzugt)
+- *My dad didn't know the fishing rod was glued to the boat* - Angelwette mit dem angeberischen Onkel, alles am Steg.
+- *The lunch lady said no seconds* - Mensa, die Kelle, die ganze Schlange schaut zu.
+- *My brother bet his room I couldn't beat grandma at arm wrestling* - Wohnzimmer, Oma hat ein Geheimnis.
+- *The lifeguard blew his whistle at the wrong kid* - Freibad, Sprungturm, sein eigenes Regel-Schild.
+- *Grandpa let me win at chess for ten years. On his last day he didn't.* - ruehrend, ein Tisch, eine Partie.

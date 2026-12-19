@@ -120,7 +120,7 @@ MAIN_PICKS = ["9XfYMbJVZqPHaQtYnTAO", "TtRFBnwQdH1k01vR0hMz", "yl2ZDV1MzN4HbQJbM
               "hxPRa8HUuKYsm1kiWDEi", "UGTtbzgh3HObxRjWaSpr", "7QN34D2r3hCNwbOYIeK0", "AaOhDHYJ1XLZk74lXhdE"]
 TEMPOS = (1.0, 1.05, 1.1, 1.15, 1.2, 1.25)
 TEMPO_DEFAULT = "auto"                  # so schnell, dass es wie bei den grossen Story-Kanaelen klingt
-TARGET_WPS = 3.85                       # Woerter je Sekunde (die grossen Story-Shorts: 3,7-4,0)
+TARGET_WPS = 3.95                       # Woerter je Sekunde (52 Story-Shorts gemessen: im Mittel 3,95)
 GAP_WORD = 0.09                         # so viel Pause bleibt hoechstens: zwischen zwei Woertern,
 GAP_COMMA = 0.12                        # ... nach einem Komma,
 GAP_SENTENCE = 0.16                     # ... nach einem Satz oder vor dem naechsten Sprecher (Vorbilder: nie ueber 0,3 s)
@@ -132,94 +132,144 @@ TEMPO_MAX = 1.25                        # schneller klingt es gepresst
 # Einstellungen: was die Kamera in Roblox zeigt, ab welcher Zeile (Kuerzel siehe roblox_shots.lua).
 STORIES = [
     {
-        # ~90 s. Eigene Geschichte zum Aufhaenger "I can't feel pain" (Wunsch 19.12.: Aufhaenger und Machart duerfen
-        # vom Vorbild kommen, die Handlung nicht). Gebaut nach docs/roblox-stories.md "So ist eine Story gebaut":
-        # erster Satz mitten in der Handlung, drei Runden mit steigendem Einsatz, viel woertliche Rede, Zahlen,
-        # der Gegner faellt auf sein eigenes Geraet herein, kurzer Schlusssatz. Ein Schauplatz bei Nacht: Rummel.
+        # ~103 s. Eigene Geschichte zum Aufhaenger "I can't feel pain" (Wunsch 19.12.: Aufhaenger und Machart duerfen
+        # vom Vorbild kommen, die Handlung nicht). Gebaut nach docs/roblox-stories.md "Bauplan" (52 Vorbilder ausgewertet):
+        # EINE durchgehende Szene an EINEM Ort, Einstieg "I was ... when ...", Saetze mit but/so verkettet, der Einsatz
+        # als "because if", der Held gewinnt durch eine Idee (Haendedruck), der Spruch des Gegners kommt am Ende zurueck.
+        # Bild: 55 Einstellungen (~1,9 s), jede zeigt genau das, was gerade gesagt wird.
         "id": "shock-tower",
         "title": "The carnival scammer didn't know I can't feel pain ⚡",
         "set": "fair",
         "music": [(0, "carnival")],
         "sfx": [
-                (0, 3, "click", -8), (0, 8, "buzz", -9), (0, 23, "zap", -8), (1, 8, "fair", -13),
-                (1, 21, "zap", -10), (2, 0, "ding", -12), (3, 2, "zap", -8), (3, 13, "zap", -9),
-                (3, 16, "zap", -9), (3, 22, "coin", -10), (5, 19, "click", -8), (6, 6, "coin", -8),
-                (6, 8, "buzz", -9), (7, 1, "click", -7), (7, 3, "zap", -9), (7, 10, "ding", -9),
-                (10, 1, "click", -8), (10, 7, "zap", -6), (10, 10, "buzz", -8), (10, 15, "crowd", -11),
-                (10, 20, "pop", -12), (10, 25, "ding", -8), (13, 1, "click", -7), (13, 11, "buzz", -7),
-                (13, 18, "zap", -8), (13, 21, "crowd", -9), (13, 31, "ding", -6), (15, 9, "buzz", -7),
-                (16, 0, "zap", -4), (17, 1, "whoosh", -7), (17, 6, "crash", -5), (17, 19, "powerdown", -5),
-                (18, 10, "cheer", -9), (20, 13, "ding", -11)],
+                (0, 4, "fair", -13), (0, 16, "coin", -9), (0, 17, "zap", -7), (0, 23, "laugh", -11),
+                (1, 13, "ding", -12), (2, 15, "sad", -12), (3, 5, "whoosh", -12), (3, 17, "click", -7),
+                (4, 16, "ding", -11), (5, 2, "coin", -7), (5, 10, "buzz", -10), (7, 1, "click", -7),
+                (7, 5, "zap", -7), (7, 20, "ding", -9), (9, 3, "crowd", -10), (10, 11, "click", -8),
+                (11, 1, "buzz", -8), (11, 12, "sizzle", -9), (11, 33, "zap", -8), (12, 8, "ding", -12),
+                (12, 17, "coin", -10), (13, 7, "whoosh", -11), (15, 1, "zap", -5), (15, 15, "buzz", -6),
+                (16, 0, "zap", -4), (17, 1, "boing", -9), (17, 8, "ding", -8), (17, 18, "buzz", -8),
+                (20, 0, "crowd", -10), (21, 3, "crowd", -9), (21, 14, "whoosh", -6), (21, 19, "crash", -5),
+                (21, 23, "boing", -10), (22, 4, "cheer", -9), (22, 10, "coin", -9), (23, 0, "ding", -9),
+                (24, 11, "pop", -11)],
         "cast": {
-            # der Budenbesitzer: laut, schmierig, am Ende ganz klein (die Stimme, die dem Nutzer als Nachbar gefiel)
-            "carnie": ("Carnival guy", "Runs the rigged Shock Tower booth and laughs at kids who lose",
+            # der Budenbesitzer "Big Rick": laut, schmierig, am Ende ganz klein (die Stimme, die dem Nutzer als Nachbar gefiel)
+            "carnie": ("Carnival guy", "Big Rick - runs the rigged Shock Tower booth and laughs at kids who lose",
                        ["IRHApOXLvnW57QJPQH2P", "2gPFXx8pN3Avh27Dw5Ma", "XkkF7TkvFkoWRi38zCO3"]),
             "sister": ("Little sister", "Mia, about 7 - loses all her savings at the booth",
                        ["pPdl9cQBQq4p6mRkZy2Z", "dOfsIKyQVSTh6mnol7Yv", "g7LVvkPWALzPxOQbF6OE"]),
         },
         "lines": [
-            # Aufhaenger mitten in der Handlung (Vorgriff auf Runde 3) + die eine Sache, die der Gegner nicht weiss
-            ("narrator", "The carnival guy cranked his shock machine to full power, with my hands still on the "
-                          "handles. He didn't know I can't feel pain."),
-            ("narrator", "It started an hour earlier. My little sister Mia had saved all summer for one thing. "
-                          "The giant teddy at the Shock Tower."),
-            ("carnie", "[shouting] Hold the handles for ten seconds, win the bear! Easy money, kid!"),
-            ("narrator", "Mia grabbed on. One second later, she yelped and let go. She tried again. And again. "
-                          "Eleven times. Until her whole piggy bank was gone."),
-            ("carnie", "[laughs] Thanks for the donation, sweetheart. Next!"),
-            # Wendung: es ist Betrug
-            ("narrator", "Mia was crying. And that's when I saw his boot. Every time a kid got close to ten, "
-                          "he pressed a hidden pedal under the counter. Nobody had ever won that bear."),
+            # Einstieg mitten in der Szene: "I was ... when ..." (so beginnen 40 von 52 ausgewerteten Vorbildern)
+            ("narrator", "I was at the fair with my little sister when the carnival guy took her last dollar, "
+                          "zapped her off his machine, and laughed in her face."),
+            # sein Spruch wird gepflanzt und kommt am Ende zurueck
+            ("carnie", "[laughs] Ten seconds on the handles wins the bear, sweetheart, and you lasted one. "
+                        "Easy money!"),
+            ("narrator", "Mia had saved all summer for that giant teddy, and now her piggy bank was empty and "
+                          "she was crying into my shirt."),
+            # Wendung 1: es ist Betrug
+            ("narrator", "That's when I saw his boot, because every time a kid got close to ten, Big Rick "
+                          "stomped a hidden pedal under the counter, and nobody had ever won that bear."),
+            # der Aufhaenger des Nutzers ("I can't feel pain"), aber als Trumpf in der Szene, nicht als Vorrede
+            ("narrator", "My fists shook, but there was one thing Rick didn't know about me. I can't feel "
+                          "pain."),
+            ("narrator", "So I slapped my last dollar on the counter and grabbed both handles."),
+            ("carnie", "Another one! Hold on tight, tough guy."),
             # Runde 1
-            ("narrator", "So I put down my last dollar and grabbed the handles."),
-            ("narrator", "He stomped the pedal. I didn't even blink. Eight. Nine. Ten."),
-            ("narrator", "[bored] Is it on?"),
-            # Runde 2: Einsatz verdoppelt, Zuschauer kommen
-            ("carnie", "[angry] That... doesn't count! Machine's broken! Double or nothing. Thirty seconds. "
-                        "And I'm turning it up."),
-            ("narrator", "He cranked the dial into the red. Sparks flew. My hair stood straight up. A crowd "
-                          "started to form. I ordered a cotton candy. Twenty-nine. Thirty."),
-            ("narrator", "[casual] Can I have the bear now?"),
-            # Runde 3: alles oder nichts, der ganze Rummel schaut zu
-            ("carnie", "[panicking] No! One more! One minute, full power! You win, you take every prize on "
-                        "this wall!"),
-            ("narrator", "He turned the dial as far as it would go. The lights of the entire fair started to "
-                          "flicker. Two hundred people counted out loud. I finished my cotton candy. "
-                          "Fifty-nine. Sixty."),
-            ("carnie", "[shouting] Impossible! It's broken! Let me see that!"),
-            # Abrechnung: sein eigenes Geraet
-            ("narrator", "He shoved me aside and grabbed the handles himself. On full power."),
+            ("narrator", "He stomped the pedal and sparks jumped across my knuckles, but I just yawned while "
+                          "the timer counted eight, nine, ten."),
+            ("narrator", "[bored] Is it plugged in?"),
+            ("narrator", "The whole line burst out laughing, and Rick's face went red."),
+            # Runde 2: Einsatz steigt, Zuschauer lachen ueber ihn
+            ("carnie", "[angry] The machine's broken, that doesn't count! Double or nothing, thirty seconds, "
+                        "full power!"),
+            # Einsatz als "because if": ohne Schmerz heisst nicht ohne Schaden - der Held muss sich etwas einfallen lassen
+            ("narrator", "He cranked the dial into the red, and that's when I smelled smoke. My stomach "
+                          "dropped, because not feeling pain doesn't mean you can't get cooked. If I held on, "
+                          "my hands would fry, but if I let go, Mia's money was gone for good."),
+            ("narrator", "So I looked for a way out, and there it was. Rick was leaning on his metal cash box "
+                          "with one hand, grinning at me."),
+            # die Idee: Haendedruck - der Strom geht durch ihn in den Gegner
+            ("narrator", "I let go of one handle and held out my free hand. Deal. Shake on it?"),
+            ("carnie", "[laughs] Easy money, kid."),
+            ("narrator", "He grabbed my hand, and every volt in that machine went straight through me and into "
+                          "him."),
             ("carnie", "[screams] AAAAH!"),
-            ("narrator", "He flew backwards into his own prize wall. Teddies rained down on him. And every "
-                          "light at the fair went out."),
-            ("narrator", "When the lights came back on, two hundred people were cheering. Mia got her money "
-                          "back. And we needed a shopping cart for the prizes."),
-            ("sister", "[happy] You're the best brother ever! Wait. Why is your hair still standing up?"),
-            # Schlusssatz greift den Aufhaenger auf
-            ("narrator", "I couldn't feel a thing. But that night, Mom checked me for burns. Twice."),
+            # der Gegner haengt an seinem eigenen Geraet fest
+            ("narrator", "His hair shot straight up and his gold tooth lit up like a light bulb, but he "
+                          "couldn't let go, because his own machine wouldn't let him."),
+            ("carnie", "[screaming] Turn it off! Turn it off!"),
+            ("narrator", "[casual] I can't, my hand's full. Mia, how long was it again?"),
+            # seine eigene Regel (zehn Sekunden) wird gegen ihn gezaehlt
+            ("sister", "[happy] Ten seconds! One! Two! Three!"),
+            ("narrator", "Two hundred people counted with her, and at ten I let go and Rick flew backwards "
+                          "into his own prize wall while teddies rained down on him."),
+            ("narrator", "I put the giant bear in Mia's arms, took her dollars back out of the cash box, and "
+                          "leaned over the counter."),
+            # sein Spruch kommt zurueck
+            ("narrator", "[smug] Easy money."),
+            # Schlusssatz loest "get cooked" auf
+            ("narrator", "I didn't feel a thing, but Mom still checked my hands twice."),
         ],
+        # Kuerzel: wide = alle ganz im Bild (Figur <= 35 % der Bildhoehe), full = ganze Figur, knee = ab Knie (Standard),
+        # low = von unten (Gegner), insert = Gegenstand gross und von der Seite, face = langsame Fahrt aufs Gesicht (selten).
         "shots": [
-            {"line": 0, "shot": "booth_hook", "do": "kid holds two sparking handles, bored, hair on end; the carnie yanks the dial to the limit, sweating (flash-forward)"},
-            {"line": 1, "shot": "fair_wide", "do": "the fair at night, lights everywhere; Mia stares up at the giant teddy on the Shock Tower booth"},
-            {"line": 2, "shot": "carnie_close", "do": "carnie leans over the counter, waving kids in"},
-            {"line": 3, "shot": "booth_mia", "do": "Mia grabs the handles, zap, lets go - again and again, coins slide over the counter"},
-            {"line": 4, "shot": "carnie_close", "do": "carnie sweeps her coins into his box, laughing"},
-            {"line": 5, "shot": "insert_pedal", "do": "Mia cries; under the counter his boot presses a hidden pedal"},
-            {"line": 6, "shot": "insert_coin", "do": "kid slaps a dollar on the counter and grabs both handles"},
-            {"line": 7, "shot": "booth_kid", "do": "carnie stomps the pedal, sparks - the kid does not move; the timer counts 8, 9, 10"},
-            {"line": 8, "shot": "kid_close", "do": "kid, bored, looks at the carnie"},
-            {"line": 9, "shot": "carnie_close", "do": "carnie, red in the face, points at the machine"},
-            {"line": 10, "shot": "booth_kid", "do": "dial into the red, sparks, kid's hair stands up, people gather, he takes a cotton candy with one hand"},
-            {"line": 11, "shot": "kid_close", "do": "kid chewing cotton candy"},
-            {"line": 12, "shot": "carnie_close", "do": "carnie panics, slams his hand on the prize wall"},
-            {"line": 13, "shot": "crowd", "do": "dial at the limit, fair lights flicker, a big crowd counts along; the kid finishes his cotton candy"},
-            {"line": 14, "shot": "carnie_close", "do": "carnie loses it, pushes the kid aside"},
-            {"line": 15, "shot": "booth_carnie", "do": "carnie grabs both handles"},
-            {"line": 16, "shot": "carnie_zap", "do": "carnie lights up, hair on end, screaming"},
-            {"line": 17, "shot": "prize_wall", "do": "he flies back into the prize wall, teddies rain down, all lights go out"},
-            {"line": 18, "shot": "fair_wide", "do": "lights back on: crowd cheers, Mia hugs the giant teddy next to a shopping cart full of prizes"},
-            {"line": 19, "shot": "sister_close", "do": "Mia beams, then points at his hair"},
-            {"line": 20, "shot": "kid_close", "do": "kid shrugs, hair still standing up; mom's flashlight clicks on"},
+            {"line": 0, "shot": "wide_booth", "do": "ESTABLISH: whole Shock Tower booth at night, bulbs on, giant teddy on top, Mia at the handles, hero next to her, Rick behind the counter. Slow push-in."},
+            {"line": 0, "at": 0.48, "shot": "insert_coin", "do": "Rick's hand sweeps Mia's dollar off the counter into the metal cash box"},
+            {"line": 0, "at": 0.63, "shot": "full_mia", "do": "Mia full body at the handles: blue flash, she jumps back, hair on end"},
+            {"line": 0, "at": 0.85, "shot": "low_rick", "do": "Rick from below, leaning over the counter, laughing, gold tooth"},
+            {"line": 1, "shot": "knee_rick", "do": "Rick knees-up behind the counter, points up at the bear, then holds up one finger"},
+            {"line": 1, "at": 0.73, "shot": "insert_cashbox", "do": "he pats the metal cash box"},
+            {"line": 2, "shot": "insert_teddy", "do": "the giant teddy on the prize wall, big in frame"},
+            {"line": 2, "at": 0.43, "shot": "insert_piggy", "do": "Mia holds her piggy bank upside down, nothing falls out"},
+            {"line": 2, "at": 0.83, "shot": "knee_kids", "do": "Mia hugs the hero, face in his shirt; he looks over her head at the booth"},
+            {"line": 3, "shot": "insert_pedal", "do": "under the counter: Rick's boot next to a pedal with a cable"},
+            {"line": 3, "at": 0.23, "shot": "full_kid2", "do": "another kid at the handles, timer on the machine shows 8"},
+            {"line": 3, "at": 0.55, "shot": "insert_pedal", "do": "the boot stomps the pedal, sparks"},
+            {"line": 3, "at": 0.81, "shot": "insert_teddy", "do": "the teddy with a dusty sign: NEVER WON"},
+            {"line": 4, "shot": "knee_hero", "do": "hero knees-up, fists clenched"},
+            {"line": 4, "at": 0.76, "shot": "face_hero", "do": "slow push-in on his face, small grin"},
+            {"line": 5, "shot": "insert_coin", "do": "his hand slaps a dollar on the counter"},
+            {"line": 5, "at": 0.77, "shot": "full_hero", "do": "hero full body from the side, both hands on the two handles, machine and dial visible"},
+            {"line": 6, "shot": "knee_rick", "do": "Rick rubs his hands"},
+            {"line": 7, "shot": "insert_pedal", "do": "boot stomps the pedal"},
+            {"line": 7, "at": 0.24, "shot": "insert_hands", "do": "close on the handles: sparks jump across his knuckles"},
+            {"line": 7, "at": 0.48, "shot": "knee_hero", "do": "hero yawns, one eye on the timer"},
+            {"line": 7, "at": 0.86, "shot": "insert_timer", "do": "timer on the machine: 8, 9, 10, bell"},
+            {"line": 8, "shot": "knee_hero", "do": "hero looks at Rick, bored"},
+            {"line": 9, "shot": "wide_line", "do": "the line of kids behind him laughs and points"},
+            {"line": 9, "at": 0.64, "shot": "low_rick", "do": "Rick turns red"},
+            {"line": 10, "shot": "knee_rick", "do": "Rick slams the counter, points at the machine"},
+            {"line": 10, "at": 0.69, "shot": "insert_dial", "do": "his hand on the big dial"},
+            {"line": 11, "shot": "insert_dial", "do": "the dial goes into the red zone"},
+            {"line": 11, "at": 0.18, "shot": "insert_hands", "do": "smoke rises from the handles around his hands"},
+            {"line": 11, "at": 0.29, "shot": "face_hero", "do": "push-in: his eyes go wide"},
+            {"line": 11, "at": 0.58, "shot": "insert_hands", "do": "the handles glow"},
+            {"line": 11, "at": 0.76, "shot": "knee_kids", "do": "Mia behind him, holding the empty piggy bank, watching"},
+            {"line": 12, "shot": "knee_hero", "do": "hero looks left and right"},
+            {"line": 12, "at": 0.44, "shot": "knee_rick", "do": "Rick leans with one hand on the metal cash box, grinning"},
+            {"line": 12, "at": 0.64, "shot": "insert_cashbox", "do": "his hand flat on the metal cash box"},
+            {"line": 13, "shot": "full_hero", "do": "hero lets go of ONE handle, holds out his free hand across the counter"},
+            {"line": 13, "at": 0.75, "shot": "insert_hand", "do": "his open hand held out over the counter, steady"},
+            {"line": 14, "shot": "low_rick", "do": "Rick laughs"},
+            {"line": 15, "shot": "insert_shake", "do": "the two hands meet and shake, right in the middle of the frame"},
+            {"line": 15, "at": 0.29, "shot": "wide_booth", "do": "whole booth: lightning runs from the machine through the hero's arms into Rick"},
+            {"line": 15, "at": 0.88, "shot": "full_rick", "do": "Rick lights up, shaking, screaming"},
+            {"line": 17, "shot": "knee_rick", "do": "his hair shoots up"},
+            {"line": 17, "at": 0.22, "shot": "face_rick", "do": "his gold tooth glows like a bulb"},
+            {"line": 17, "at": 0.56, "shot": "insert_shake", "do": "his hand cannot open, the hero holds on calmly"},
+            {"line": 18, "shot": "full_rick", "do": "Rick shaking, begging"},
+            {"line": 19, "shot": "knee_hero", "do": "hero shrugs, looks back at Mia"},
+            {"line": 20, "shot": "knee_mia", "do": "Mia counts on her fingers, beaming"},
+            {"line": 21, "shot": "wide_crowd", "do": "a big crowd behind them counts along, arms in the air"},
+            {"line": 21, "at": 0.26, "shot": "insert_shake", "do": "the hero opens his hand"},
+            {"line": 21, "at": 0.48, "shot": "wide_booth", "do": "Rick flies back into the prize wall, the wall comes down"},
+            {"line": 21, "at": 0.81, "shot": "full_rick", "do": "teddies rain on Rick, only his boots stick out"},
+            {"line": 22, "shot": "knee_kids", "do": "hero puts the giant bear in Mia's arms, it is bigger than her"},
+            {"line": 22, "at": 0.36, "shot": "insert_cashbox", "do": "he takes her dollars out of the cash box"},
+            {"line": 22, "at": 0.82, "shot": "low_hero", "do": "hero leans over the counter, looks down at Rick under the teddies, small smile, says it"},
+            {"line": 24, "shot": "wide_booth", "do": "the two walk away with the bear, crowd cheering; cut: a flashlight on his open hands at home"},
         ],
     },
     {
