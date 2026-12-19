@@ -1135,7 +1135,7 @@ class Backend:
                                           cancelled=lambda: t.cancelled)
             except stories.StoryError as e:
                 raise RuntimeError(str(e))
-        return {"task": self.task("story_music", run, _("ElevenLabs is composing …"))}
+        return self.task("story_music", run, _("ElevenLabs is composing …"))
 
     def api_story_captions(self, on):
         """Untertitel ins fertige Video einbrennen (aus = der Nutzer macht sie selbst im Schnittprogramm)."""
@@ -1280,7 +1280,7 @@ class Backend:
                                           cancelled=lambda: t.cancelled, tempo=self._story_tempo())
             except stories.StoryError as e:
                 raise RuntimeError(str(e))
-        return {"task": self.task("story_voice", run, _("ElevenLabs is speaking …"))}
+        return self.task("story_voice", run, _("ElevenLabs is speaking …"))
 
     def api_story_cut(self, id):
         """Fertiges Video: Roblox-Szenen im Takt der Stimme, Untertitel Wort fuer Wort -> Task."""
@@ -1299,7 +1299,7 @@ class Backend:
             except storycut.CutError as e:
                 raise RuntimeError(str(e))
             return {"path": out}
-        return {"task": self.task("story_cut", run, _("Putting the story together …"))}
+        return self.task("story_cut", run, _("Putting the story together …"))
 
     def api_story_open(self, id=None):
         d = stories.story_dir(self.cfg, id, make=True) if id else stories.base_dir(self.cfg)

@@ -794,6 +794,7 @@ local function setVisible(obj, on)
 	for _, d in ipairs(obj:GetDescendants()) do
 		if d:IsA("BasePart") or d:IsA("Decal") or d:IsA("Texture") then table.insert(parts, d) end
 		if d:IsA("SurfaceGui") then d.Enabled = on end
+		if d:IsA("Light") then d.Enabled = on end              -- Lampen in Requisiten gehen mit an und aus
 	end
 	for _, p in ipairs(parts) do
 		if p.Name ~= "Hinge" then
