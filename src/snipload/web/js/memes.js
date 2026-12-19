@@ -549,7 +549,8 @@ function showResult(res) {
     h('div.sg-info',
       h('div.vcard-meta', [h('span', done ? done.name : res.name), h('span', clock(res.duration)),
         canFinish ? null : h('span', t('no text – add title and watermark yourself'))]),
-      list),
+      list,
+      parts.some(p => (p.skip || 0) > 0.05) ? h('div.mm-parts-one', t('The meme starts {n} s later – no facecam can watch that long without looping.', { n: Math.round(Math.max(...parts.map(p => p.skip || 0))) })) : null),
     finishRow,
   ], foot: [
     Btn(t('Show in folder'), { kind: 'ghost', icon: 'folder-open', onclick: () => reveal(cur) }),

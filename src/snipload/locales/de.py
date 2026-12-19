@@ -916,4 +916,5 @@ T = {
     913: 'Wasserzeichen',
     914: 'Dein Name, klein und durchscheinend im Video. Leer lassen = keins.',
     915: 'Dein ElevenLabs-Schlüssel darf das noch nicht ({perm}). Öffne bei ElevenLabs „API Keys“, bearbeite deinen Schlüssel und erlaube „Music Generation“ und „Sound Effects“ – oder erstelle einen neuen Schlüssel ohne Einschränkungen.',
+    916: 'Das Meme fängt {n} s später an – keine Facecam kann so lange zuschauen, ohne zu loopen.',
 }

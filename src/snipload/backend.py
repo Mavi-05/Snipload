@@ -1729,7 +1729,7 @@ class Backend:
                     "plain_name": plain, "ids": [it["id"] for _c, it in items],
                     "parts": [{"id": s["meme"]["id"], "label": s["meme"]["label"], "cut": s["meme"]["cut"],
                                "how": s["meme"]["how"], "reaction": s["react"]["name"], "seconds": s["d"],
-                               "filler": s["filler"]} for s in segs]}
+                               "filler": s["filler"], "skip": s.get("skip") or 0.0} for s in segs]}
         return self.task("meme_render", work, _("Cutting the video …"))
 
     def _fake_reactions(self):

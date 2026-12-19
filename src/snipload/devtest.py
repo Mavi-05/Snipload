@@ -23,6 +23,11 @@ FACECAM_TEST = ("color=c=0x406080:s=640x360:r=60:d={d}[bg];color=c=0xE0C090:s=90
 
 
 # ... und eine ruhige Facecam fuer die Fake-Reaction: sitzt still (nur Bildrauschen), bei 4,6-5,9 s die "Reaktion"
+FACECAM_SCHRECK = ("color=c=0x406080:s=640x360:r=60:d={d}[bg];color=c=0xE0C090:s=90x90:r=60:d={d}[b1];"
+                   "color=c=0x202020:s=50x50:r=60:d={d}[b2];"
+                   "[bg][b1]overlay=x='260+70*if(gte(t,{s}),min(1,(t-{s})/0.3),0)':"
+                   "y='140-60*if(gte(t,{s}),min(1,(t-{s})/0.3),0)':eval=frame[v1];"
+                   "[v1][b2]overlay=x=120:y=60,noise=alls=14:allf=t[out0]")
 FACECAM_RUHIG = ("color=c=0x406080:s=640x360:r=60:d={d}[bg];color=c=0xE0C090:s=90x90:r=60:d={d}[b1];"
                  "color=c=0x202020:s=50x50:r=60:d={d}[b2];"
                  "[bg][b1]overlay=x='260+70*if(between(t,4.6,5.0),(t-4.6)/0.4,if(between(t,5.0,5.5),1,"
@@ -264,19 +269,19 @@ def run(out_path):
         if not os.path.isfile(meme):
             raise RuntimeError("TikTok fehlt")
         mo = jumpscare.moment(meme, 6.3)
-        # Reaktionen zum Testen: Testbild mit Ton, "Schrei" (lauter Ton) bei 7,9 s bzw. 3,0 s
+        # Reaktionen zum Testen: ruhige "Facecam" (steht still, zuckt beim Schrei), Schrei bei 14,9 s bzw. 3,0 s
         reacts = []
-        for k, (dur, scream) in enumerate([(9.4, 7.9), (4.6, 3.0)]):
+        for k, (dur, scream) in enumerate([(16.4, 14.9), (4.6, 3.0)]):
             p = os.path.join(work, f"reaktion {k}.mp4")
             r = subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
-                                f"testsrc2=s=1280x720:r=60:d={dur}", "-f", "lavfi", "-i",
+                                FACECAM_SCHRECK.format(d=dur, s=scream), "-f", "lavfi", "-i",
                                 f"sine=f=330:d={dur},volume='if(gte(t,{scream}),1,0.05)':eval=frame",
                                 "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", p],
                                capture_output=True, creationflags=NO_WINDOW, env=clean_env())
             if r.returncode != 0:
                 raise RuntimeError(r.stderr.decode("utf-8", "replace")[-300:])
-            it = {"id": f"r{k}", "path": p, "name": f"R{k}", "dur": dur, "w": 1280, "h": 720, "stars": 3}
-            ab = 4.0 if k == 0 else 0.0                       # die erste muss warten (ruhiges Stueck vor und zurueck)
+            it = {"id": f"r{k}", "path": p, "name": f"R{k}", "dur": dur, "w": 640, "h": 360, "stars": 3}
+            ab = 10.0 if k == 0 else 0.0                      # die erste muss warten (ruhiges Stueck, einmal hin und zurueck)
             reacts.append(jumpscare._reaction(it, {"schrei": scream, "ton_ab": scream - 0.05, "ab": ab,
                                                    "ende": dur - 0.05, "ruhig": [ab, scream - 0.5]}))
         reacts[1]["clown_ton"] = True                     # die zweite "hoert man den Clown" - nicht unter Spinnen
@@ -291,6 +296,23 @@ def run(out_path):
         p = finish.probe(out)
         if (p["w"], p["h"]) != (1080, 1920) or abs((p["duration"] or 0) - res["duration"]) > 0.25:
             raise RuntimeError(f"falsches Ergebnis: {p}")
+        # Vorgabe 19.12.2026: nie eine Dauerschleife - hoechstens ein-, zweimal, kein schnelles Hin und Her
+        from . import zuschauen
+        for s in segs:
+            if s.get("cam_plan") and zuschauen.zu_oft(s["cam_plan"]["parts"]):
+                raise RuntimeError(f"Facecam loopt: {zuschauen.schleife(s['cam_plan']['parts'])}")
+        if zuschauen._pp_runs(5.0, 16.0, lambda u: 1.0, __import__("random").Random(1)) is not None:
+            raise RuntimeError("mehr als zwei Schleifen erlaubt")
+        if not zuschauen.zu_oft([(0, 1.0), (1.0, 0), (0, 1.0), (1.0, 0)]) or zuschauen.zu_oft([(0, 5), (5, 0), (0, 4)]):
+            raise RuntimeError("Schleifen-Pruefung")
+        # ein viel zu langes Meme: es faengt spaeter an, statt dass die Facecam dauernd loopt
+        lang, _n = jumpscare.plan([{"path": meme, "cut": mo["cut"] + 20.0, "clown": True}], reacts)
+        l2 = jumpscare._seg(lang[0]["meme"], reacts[0], lang[0]["need"])
+        try:
+            jumpscare._cam_track(ffmpeg, l2, work, "lang")
+            raise RuntimeError("langes Warten wurde nicht abgelehnt")
+        except jumpscare.Dauerschleife:
+            pass
         return (f"Jumpscare bei {mo['cut']} s ({mo['how']}), {p['w']}x{p['h']} {p['duration']:.2f} s mit "
                 f"{res['encoder']}, Warten {max(s['filler'] for s in segs):.1f} s")
     step("Fertiges Jumpscare-Video schneiden", jumpscare_render)

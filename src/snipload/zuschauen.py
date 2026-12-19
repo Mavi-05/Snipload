@@ -60,7 +60,12 @@ COPY_MOT = 2.0        # ... und es muss sich darin etwas bewegen (sonst ist es n
 BIG = 3.0             # Bewegung (ueber 5 Bilder gemittelt) ab so viel mal normal = deutliche Kopfbewegung
 JITTER = 0.25         # kleine Zufallsunterschiede bei der Auswahl - sonst entsteht beim Wiederverwenden ein Muster
 PP_MINRUN = 3.5       # Vor-und-Zurueck (nur ruhiges Material): so lange laeuft er mindestens in eine Richtung (s)
-PP_MIN_PATH = 3.0     # ... und so lang muss der ruhige Weg sein - sonst faellt das Umdrehen auf
+PP_MIN_PATH = 4.0     # ... und so lang muss der ruhige Weg sein - sonst faellt das Umdrehen auf
+PP_MAX_PASSES = 3     # der ruhige Weg laeuft HOECHSTENS so oft (hin, zurueck, hin = er "loopt" zweimal). Vorgabe vom
+                      # 19.12.2026: "vielleicht 1-2 Mal ... so soll es nicht ewig loopen" - reicht das nicht, wird diese
+                      # Facecam fuer den Clip nicht genommen
+MAX_SHOW = 3          # kein Moment der Aufnahme ist oefter als so oft zu sehen (egal wie der Plan entstand)
+LOOP_WINDOW = 5.0     # ... und nie dreimal innerhalb so weniger Sekunden (das waere ein schnelles Hin und Her)
 PP_REUSE_W = 0.35     # so viel zaehlt eine Sekunde, die rueckwaerts/nochmal laeuft (ruhig, ohne Ruck - sieht man kaum)
 PP_TURN_GAP = 1.2     # so weit (s) weg von einem Uebergang im Weg wird umgedreht
 PP_PASS_W = 1.2       # je Durchgang ueber den ruhigen Weg (ab dem zweiten): ein kurzer Weg zehnmal faellt eher auf als ein
@@ -68,11 +73,54 @@ PP_PASS_W = 1.2       # je Durchgang ueber den ruhigen Weg (ab dem zweiten): ein
 CACHE_VER = 4
 
 
+def _pp_zu_kurz(Lp, need):
+    """Taugt ein ruhiger Weg von Lp Sekunden nicht, um `need` Sekunden vor und zurueck zu laufen? Ein kurzer Weg darf
+    hoechstens einmal umdrehen (hin und zurueck) - mehrfach hin und her geht nur auf einem langen (ab PP_MIN_PATH),
+    und nie oefter als PP_MAX_PASSES Mal."""
+    if Lp < 0.5:
+        return True
+    if need > PP_MAX_PASSES * Lp + 1e-6:
+        return True
+    return Lp < PP_MIN_PATH and need > 2.0 * Lp + 1e-6
+
+
 def pp_passes(total, path_len):
     """Strafe fuer Vor und Zurueck: wie oft der ruhige Weg (path_len s) fuer total s durchlaufen wird, ab dem zweiten Mal"""
     if not path_len or path_len <= 0:
         return 0.0
     return PP_PASS_W * max(0.0, total / path_len - 2.0)
+
+
+def schleife(parts, step=0.1):
+    """Wie oft sieht man dieselbe Stelle der Aufnahme? parts: [(a, b), ...] in Sekunden der Datei (b < a: rueckwaerts),
+    in der Reihenfolge, in der sie im Video laufen. -> {"max": so oft kommt die haeufigste Stelle, "schnell": True, wenn
+    eine Stelle dreimal innerhalb von LOOP_WINDOW Sekunden kommt (schnelles Hin und Her), "doppelt": Sekunden, die nicht
+    zum ersten Mal laufen}"""
+    seen, t, again = {}, 0.0, 0.0
+    for a, b in parts or []:
+        lo, hi = min(a, b), max(a, b)
+        # jedes 0,1-s-Kaestchen der Aufnahme, dessen Mitte in diesem Teil liegt, zaehlt genau einmal
+        k0, k1 = int(np.ceil(lo / step - 0.5)), int(np.ceil(hi / step - 0.5))
+        for key in range(k0, k1):
+            mid = (key + 0.5) * step
+            lst = seen.setdefault(key, [])
+            if lst:
+                again += step
+            lst.append(t + (mid - a if b >= a else a - mid))
+        t += hi - lo
+    mx, fast = 0, False
+    for lst in seen.values():
+        mx = max(mx, len(lst))
+        for i in range(len(lst) - 2):
+            if lst[i + 2] - lst[i] < LOOP_WINDOW:
+                fast = True
+    return {"max": mx, "schnell": fast, "doppelt": round(again, 2)}
+
+
+def zu_oft(parts):
+    """True: dieser Plan wuerde sichtbar loopen (Vorgabe: hoechstens ein-, zweimal, nie ein schnelles Hin und Her)."""
+    m = schleife(parts)
+    return m["max"] > MAX_SHOW or m["schnell"]
 
 
 class TexturError(Exception):
@@ -952,9 +1000,11 @@ def _pp_runs(Lp, need, calm, rnd, start_dir=1):
     """Vor und zurueck ueber einen ruhigen Weg der Laenge Lp (Sekunden), zusammen `need` Sekunden: jede Richtung
     mindestens PP_MINRUN, umgedreht wird an Stellen, an denen er sich gerade am wenigsten bewegt, nie zweimal an fast
     derselben Stelle (kein festes Muster). calm(u) -> Bewegung an der Stelle u. -> [(von, bis), ...] in Weg-Sekunden"""
+    if need > PP_MAX_PASSES * Lp + 1e-6:
+        return None                                          # das waere mehr als zweimal loopen
     runs, pos, dirn, total = [], (0.0 if start_dir > 0 else Lp), start_dir, 0.0
     turns = []
-    minrun = min(PP_MINRUN, Lp * 0.45)
+    minrun = min(PP_MINRUN, Lp)                              # kurzer Weg: nur an den Enden umdrehen
     for _guard in range(400):
         rest = need - total
         if rest <= 1e-6:
@@ -982,6 +1032,17 @@ def _pp_runs(Lp, need, calm, rnd, start_dir=1):
         turns.append(t)
         total += abs(t - pos)
         pos, dirn = t, -dirn
+    if len(runs) > PP_MAX_PASSES:
+        # zu viele Wenden: stattdessen jedes Mal ganz bis zum Ende laufen (das sind die wenigsten Durchgaenge)
+        runs, pos, dirn, total = [], (0.0 if start_dir > 0 else Lp), start_dir, 0.0
+        while need - total > 1e-6:
+            room = (Lp - pos) if dirn > 0 else pos
+            step = min(room, need - total)
+            runs.append((pos, pos + dirn * step))
+            total += step
+            pos, dirn = pos + dirn * step, -dirn
+        if len(runs) > PP_MAX_PASSES:
+            return None
     return runs
 
 
@@ -1026,7 +1087,7 @@ def _plan_pp(T, S, first, d, seed):
     path_i, pj = _calm_path(T, a, b, int(round(d * A_FPS)))
     path = [(T.time(i), T.time(j)) for i, j in path_i]
     Lp = sum(y - x for x, y in path)
-    if Lp < PP_MIN_PATH or Lp <= 0:
+    if _pp_zu_kurz(Lp, d):
         return None
     sm = S.get("sm")
     U = [0.0]
@@ -1046,6 +1107,8 @@ def _plan_pp(T, S, first, d, seed):
         return 1.0
     rnd = random.Random(f"{seed}|pp")
     runs = _pp_runs(Lp, d, calm, rnd)
+    if runs is None:
+        return None
     parts, jumps, xf = _pp_parts(path, pj, runs)
     total = sum(abs(y - x) for x, y in parts)
     res = {"parts": parts, "jumps": [j for j in jumps], "xf": xf, "missing": round(max(0.0, d - total), 2),
@@ -1071,7 +1134,7 @@ def _plan_pp_end(T, S, x, need_s, seed, block=None):
         pj.pop(0)
     path = [(T.time(a), T.time(b)) for a, b in pre]
     Lp = sum(y - x0 for x0, y in path)
-    if Lp < PP_MIN_PATH:
+    if _pp_zu_kurz(Lp, need_s):
         return None
     sm = S.get("sm")
     U = [0.0]
@@ -1090,6 +1153,8 @@ def _plan_pp_end(T, S, x, need_s, seed, block=None):
         return 1.0
     rnd = random.Random(f"{seed}|ppe")
     runs = _pp_runs(Lp, need_s, calm, rnd, start_dir=-1)       # rueckwaerts in der Zeit gebaut ...
+    if runs is None:
+        return None
     runs = [(b, a) for a, b in runs[::-1]]                    # ... und umgedreht: der letzte Lauf kommt bei x an
     parts, jumps, xf = _pp_parts(path, pj[:-1], runs)
     jumps.append(pj[-1])                                      # dann ins Echte
@@ -1114,7 +1179,9 @@ def plan_warten(ff, r, real_from, real_to, lead_end, need, cam_vf, pool, seed=No
     if lead_end > real_from:
         rf0 = min(lead_end, max(real_from, sauber_bis(S, real_from, lead_end)))
     T = _textur(dict(r, einsatz=lead_end), Z, Zm, S, pool, real_from, real_to, None, None, seed) if pool else None
-    cands = [rf0] + [lead_end + 0.35 - k for k in (4.0, 2.5) if lead_end + 0.35 - k > rf0 + 0.4]
+    # das Echte darf spaeter anfangen (bis REAL_LEAD + 0,2 s vor der Reaktion): dann bleibt davor mehr ruhiges Material,
+    # und der Weg dorthin laeuft ohne Sprung ins Echte hinein - so reicht ein laengeres Stueck fuer ein, zwei Durchgaenge
+    cands = [rf0] + [lead_end + 0.35 - k for k in (4.0, 2.5, REAL_LEAD + 0.2) if lead_end + 0.35 - k > rf0 + 0.4]
     best = None
     for rf in cands:
         need_rf = need + (rf - real_from)
@@ -1260,7 +1327,7 @@ def _plan_pp_post(T, S, x, need_s, seed, pos=0.0, blocks=(), flex=0):
         pj.pop()
     path = [(T.time(a), T.time(b)) for a, b in path_i]
     Lp = sum(y - x0 for x0, y in path)
-    if Lp < min(need_s, PP_MIN_PATH) - 1e-6:
+    if Lp < need_s - 1e-6 and _pp_zu_kurz(Lp, need_s):
         return None
     sm = S.get("sm")
     U = [0.0]
@@ -1279,6 +1346,8 @@ def _plan_pp_post(T, S, x, need_s, seed, pos=0.0, blocks=(), flex=0):
         return 1.0
     rnd = random.Random(f"{seed}|ppn")
     runs = _pp_runs(Lp, need_s, calm, rnd, start_dir=1)
+    if runs is None:
+        return None
     parts, jumps, xf = _pp_parts(path, pj, runs)
     total = sum(abs(y - x0) for x0, y in parts)
     res = {"parts": parts, "jumps": [j0] + jumps, "xf": _xf([j0]) + xf,

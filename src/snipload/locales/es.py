@@ -879,4 +879,5 @@ T = {
     913: 'Marca de agua',
     914: 'Tu nombre, pequeño y translúcido en el vídeo. Déjalo vacío para no ponerlo.',
     915: 'Tu clave de ElevenLabs aún no tiene permiso para esto ({perm}). En ElevenLabs abre «API Keys», edita tu clave y permite «Music Generation» y «Sound Effects», o crea una clave nueva sin restricciones.',
+    916: 'El meme empieza {n} s más tarde: ninguna facecam puede mirar tanto tiempo sin repetirse.',
 }

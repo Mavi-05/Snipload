@@ -10,15 +10,15 @@
 Reaktionen kommen aus der Facecam-Sammlung (facefind): Clips mit
   "jumpscare": {"schrei": 7.92, "ton_ab": 7.74, "zucken": 8.15, "ab": 0.0, "ende": 9.37, "ruhig": [0.1, 7.0]}
 (Sekunden im Clip): Schrei-Einsatz, ab wann sein Ton laeuft, Zucken, erster brauchbarer Moment, Ende, ruhiger Teil.
-Reicht der Vorlauf eines Clips fuer ein langes Meme nicht, wartet er im ruhigen Stueck ab "ab": das laeuft vor und
-zurueck, aber nicht stur hin und her, sondern mit wechselnden Laengen und kurzen Haltepunkten an den Wenden - so faellt
-das Loopen nicht auf ("so unauffaellig wie moeglich").
+Reicht der Vorlauf eines Clips fuer ein langes Meme nicht, wartet er im ruhigen Stueck (zuschauen.plan_warten).
+Vorgabe vom 19.12.2026: das darf hoechstens ein-, zweimal loopen und nie schnell hin und her gehen - reicht das ruhige
+Stueck einer Facecam dafuer nicht (z. B. weil er gleich redet), wird sie fuer dieses Meme NICHT genommen, sondern die
+naechste; passt keine, gibt es eine klare Meldung statt eines Videos mit Dauerschleife.
 "clown_ton": true = im Ton der Reaktion hoert man den Clown aus dem Stream - die kommt nur unter Clown-Memes
 (meme "clown": true), unter Spinnen & Co. nimmt der Plan eine Reaktion ohne Clown-Ton.
 """
 import base64
 import os
-import random
 import shutil
 import subprocess
 import tempfile
@@ -432,14 +432,15 @@ def plan(memes_in, reacts, pick=None, start=0):
     rank = {x["id"]: i for i, x in enumerate(order)}
     chosen = next((x for x in reacts if x["id"] == pick), None) if pick else None
     needs = [max(0.6, float(m["cut"]) - SCREAM_BEFORE_CUT) for m in memes_in]   # Schrei der Reaktion im Abschnitt
-    assign, used = {}, set()
+    assign, used, alts = {}, set(), {}
     for i in sorted(range(len(memes_in)), key=lambda k: -needs[k]):              # die laengsten Memes zuerst
-        if chosen:
-            assign[i] = chosen
-            continue
         pool = order
         if memes_in[i].get("clown") is False:                     # Spinne & Co.: kein Clown im Ton der Reaktion
             pool = [x for x in order if not x.get("clown_ton")] or order
+        if chosen:
+            assign[i] = chosen
+            alts[i] = [x for x in pool if x["id"] != chosen["id"]]
+            continue
 
         def cost(x, need=needs[i]):
             fill = max(0.0, need - x["lead"])
@@ -452,15 +453,24 @@ def plan(memes_in, reacts, pick=None, start=0):
         r = min(pool, key=cost)
         used.add(r["id"])
         assign[i] = r
+        alts[i] = sorted((x for x in pool if x["id"] != r["id"]), key=cost)
     segs = []
     for i, m in enumerate(memes_in):
-        r, s_out = assign[i], needs[i]
-        d = s_out + (r["ende"] - r["schrei"])
-        fs = r["schrei"] - s_out                                  # Clip-Zeit am Abschnittsanfang
-        segs.append({"meme": m, "react": r, "d": round(d, 3), "scream_at": round(s_out, 3),
-                     "switch_at": round(s_out - (r["schrei"] - r["ton_ab"]), 3),
-                     "fc_from": round(max(fs, r["ab"]), 3), "filler": round(max(0.0, r["ab"] - fs), 3)})
+        s = _seg(m, assign[i], needs[i])
+        # Ausweich-Reaktionen (die guenstigsten zuerst): reicht das ruhige Stueck der ersten nicht ohne Dauerschleife,
+        # nimmt render() die naechste - auch wenn du eine ausgesucht hast (lieber eine andere als ein Loop)
+        s["alts"] = alts[i] if i in alts else [x for x in order if x["id"] != assign[i]["id"]]
+        segs.append(s)
     return segs, (start + 1) % n
+
+
+def _seg(m, r, s_out):
+    """Abschnitt fuer ein Meme mit einer Reaktion: Schrei der Reaktion bei s_out Sekunden."""
+    d = s_out + (r["ende"] - r["schrei"])
+    fs = r["schrei"] - s_out                                      # Clip-Zeit am Abschnittsanfang
+    return {"meme": m, "react": r, "need": s_out, "d": round(d, 3), "scream_at": round(s_out, 3),
+            "switch_at": round(s_out - (r["schrei"] - r["ton_ab"]), 3),
+            "fc_from": round(max(fs, r["ab"]), 3), "filler": round(max(0.0, r["ab"] - fs), 3)}
 
 
 # ------------------------------------------------------------------ Bild-Bausteine
@@ -504,74 +514,12 @@ def _ff(ff, args, timeout=600):
     return r
 
 
-WALK_MAX = 2.5        # so viel vom ruhigen Stueck nimmt das Warten hoechstens (der Rest liegt meist weit weg)
-WALK_MIN_RUN = 0.35   # so lange laeuft er mindestens in eine Richtung
-WALK_HOLD = 2         # Bilder Stillstand an einer Wende (wirkt wie ein natuerliches Innehalten)
+LEAD_MIN = 6.0        # so viel Aufbau vor dem Schreck muss mindestens bleiben, wenn ein Meme spaeter anfaengt (s)
+LEAD_STEP = 1.0       # in solchen Schritten wird der Aufbau gekuerzt, bis eine Facecam ohne Dauerschleife reicht
 
 
-def _walk(n_frames, n_src, seed):
-    """Bildfolge (Indizes 0..n_src-1) fuer n_frames Bilder Warten, die mit ..., 2, 1 endet - danach laeuft der Clip ab
-    Bild 0 vorwaerts weiter. Vor und zurueck mit wechselnden Laengen und kurzen Haltepunkten statt fester Schleife."""
-    rnd = random.Random(seed)
-    if n_src < 3:
-        return [0] * n_frames
-    out, cur, step, run = [0] * WALK_HOLD, 1, 1, 0   # rueckwaerts gebaut: Halt bei Bild 0, dann weg - am Ende umgedreht
-    min_run = max(2, int(WALK_MIN_RUN * FPS))
-    while len(out) < n_frames:
-        out.append(cur)
-        run += 1
-        nxt = cur + step
-        at_edge = nxt < 0 or nxt >= n_src
-        # Wende: am Rand immer, sonst mit wachsender Wahrscheinlichkeit, je laenger er schon in eine Richtung laeuft
-        turn = at_edge or (run >= min_run and rnd.random() < 0.012 * (run - min_run + 1))
-        if turn:
-            for _ in range(WALK_HOLD):
-                if len(out) < n_frames:
-                    out.append(cur)
-            step, run = -step, 0
-            nxt = cur + step
-            if nxt < 0 or nxt >= n_src:
-                nxt = cur
-        cur = nxt
-    return out[:n_frames][::-1]
-
-
-def _filler(ff, r, need, tmp, tag):
-    """need Sekunden vor dem Clip-Start r["ab"]: er wartet im ruhigen Stueck ab ab (vor und zurueck mit wechselnden
-    Laengen und kurzen Haltepunkten) und kommt genau bei ab an - dann laeuft der Clip vorwaerts weiter."""
-    a = r["ab"]
-    L = max(0.5, min(r["calm_end"] - a, WALK_MAX))
-    vf = ",".join(_cam_filter(r["w"], r["h"]) + [f"fps={FPS}", "setsar=1", "format=yuv420p"])
-    src = os.path.join(tmp, f"{tag}_calm.mkv")
-    _ff(ff, ["-ss", f"{a:.3f}", "-t", f"{L:.3f}", "-i", r["path"], "-an", "-vf", vf, *INTER, src])
-    n_frames = max(1, int(round(need * FPS)))
-    # das ruhige Stueck als Bilder (in Haeppchen gepackt, damit es nicht zu viel Speicher braucht)
-    r_dec = subprocess.run([ff, "-hide_banner", "-v", "error", "-i", src, "-f", "rawvideo", "-pix_fmt", "yuv420p", "-"],
-                           capture_output=True, creationflags=NO_WINDOW, env=clean_env(), timeout=300)
-    fsize = W * CAM_H * 3 // 2
-    raw = r_dec.stdout
-    n_src = len(raw) // fsize
-    if r_dec.returncode != 0 or n_src < 1:
-        raise JumpscareError("ruhiges Stueck nicht lesbar")
-    seed = int(round(need * 1000)) * 31 + sum(ord(c) for c in str(r.get("id")))
-    seq = _walk(n_frames, n_src, seed)
-    out = os.path.join(tmp, f"{tag}_filler.mkv")
-    proc = subprocess.Popen([ff, "-hide_banner", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "yuv420p",
-                             "-s", f"{W}x{CAM_H}", "-r", str(FPS), "-i", "-", "-an", *INTER, out],
-                            stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW, env=clean_env())
-    try:
-        mv = memoryview(raw)
-        for k in seq:
-            proc.stdin.write(mv[k * fsize:(k + 1) * fsize])
-    finally:
-        try:
-            proc.stdin.close()
-        except OSError:
-            pass
-        proc.wait()
-    if proc.returncode != 0 or not os.path.isfile(out):
-        raise JumpscareError("Warten konnte nicht geschrieben werden")
-    return out
+class Dauerschleife(JumpscareError):
+    """Die Facecam muesste fuer dieses Meme oefter als ein-, zweimal loopen (oder ihr fehlt ruhiges Material)."""
 
 
 def _cam_track(ff, s, tmp, tag, cancelled=None):
@@ -584,7 +532,9 @@ def _cam_track(ff, s, tmp, tag, cancelled=None):
     pl = zuschauen.plan_warten(ff, {"path": r["path"], "w": r["w"], "h": r["h"], "id": r["id"]}, s["fc_from"],
                                r["ende"] + 0.15, r["schrei"] - 0.35, s["filler"], vf, pool, seed=f"{tag}{r['id']}")
     if pl["missing"] > 0.3:
-        raise JumpscareError("zu wenig ruhiges Material")
+        raise Dauerschleife("zu wenig ruhiges Material")
+    if zuschauen.zu_oft(pl["parts"]):
+        raise Dauerschleife("muesste zu oft loopen")
     out = os.path.join(tmp, f"{tag}_cam.mkv")
     zuschauen.write_track(ff, r["path"], pl["parts"], out, vf, W, CAM_H, FPS, INTER, cancelled, xf=pl["xf"],
                           src_dur=r.get("dur") or None)
@@ -610,41 +560,77 @@ def render(segs, out_path, progress=None, cancelled=None, allow_hw=True):
     prog = progress or (lambda p, label=None: None)
     tmp = tempfile.mkdtemp(prefix="snipload_js_")
     try:
-        fill, cams = {}, {}
+        cams = {}
+        taken = set()
         for k, s in enumerate(segs):
-            r = s["react"]
             prog(0.02, "Vorlauf")
-            # Facecam-Spur: Warten (aus ruhigen Stuecken, ohne Sprung und ohne Schleife) + das Echte bis zum Ende.
+            # Facecam-Spur: Warten (aus ruhigen Stuecken, ohne Sprung und ohne Dauerschleife) + das Echte bis zum Ende.
             # Ist im echten Vorlauf ein Sprung-Schnitt, faengt das Echte danach an - so sieht man nie einen Ruck.
-            try:
-                cams[k] = _cam_track(ff, s, tmp, f"s{k}", cancelled)
-            except Exception:  # noqa - wie frueher (vor und zurueck im ruhigen Stueck)
-                cams[k] = None
-                if s["filler"] > 0.02:
-                    fill[k] = _filler(ff, r, s["filler"], tmp, f"s{k}")
+            # Muesste eine Facecam dafuer oefter als ein-, zweimal loopen, kommt die naechste dran.
+            cands = [s["react"]] + [x for x in s.get("alts") or [] if x["id"] != s["react"]["id"]]
+            cands.sort(key=lambda x: x["id"] in taken)                # in einem Video moeglichst keine doppelt
+            done = False
+            for n_try, r in enumerate(cands):
+                s2 = s if r is s["react"] else dict(_seg(s["meme"], r, s.get("need", s["scream_at"])), alts=s.get("alts"))
+                try:
+                    cams[k] = _cam_track(ff, s2, tmp, f"s{k}_{n_try}", cancelled)
+                except Dauerschleife:
+                    continue
+                except Exception:  # noqa - Analyse ging nicht: ohne Warten laeuft die Reaktion einfach echt
+                    if s2["filler"] > 0.02:
+                        continue
+                    cams[k] = None
+                segs[k] = s2
+                taken.add(r["id"])
+                done = True
+                break
             if cancelled and cancelled():
                 raise JumpscareError("abgebrochen")
+            if not done:
+                # Keine Facecam kann so lange ruhig zuschauen: das Meme faengt spaeter an (der Schreck kommt dann frueher
+                # im Video - gewuenscht sind ohnehin 8-12 s). Genommen wird die Facecam, mit der am meisten Aufbau bleibt.
+                need0 = s.get("need", s["scream_at"])
+                best = None
+                for n_try, r in enumerate(cands):
+                    need = need0 - LEAD_STEP
+                    while need >= LEAD_MIN - 1e-6 and (best is None or need > best[0]):
+                        s2 = dict(_seg(s["meme"], r, need), alts=s.get("alts"), skip=round(need0 - need, 3))
+                        try:
+                            cam = _cam_track(ff, s2, tmp, f"s{k}_k{n_try}_{int(need * 10)}", cancelled)
+                        except Exception:  # noqa - passt mit so viel Aufbau nicht: weniger versuchen
+                            need -= LEAD_STEP
+                            continue
+                        best = (need, s2, cam, r)
+                        break
+                    if cancelled and cancelled():
+                        raise JumpscareError("abgebrochen")
+                if best is not None:
+                    segs[k], cams[k] = best[1], best[2]
+                    taken.add(best[3]["id"])
+                    done = True
+            if not done:
+                raise JumpscareError(
+                    "no facecam can watch {} calmly - every reaction would loop more than twice or he is talking "
+                    "right before the scare. This meme needs a facecam with at least {:.0f} s of him just watching"
+                    .format(s["meme"].get("label") or "this meme", LEAD_MIN))
         args, graph, outs, n_in = [], [], [], 0
         for k, s in enumerate(segs):
             m, r, d = s["meme"], s["react"], s["d"]
             mp = finish.probe(m["path"])
             mw, mh = int(mp.get("w") or 1080), int(mp.get("h") or 1920)
-            mdur = _f(mp.get("duration"), d) or d
-            args += ["-t", f"{min(mdur, d + 0.2):.3f}", "-i", m["path"]]
+            skip = max(0.0, float(s.get("skip") or 0.0))          # das Meme faengt spaeter an (siehe oben)
+            mdur = max(0.1, (_f(mp.get("duration"), d + skip) or d + skip) - skip)
+            args += (["-ss", f"{skip:.3f}"] if skip > 0 else []) + ["-t", f"{min(mdur, d + 0.2):.3f}", "-i", m["path"]]
             im = n_in
             n_in += 1
             fc_len = r["ende"] - s["fc_from"] + 0.15
             args += ["-ss", f"{s['fc_from']:.3f}", "-t", f"{fc_len:.3f}", "-i", r["path"]]
             ic = n_in
             n_in += 1
-            iff = itr = None
+            itr = None
             if cams.get(k):
                 args += ["-i", cams[k]]
                 itr = n_in
-                n_in += 1
-            elif k in fill:
-                args += ["-i", fill[k]]
-                iff = n_in
                 n_in += 1
             rp = finish.probe(r["path"])
             # Meme unten
@@ -653,15 +639,11 @@ def render(segs, out_path, progress=None, cancelled=None, allow_hw=True):
                 vf.append(f"tpad=stop_mode=clone:stop_duration={d - mdur + 0.3:.3f}")
             vf += [f"trim=duration={d:.3f}", "setpts=PTS-STARTPTS"]
             graph.append(f"[{im}:v]" + ",".join(vf) + f"[mv{k}]")
-            # Facecam oben (mit Ping-Pong-Vorlauf, wenn noetig)
+            # Facecam oben
             cf = _cam_filter(r["w"], r["h"]) + [f"fps={FPS}", "setsar=1", "format=yuv420p"]
             if itr is not None:                                   # fertige Spur (Warten + Echtes)
                 graph.append(f"[{itr}:v]fps={FPS},setsar=1,format=yuv420p,tpad=stop_mode=clone:stop_duration=1,"
                              f"trim=duration={d:.3f},setpts=PTS-STARTPTS[cv{k}]")
-            elif iff is not None:
-                graph.append(f"[{ic}:v]" + ",".join(cf) + f"[cc{k}]")
-                graph.append(f"[{iff}:v]fps={FPS},setsar=1,format=yuv420p[cf{k}]")
-                graph.append(f"[cf{k}][cc{k}]concat=n=2:v=1:a=0,trim=duration={d:.3f},setpts=PTS-STARTPTS[cv{k}]")
             else:
                 graph.append(f"[{ic}:v]" + ",".join(cf + [f"trim=duration={d:.3f}", "setpts=PTS-STARTPTS"]) + f"[cv{k}]")
             graph.append(f"[cv{k}][mv{k}]vstack=inputs=2,setsar=1,format=yuv420p[v{k}]")

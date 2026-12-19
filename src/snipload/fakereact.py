@@ -291,11 +291,17 @@ def stelle(r, need, seed=None):
 
 
 JUMP_OK = zuschauen.JUMP_OK     # Uebergaenge bis hier sieht man kaum (Einheit: so viel bewegt er sich in 1 s von selbst)
+MISS_MAX = 0.3                  # fehlt mehr ruhiges Material (s), passt die Facecam nicht zu dem Clip
+RUCK_MAX = 2                    # mehr sichtbare Uebergaenge als so viele: "ein Kopfruck alle paar Sekunden faellt auf"
+TRIES_MAX = 40                  # so viele Facecams werden hoechstens durchprobiert, bis eine ohne Dauerschleife passt
 
 
 def quality(s, mdur=None):
-    """Wie gut wird das Stueck? -> (0 = sauber, 1 = mit Abstrichen; Strafpunkte) - kleiner ist besser.
-    Schlecht: das Video hoert vor dem Clip auf, es fehlt Material, etwas kommt zweimal, grosse oder viele Uebergaenge."""
+    """Wie gut wird das Stueck? -> (0 = sauber, 1 = mit Abstrichen, 2 = unbrauchbar; Strafpunkte) - kleiner ist besser.
+    Schlecht: das Video hoert vor dem Clip auf, es fehlt Material, etwas kommt zweimal, grosse oder viele Uebergaenge.
+    Unbrauchbar (Vorgabe 19.12.2026): er muesste oefter als ein-, zweimal loopen oder schnell hin und her gehen, es
+    fehlt deutlich ruhiges Material (er redet gleich) oder es gaebe mehr als RUCK_MAX sichtbare Uebergaenge - so eine
+    Facecam wird fuer den Clip nicht genommen."""
     jumps = s.get("jumps") or []
     short = max(0.0, float(mdur or s["d"]) - s["d"])
     miss = float(s.get("missing") or 0.0)
@@ -314,6 +320,9 @@ def quality(s, mdur=None):
         pp_sum = s.get("pp_sum") or sum(abs(b - a) for a, b in s.get("parts") or [])
         pen += zuschauen.pp_passes(float(pp_sum), float(s["pp_len"]))
     clean = short <= 0.1 and miss <= 0.05 and again <= 0.5 and all(j <= JUMP_OK for j in jumps)
+    rucke = sum(1 for j in jumps if j > JUMP_OK)          # sichtbare Uebergaenge (Kopfruck / harter Schnitt)
+    if miss > MISS_MAX or rucke > RUCK_MAX or zuschauen.zu_oft(s.get("parts")):
+        return (2, round(pen, 2))
     return (0 if clean else 1, round(pen, 2))
 
 
@@ -361,7 +370,9 @@ def choose(meme, reacts, art, used=(), seed=None, pick_id=None, tries=10, cancel
         s["quality"] = quality(s, mdur)
         return s
 
-    for r in order[:max(1, int(tries))]:
+    for n_try, r in enumerate(order[:TRIES_MAX]):
+        if n_try >= max(1, int(tries)) and best is not None and best["quality"][0] < 2:
+            break                                           # genug probiert - nur weiter, solange alles loopen wuerde
         if cancelled and cancelled():
             raise FakeError("abgebrochen")
         try:
@@ -383,6 +394,13 @@ def choose(meme, reacts, art, used=(), seed=None, pick_id=None, tries=10, cancel
             break
     if again is not None and (best is None or best["quality"][0] != 0):
         best = again
+    if best is not None and best["quality"][0] >= 2:
+        if pick_id:
+            # die ausgesuchte (oder fuer den Clip festgelegte) Facecam muesste dauernd loopen: lieber eine andere
+            return choose(meme, reacts, art, used, seed, None, tries, cancelled, recent)
+        raise FakeError("no facecam fits this clip without looping - he'd have to watch for {:.0f} s and every facecam "
+                        "would repeat more than twice or he starts talking. Shorten the clip or add a facecam where he "
+                        "just watches for longer".format(mdur))
     if best is None:
         raise FakeError(err or "keine Reaktion passt")
     return best
