@@ -306,7 +306,7 @@ local SPARK, SMOKE = "rbxasset://textures/particles/sparkles_main.dds", "rbxasse
 emitter("SparksL", {HX, HY, HZ}, SPARK, rgb(150, 220, 255), 42, {0.15, 0.4}, {5, 11}, {0.5, 0.05}, Vector3.new(0, -18, 0), 180, 1)
 emitter("SparksR", {-HX, HY, HZ}, SPARK, rgb(150, 220, 255), 42, {0.15, 0.4}, {5, 11}, {0.5, 0.05}, Vector3.new(0, -18, 0), 180, 1)
 emitter("HandSmoke", {0, HY + 0.3, HZ}, SMOKE, rgb(200, 200, 206), 5, {0.9, 1.5}, {1.4, 2.4}, {0.22, 0.85}, Vector3.new(0, 1.5, 0), 14, 0)
-emitter("BoxSpark", {-2.5, 3.5, 8.3}, SPARK, rgb(170, 228, 255), 34, {0.15, 0.35}, {4, 9}, {0.4, 0.05}, Vector3.new(0, -16, 0), 180, 1)
+emitter("BoxSpark", {-2.5, 3.5, 9.1}, SPARK, rgb(170, 228, 255), 34, {0.15, 0.35}, {4, 9}, {0.4, 0.05}, Vector3.new(0, -16, 0), 180, 1)
 emitter("PedalSpark", {-0.6, 0.6, 7.45}, SPARK, rgb(255, 230, 140), 30, {0.15, 0.35}, {3, 7}, {0.35, 0.05}, Vector3.new(0, -14, 0), 180, 1)
 emitter("TowerSparks", {TX, 10.9, TZ}, SPARK, rgb(160, 225, 255), 55, {0.2, 0.5}, {8, 16}, {0.7, 0.05}, Vector3.new(0, -16, 0), 180, 1)
 
@@ -316,8 +316,8 @@ part(booth, "Pedal", Vector3.new(0.84, 0.14, 1.1), at(-0.6, 0.5, 7.45) * CFrame.
 part(booth, "PedalCable", Vector3.new(0.16, 0.16, 4.6), CFrame.lookAt(FO + Vector3.new(0.1, 0.3, 8.5), FO + Vector3.new(TX, 0.3, TZ)), RED)
 -- Kasse aus Metall auf einem Hocker NEBEN Rick (hinter der Theke): seine linke Hand liegt darauf. Auf der Theke stand sie
 -- jeder Kamera zum Helden im Weg.
-part(booth, "CashStand", Vector3.new(1.3, 2.55, 1.0), at(-2.5, 1.375, 8.3), WOOD, M.Wood)
-local BX, BZ = -2.5, 8.3
+part(booth, "CashStand", Vector3.new(1.3, 2.55, 1.0), at(-2.5, 1.375, 9.1), WOOD, M.Wood)
+local BX, BZ = -2.5, 9.1
 part(booth, "CashBox", Vector3.new(1.6, 0.75, 1.15), at(BX, 3.03, BZ), METAL, M.Metal, {Reflectance = 0.2})
 part(booth, "CashLid", Vector3.new(1.6, 0.1, 1.15), at(BX, 3.78, BZ + 0.75) * CFrame.Angles(math.rad(-70), 0, 0), METAL, M.Metal, {Reflectance = 0.2})
 part(booth, "CashLock", Vector3.new(0.3, 0.3, 0.06), at(BX, 3.03, BZ - 0.6), YEL, M.Metal)
@@ -327,7 +327,7 @@ for i = 0, 4 do
 end
 local function bill(name, x, z, hidden)
 	local m = prop(name, hidden)
-	local b = part(m, "Bill", Vector3.new(1.25, 0.05, 0.6), at(x, 3.06, z), rgb(110, 190, 110))
+	local b = part(m, "Bill", Vector3.new(1.5, 0.05, 0.72), at(x, 3.06, z), rgb(110, 190, 110))
 	part(m, "Mark", Vector3.new(0.36, 0.06, 0.36), at(x, 3.065, z), rgb(70, 140, 80))
 	part(m, "Rim", Vector3.new(1.1, 0.055, 0.46), at(x, 3.062, z), rgb(150, 215, 150))
 	m.PrimaryPart = b
@@ -435,7 +435,7 @@ local V3 = Vector3.new
 -- Weg des Stroms: Turmkugel -> +X-Griff -> durch den Helden -> Handschlag -> Rick -> seine Hand auf der Metallkasse / Boden
 bolt("BoltA", {V3(TX, 10.9, TZ), V3(2.6, 8.7, 8.0), V3(2.0, 6.7, 7.1), V3(1.4, 5.1, 6.3), V3(HX, HY + 0.6, HZ)}, 0.2)
 bolt("BoltB", {V3(HX, HY + 0.2, HZ), V3(0.5, 4.5, 5.2), V3(-0.3, 4.1, 5.1), V3(-0.7, 4.5, 5.7), V3(0, 4.1, 6.5), V3(0.8, 4.8, 7.1), V3(0.3, 5.3, 7.6)}, 0.18)
-bolt("BoltC", {V3(-0.4, 5.5, 7.7), V3(-1.3, 4.9, 7.8), V3(-1.9, 4.4, 8.3), V3(-2.4, 3.5, 8.2)}, 0.16)
+bolt("BoltC", {V3(-0.4, 5.5, 7.7), V3(-1.3, 4.9, 7.8), V3(-1.9, 4.4, 8.6), V3(-2.4, 3.5, 8.9)}, 0.16)
 bolt("BoltD", {V3(-0.1, 3.6, 8.1), V3(0.4, 2.4, 8.3), V3(-0.5, 1.2, 8.0), V3(-0.1, 0.2, 8.3)}, 0.16)
 
 -- grosser Teddy fuer Mias Arme, fallende Teddys, der Haufen ueber Rick
@@ -560,11 +560,11 @@ mark("FA_Off", 0, -40, -90, 0)
 mark("FA_Rick", -0.1, 0, 8.1, 0)                -- hinter den Griffen, rechte Hand auf der Kasse
 mark("FA_RickWall", -0.1, 0.9, 9.25, 0)         -- in die Preiswand geflogen
 mark("FA_Hero", 0, 0, 4.6, 180)                 -- an den Griffen
-mark("FA_HeroWait", 1.7, 0, 2.4, 180)           -- hinter Mia (Anfang)
+mark("FA_HeroWait", 2.5, 0, 2.6, 180)           -- hinter Mia (Anfang)
 mark("FA_HeroHug", 1.9, 0, 3.0, 8)              -- vor der Bude, zur Kamera (weg von der Bude)
 mark("FA_HeroBack", 1.9, 0, 3.0, 180)           -- vor der Bude, schaut zu Rick
 mark("FA_HeroLean", 0, 0, 5.1, 180)             -- am Ende ueber die Theke gebeugt
-mark("FA_HeroBox", -3.9, 0, 8.4, -90)           -- hinter der Theke an der Kasse
+mark("FA_HeroBox", -3.9, 0, 9.1, -90)           -- hinter der Theke an der Kasse
 mark("FA_HeroBox2", -3.6, 0, 8.3, 0)            -- zeigt das Geld
 mark("FA_HeroGive", 1.9, 0, 3.0, 8)
 mark("FA_HeroEnd", 0.9, 0, -0.5, 0)             -- geht mit Mia weg (zur Kamera)
@@ -578,7 +578,7 @@ mark("FA_MiaTeddy", 0.4, 0, 2.6, 0)             -- bekommt den Baeren
 mark("FA_MiaEnd", -0.7, 0, -0.3, 0)
 mark("FA_Boy", 0, 0, 4.9, 180)                  -- anderes Kind an den Griffen
 mark("FA_BoyHit", 0, 0, 3.5, 180)
-for i, c in ipairs({{3.3, 5.1, 105}, {5.6, 2.0, 200}, {0.4, 0.6, 180}, {2.3, 0.2, 185}, {-1.4, -0.8, 175}, {4.0, 0.4, 195},
+for i, c in ipairs({{3.6, 0.0, 190}, {5.6, 2.0, 200}, {0.4, 0.6, 180}, {2.3, 0.2, 185}, {-1.4, -0.8, 175}, {4.0, 0.4, 195},
 	{0.9, -1.9, 180}, {-0.9, -2.8, 178}, {2.9, -2.3, 188}, {6.6, 4.4, 215}}) do
 	mark("FA_C" .. i, c[1], 0, c[2], c[3])
 end

@@ -498,7 +498,7 @@ local AVATARS = {
 Kit.AVATARS = AVATARS
 
 -- Rummel-Story: Budenbesitzer (Hut, Schnurrbart, Weste als Requisiten), kleine Schwester, Leute in der Schlange
-AVATARS.Rick = {head = 11180212350, skin = {214, 160, 120}, torso = {246, 242, 232}, sleeves = {246, 242, 232}, scale = 1.22,
+AVATARS.Rick = {head = 11180212350, skin = {214, 160, 120}, torso = {48, 56, 96}, sleeves = {48, 56, 96}, scale = 1.22,   -- dunkles Hemd: die Arme heben sich von der Weste ab
 	scales = {h = 1, w = 1.12, d = 1.05, head = 1, bt = 0.3, pr = 0.3},
 	layered = {{"Pants", 95314484998181}, {"LeftShoe", 9482987287}, {"RightShoe", 9482991343}, {"Hair", 4903929776}}}
 AVATARS.Mia = {head = 10725626210, skin = {211, 167, 131}, torso = {255, 150, 195}, pants = 855785499, scale = 0.72,
