@@ -145,17 +145,11 @@ STORIES = [
         "title": "The carnival scammer didn't know I can't feel pain ⚡",
         "set": "fair",
         "music": [(0, "carnival")],
-        "sfx": [
-                (0, 4, "fair", -13), (0, 16, "coin", -9), (0, 17, "zap", -7), (0, 23, "laugh", -11),
-                (1, 13, "ding", -12), (2, 15, "sad", -12), (3, 5, "whoosh", -12), (3, 17, "click", -7),
-                (4, 16, "ding", -11), (5, 2, "coin", -7), (5, 10, "buzz", -10), (7, 1, "click", -7),
-                (7, 5, "zap", -7), (7, 20, "ding", -9), (9, 3, "crowd", -10), (10, 11, "click", -8),
-                (11, 1, "buzz", -8), (11, 12, "sizzle", -9), (11, 33, "zap", -8), (12, 8, "ding", -12),
-                (12, 17, "coin", -10), (13, 7, "whoosh", -11), (15, 1, "zap", -5), (15, 15, "buzz", -6),
-                (16, 0, "zap", -4), (17, 1, "boing", -9), (17, 8, "ding", -8), (17, 18, "buzz", -8),
-                (20, 0, "crowd", -10), (21, 3, "crowd", -9), (21, 14, "whoosh", -6), (21, 19, "crash", -5),
-                (21, 23, "boing", -10), (22, 4, "cheer", -9), (22, 10, "coin", -9), (23, 0, "ding", -9),
-                (24, 11, "pop", -11)],
+        "sfx": [   # nur echte Geraeusche dessen, was passiert - nichts doppeln, was die Stimme schon macht (Lachen, Schreien)
+                (0, 17, "zap", -8), (3, 17, "click", -8), (5, 2, "coin", -9), (7, 1, "click", -8), (7, 5, "zap", -8),
+                (11, 1, "buzz", -10), (11, 12, "sizzle", -11), (15, 1, "zap", -6), (15, 15, "buzz", -9),
+                (21, 19, "crash", -7), (22, 10, "coin", -10),
+        ],
         "cast": {
             # der Budenbesitzer "Big Rick": laut, schmierig, am Ende ganz klein (die Stimme, die dem Nutzer als Nachbar gefiel)
             "carnie": ("Carnival guy", "Big Rick - runs the rigged Shock Tower booth and laughs at kids who lose",
