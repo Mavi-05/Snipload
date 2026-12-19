@@ -73,7 +73,8 @@ local function hide(m)
 end
 local function light(p, kind, color, bright, range, extra)
 	local l = Instance.new(kind)
-	l.Color, l.Brightness, l.Range = color, bright, range
+	-- im Spieltest (Future-Licht) sind Lampen viel heller als in der Bearbeiten-Ansicht: alles auf 30 %
+	l.Color, l.Brightness, l.Range = color, bright * 0.3, range
 	for k, v in pairs(extra or {}) do l[k] = v end
 	l.Parent = p
 	return l
@@ -104,11 +105,15 @@ end
 
 local RED, WHITE, YEL, WOOD, DARK = rgb(214, 44, 48), rgb(246, 242, 232), rgb(255, 206, 64), rgb(142, 92, 56), rgb(54, 40, 44)
 local METAL = rgb(170, 176, 186)
-local BULBS = {rgb(255, 214, 110), rgb(255, 120, 110), rgb(120, 220, 255), rgb(170, 255, 150), rgb(255, 160, 240)}
+local BULBS = {rgb(255, 200, 40), rgb(255, 60, 50), rgb(40, 200, 255), rgb(70, 240, 60), rgb(255, 70, 220)}   -- satt, sonst leuchten sie weiss aus
 
 -- Boden und Himmel -------------------------------------------------------------------------------------------
+local Lighting = game:GetService("Lighting")
+local atm = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
+atm.Density, atm.Offset, atm.Color, atm.Decay, atm.Glare, atm.Haze = 0.32, 0.2, rgb(70, 74, 140), rgb(34, 30, 80), 0, 1.6
+atm.Parent = Lighting
 part(fair, "Ground", Vector3.new(420, 1, 420), at(0, -0.5, 0), rgb(58, 60, 78), M.Asphalt)
-part(fair, "Path", Vector3.new(26, 0.06, 200), at(0, 0.03, -60), rgb(92, 84, 96), M.Cobblestone)
+part(fair, "Path", Vector3.new(26, 0.06, 200), at(0, 0.03, -60), rgb(86, 78, 100), M.Slate)
 for i = -3, 3 do
 	part(fair, "Confetti", Vector3.new(0.5, 0.02, 0.3), at(i * 1.7 + 0.4, 0.07, 2.2 + (i % 3) * 0.9) * CFrame.Angles(0, i, 0), BULBS[(i % 5) + 1])
 end
@@ -125,8 +130,8 @@ local function chain(a, b, n, sag)
 end
 local function pole(x, z, h)
 	cyl(fair, "Pole", h, 0.5, at(x, h / 2, z), rgb(70, 70, 84), M.Metal)
-	local b = ball(fair, "Lamp", 1.3, at(x, h + 0.5, z), rgb(255, 226, 150), M.Neon)
-	light(b, "PointLight", rgb(255, 214, 150), 1.1, 34)
+	local b = ball(fair, "Lamp", 1.0, at(x, h + 0.5, z), rgb(255, 200, 110), M.Neon)
+	light(b, "PointLight", rgb(255, 214, 150), 0.7, 30)
 end
 
 -- Die Bude ---------------------------------------------------------------------------------------------------
@@ -135,7 +140,7 @@ booth.Name = "Booth"
 booth.Parent = fair
 part(booth, "Floor", Vector3.new(15.4, 0.2, 6.2), at(0, 0.1, 8.3), rgb(120, 82, 56), M.WoodPlanks)
 -- Theke: Platte + gestreifte Front (rot/weiss), rechts (bei +X) und hinten zu, links (bei -X) offen fuer die Pedal-Kamera
-part(booth, "CounterTop", Vector3.new(14.6, 0.35, 2.0), at(0, 2.85, 6.9), rgb(250, 236, 200), M.SmoothPlastic)
+part(booth, "CounterTop", Vector3.new(14.6, 0.35, 1.4), at(0, 2.85, 6.6), rgb(196, 150, 104), M.Wood)
 part(booth, "CounterEdge", Vector3.new(14.7, 0.2, 0.2), at(0, 2.95, 5.88), YEL)
 for i = 0, 13 do
 	part(booth, "FrontStripe", Vector3.new(1.04, 2.7, 0.25), at(-6.76 + i * 1.04, 1.35, 6.0), (i % 2 == 0) and RED or WHITE)
@@ -171,13 +176,13 @@ sign(rules, Enum.NormalId.Front, "HOLD 10 SECONDS\nWIN THE BEAR!  $1", rgb(150, 
 -- Licht in der Bude und von vorn auf die Figuren (warm), damit Gesichter bei Nacht hell bleiben
 for _, x in ipairs({-4.5, 0, 4.5}) do
 	local l = ball(booth, "BoothLamp", 0.7, at(x, 10.6, 8.0), rgb(255, 232, 170), M.Neon)
-	light(l, "PointLight", rgb(255, 220, 160), 1.5, 22)
+	light(l, "PointLight", rgb(255, 220, 160), 1.0, 22)
 end
 local front = part(booth, "FrontLight", Vector3.new(0.4, 0.4, 0.4), at(0, 9.5, -1.5), DARK, nil, {Transparency = 1})
-light(front, "SpotLight", rgb(255, 232, 200), 2.2, 40, {Angle = 80, Face = Enum.NormalId.Bottom})
+light(front, "SpotLight", rgb(255, 232, 200), 0.9, 34, {Angle = 80, Face = Enum.NormalId.Bottom})
 local fill = part(booth, "FillLight", Vector3.new(0.4, 0.4, 0.4), at(0, 5.5, 1.5), DARK, nil, {Transparency = 1})
-light(fill, "PointLight", rgb(255, 226, 196), 0.9, 20, {Shadows = false})
-local under = part(booth, "UnderLight", Vector3.new(0.3, 0.3, 0.3), at(-3.6, 1.6, 8.4), DARK, nil, {Transparency = 1})
+light(fill, "PointLight", rgb(255, 226, 196), 0.6, 20, {Shadows = false})
+local under = part(booth, "UnderLight", Vector3.new(0.3, 0.3, 0.3), at(-2.4, 1.7, 7.9), DARK, nil, {Transparency = 1})
 light(under, "PointLight", rgb(255, 214, 160), 1.3, 9, {Shadows = false})
 
 -- Preiswand hinten: roter Vorhang, drei Regalbretter voller Teddys
@@ -211,7 +216,7 @@ for row, y in ipairs({4.3, 6.2, 8.1}) do
 	for i = 0, 8 do
 		local x = -6.2 + i * 1.55
 		-- Platz fuer den Stromturm (x 1.3..3.7) und den grossen Teddy (x -6.4..-3.4 ab der zweiten Reihe)
-		local free = not (x > 1.0 and x < 4.0) and not (row >= 2 and x < -3.2)
+		local free = not (x > 1.9 and x < 4.9) and not (row >= 2 and x < -3.2)
 		if free then
 			teddy(booth, at(x, y + 0.1, 10.2), 0.85, TED[((i + row) % #TED) + 1], BULBS[((i + row * 2) % #BULBS) + 1])
 		end
@@ -226,7 +231,7 @@ teddy(big, at(-4.9, 6.3, 9.9), 2.1, rgb(176, 116, 68), RED)
 local tower = Instance.new("Model")
 tower.Name = "Tower"
 tower.Parent = booth
-local TX, TZ = 2.5, 9.0
+local TX, TZ = 3.4, 9.2
 part(tower, "Base", Vector3.new(2.6, 1.0, 2.2), at(TX, 0.6, TZ), DARK, M.Metal)
 part(tower, "Column", Vector3.new(2.2, 8.4, 1.8), at(TX, 5.3, TZ), rgb(60, 66, 92), M.Metal)
 part(tower, "Trim", Vector3.new(2.4, 0.3, 2.0), at(TX, 9.6, TZ), YEL, M.Metal)
@@ -276,7 +281,7 @@ end
 local glow = prop("HandleGlow", true)                       -- Griffe gluehen
 for _, sx in ipairs({-1, 1}) do
 	local g = cyl(glow, "G", 1.02, 0.4, at(sx * HX, HY, HZ), rgb(255, 120, 40), M.Neon)
-	light(g, "PointLight", rgb(255, 130, 50), 1.6, 7)
+	light(g, "PointLight", rgb(255, 130, 50), 0.6, 5)
 end
 hide(glow)
 local function emitter(name, pos, tex, color, rate, life, speed, size, accel, spread, le)
@@ -300,32 +305,36 @@ end
 local SPARK, SMOKE = "rbxasset://textures/particles/sparkles_main.dds", "rbxasset://textures/particles/smoke_main.dds"
 emitter("SparksL", {HX, HY, HZ}, SPARK, rgb(150, 220, 255), 42, {0.15, 0.4}, {5, 11}, {0.5, 0.05}, Vector3.new(0, -18, 0), 180, 1)
 emitter("SparksR", {-HX, HY, HZ}, SPARK, rgb(150, 220, 255), 42, {0.15, 0.4}, {5, 11}, {0.5, 0.05}, Vector3.new(0, -18, 0), 180, 1)
-emitter("HandSmoke", {0, HY + 0.3, HZ}, SMOKE, rgb(210, 210, 214), 14, {1.2, 2.0}, {1.5, 2.6}, {0.5, 1.8}, Vector3.new(0, 1.5, 0), 22, 0)
-emitter("PedalSpark", {-2.25, 0.5, 7.9}, SPARK, rgb(255, 230, 140), 30, {0.15, 0.35}, {3, 7}, {0.35, 0.05}, Vector3.new(0, -14, 0), 180, 1)
+emitter("HandSmoke", {0, HY + 0.3, HZ}, SMOKE, rgb(200, 200, 206), 5, {0.9, 1.5}, {1.4, 2.4}, {0.22, 0.85}, Vector3.new(0, 1.5, 0), 14, 0)
+emitter("BoxSpark", {-2.5, 3.5, 8.3}, SPARK, rgb(170, 228, 255), 34, {0.15, 0.35}, {4, 9}, {0.4, 0.05}, Vector3.new(0, -16, 0), 180, 1)
+emitter("PedalSpark", {-0.6, 0.6, 7.45}, SPARK, rgb(255, 230, 140), 30, {0.15, 0.35}, {3, 7}, {0.35, 0.05}, Vector3.new(0, -14, 0), 180, 1)
 emitter("TowerSparks", {TX, 10.9, TZ}, SPARK, rgb(160, 225, 255), 55, {0.2, 0.5}, {8, 16}, {0.7, 0.05}, Vector3.new(0, -16, 0), 180, 1)
 
 -- Pedal unter der Theke (Ricks Seite) mit rotem Kabel
-part(booth, "PedalBase", Vector3.new(1.0, 0.16, 1.3), at(-2.25, 0.28, 7.9), DARK, M.Metal)
-part(booth, "Pedal", Vector3.new(0.84, 0.14, 1.1), at(-2.25, 0.5, 7.9) * CFrame.Angles(math.rad(-14), 0, 0), RED, M.Metal)
+part(booth, "PedalBase", Vector3.new(1.0, 0.16, 1.3), at(-0.6, 0.28, 7.45), DARK, M.Metal)
+part(booth, "Pedal", Vector3.new(0.84, 0.14, 1.1), at(-0.6, 0.5, 7.45) * CFrame.Angles(math.rad(-14), 0, 0), RED, M.Metal)
 part(booth, "PedalCable", Vector3.new(0.16, 0.16, 4.6), CFrame.lookAt(FO + Vector3.new(0.1, 0.3, 8.5), FO + Vector3.new(TX, 0.3, TZ)), RED)
--- Kasse aus Metall (links von Rick, auf der Theke)
-local BX, BZ = -3.9, 7.0
-part(booth, "CashBox", Vector3.new(1.6, 0.75, 1.15), at(BX, 3.4, BZ), METAL, M.Metal, {Reflectance = 0.2})
-part(booth, "CashLid", Vector3.new(1.6, 0.1, 1.15), at(BX, 4.15, BZ + 0.75) * CFrame.Angles(math.rad(-70), 0, 0), METAL, M.Metal, {Reflectance = 0.2})
-part(booth, "CashLock", Vector3.new(0.3, 0.3, 0.06), at(BX, 3.4, BZ - 0.6), YEL, M.Metal)
+-- Kasse aus Metall auf einem Hocker NEBEN Rick (hinter der Theke): seine linke Hand liegt darauf. Auf der Theke stand sie
+-- jeder Kamera zum Helden im Weg.
+part(booth, "CashStand", Vector3.new(1.3, 2.55, 1.0), at(-2.5, 1.375, 8.3), WOOD, M.Wood)
+local BX, BZ = -2.5, 8.3
+part(booth, "CashBox", Vector3.new(1.6, 0.75, 1.15), at(BX, 3.03, BZ), METAL, M.Metal, {Reflectance = 0.2})
+part(booth, "CashLid", Vector3.new(1.6, 0.1, 1.15), at(BX, 3.78, BZ + 0.75) * CFrame.Angles(math.rad(-70), 0, 0), METAL, M.Metal, {Reflectance = 0.2})
+part(booth, "CashLock", Vector3.new(0.3, 0.3, 0.06), at(BX, 3.03, BZ - 0.6), YEL, M.Metal)
 local bills = prop("BoxMoney")                              -- Mias Geld in der Kasse
 for i = 0, 4 do
-	part(bills, "Bill", Vector3.new(0.9, 0.04, 0.42), at(BX - 0.2 + (i % 2) * 0.35, 3.8 + i * 0.04, BZ + 0.05 * i) * CFrame.Angles(0, math.rad(i * 23), 0), rgb(110, 190, 110))
+	part(bills, "Bill", Vector3.new(0.9, 0.04, 0.42), at(BX - 0.2 + (i % 2) * 0.35, 3.43 + i * 0.04, BZ + 0.05 * i) * CFrame.Angles(0, math.rad(i * 23), 0), rgb(110, 190, 110))
 end
 local function bill(name, x, z, hidden)
 	local m = prop(name, hidden)
-	local b = part(m, "Bill", Vector3.new(0.95, 0.05, 0.45), at(x, 3.06, z), rgb(110, 190, 110))
-	part(m, "Mark", Vector3.new(0.3, 0.06, 0.3), at(x, 3.065, z), rgb(70, 140, 80))
+	local b = part(m, "Bill", Vector3.new(1.25, 0.05, 0.6), at(x, 3.06, z), rgb(110, 190, 110))
+	part(m, "Mark", Vector3.new(0.36, 0.06, 0.36), at(x, 3.065, z), rgb(70, 140, 80))
+	part(m, "Rim", Vector3.new(1.1, 0.055, 0.46), at(x, 3.062, z), rgb(150, 215, 150))
 	m.PrimaryPart = b
 	if hidden then hide(m) end
 end
-bill("MiaDollar", 1.4, 6.5, false)
-bill("Dollar", -1.6, 6.5, true)
+bill("MiaDollar", -0.2, 6.5, false)
+bill("Dollar", -0.25, 6.5, true)
 local held = prop("Dollars", true)                          -- Bündel in der Hand (am Ende)
 for i = 0, 3 do
 	part(held, "Bill", Vector3.new(0.9, 0.04, 0.42), at(0, 30 + i * 0.04, 0) * CFrame.Angles(0, math.rad(i * 14), 0), rgb(110, 190, 110))
@@ -349,7 +358,10 @@ hide(pig)
 
 -- Rick: Strohhut, Schnurrbart, gestreifte Weste, Goldzahn, dazu Haare-zu-Berge und Leuchten fuer den Stromschlag
 local hat = prop("Boater", true)
-local hb = cyl(hat, "Brim", 0.1, 2.3, at(0, 30, 12), rgb(240, 214, 150))
+-- Wurzel ohne Drehung (ein Zylinder als Wurzel wuerde den Hut beim Aufsetzen auf die Seite kippen)
+local hb = part(hat, "Root", Vector3.new(0.2, 0.1, 0.2), at(0, 30, 12), DARK, nil, {Transparency = 1})
+hb:SetAttribute("BaseT", 1)
+cyl(hat, "Brim", 0.1, 2.3, at(0, 30, 12), rgb(240, 214, 150))
 cyl(hat, "Crown", 0.62, 1.45, at(0, 30.34, 12), rgb(240, 214, 150))
 cyl(hat, "Band", 0.24, 1.5, at(0, 30.2, 12), RED)
 hat.PrimaryPart = hb
@@ -393,8 +405,9 @@ end
 hair.PrimaryPart = hbase
 hide(hair)
 local zap = prop("RickZap", true)                           -- Leuchten + Funken um Rick (haengt an seinem Rumpf)
-local zb = ball(zap, "Aura", Vector3.new(3.6, 6.2, 3.0), at(0, 30, 24), rgb(150, 220, 255), M.ForceField, {Transparency = 0.35})
-light(zb, "PointLight", rgb(150, 215, 255), 3.0, 14)
+local zb = ball(zap, "Aura", Vector3.new(1, 1, 1), at(0, 30, 24), rgb(150, 220, 255), nil, {Transparency = 1})
+zb:SetAttribute("BaseT", 1)
+light(zb, "PointLight", rgb(150, 215, 255), 0.8, 9)
 local ze = Instance.new("ParticleEmitter")
 ze.Texture = SPARK
 ze.Color = ColorSequence.new(rgb(170, 228, 255))
@@ -415,33 +428,35 @@ local function bolt(name, pts, w)
 	end
 	local l = part(m, "L", Vector3.new(0.2, 0.2, 0.2), CFrame.new(FO + pts[math.ceil(#pts / 2)]), DARK, nil, {Transparency = 1})
 	l:SetAttribute("BaseT", 1)
-	light(l, "PointLight", rgb(160, 220, 255), 3.0, 16)
+	light(l, "PointLight", rgb(160, 220, 255), 0.5, 7)
 	hide(m)
 end
 local V3 = Vector3.new
-bolt("BoltA", {V3(TX, 10.9, TZ), V3(1.9, 8.2, 7.6), V3(1.3, 6.4, 7.9), V3(1.5, 4.9, 6.6), V3(HX, HY + 0.6, HZ)}, 0.22)
-bolt("BoltB", {V3(HX, HY, HZ), V3(0.5, 4.3, 5.2), V3(-0.3, 4.0, 5.3), V3(-0.9, 4.4, 5.8), V3(-1.5, 3.9, 6.3), V3(-2.0, 4.6, 7.2), V3(-2.4, 5.6, 8.1)}, 0.2)
-bolt("BoltC", {V3(-2.9, 7.4, 8.4), V3(-2.2, 6.3, 7.9), V3(-3.2, 5.2, 8.0), V3(-2.3, 3.9, 8.2), V3(-3.1, 2.6, 8.3), V3(-2.4, 1.2, 8.3)}, 0.18)
+-- Weg des Stroms: Turmkugel -> +X-Griff -> durch den Helden -> Handschlag -> Rick -> seine Hand auf der Metallkasse / Boden
+bolt("BoltA", {V3(TX, 10.9, TZ), V3(2.6, 8.7, 8.0), V3(2.0, 6.7, 7.1), V3(1.4, 5.1, 6.3), V3(HX, HY + 0.6, HZ)}, 0.2)
+bolt("BoltB", {V3(HX, HY + 0.2, HZ), V3(0.5, 4.5, 5.2), V3(-0.3, 4.1, 5.1), V3(-0.7, 4.5, 5.7), V3(0, 4.1, 6.5), V3(0.8, 4.8, 7.1), V3(0.3, 5.3, 7.6)}, 0.18)
+bolt("BoltC", {V3(-0.4, 5.5, 7.7), V3(-1.3, 4.9, 7.8), V3(-1.9, 4.4, 8.3), V3(-2.4, 3.5, 8.2)}, 0.16)
+bolt("BoltD", {V3(-0.1, 3.6, 8.1), V3(0.4, 2.4, 8.3), V3(-0.5, 1.2, 8.0), V3(-0.1, 0.2, 8.3)}, 0.16)
 
 -- grosser Teddy fuer Mias Arme, fallende Teddys, der Haufen ueber Rick
 local bigHeld = prop("BigTeddyHeld", true)
-teddy(bigHeld, at(0, 40, 0), 1.7, rgb(176, 116, 68), RED)
+teddy(bigHeld, at(0, 40, 0), 1.35, rgb(176, 116, 68), RED)
 bigHeld.PrimaryPart = bigHeld:FindFirstChild("Body")
 hide(bigHeld)
 for i = 1, 6 do
 	local m = prop("TeddyFall" .. i, true)
-	teddy(m, at(-5.6 + i * 0.75, 12.5 + (i % 3) * 0.8, 9.2 - (i % 2) * 0.9) * CFrame.Angles(i, i * 2, i * 0.7), 0.95, TED[(i % #TED) + 1], BULBS[(i % #BULBS) + 1])
+	teddy(m, at(-2.2 + i * 0.6, 12.5 + (i % 3) * 0.8, 9.6 - (i % 2) * 0.7) * CFrame.Angles(i, i * 2, i * 0.7), 0.95, TED[(i % #TED) + 1], BULBS[(i % #BULBS) + 1])
 	m.PrimaryPart = m:FindFirstChild("Body")
 	hide(m)
 end
 local pile = prop("TeddyPile", true)
 for i = 0, 10 do
 	local a = i * 1.7
-	teddy(pile, at(-3.2 + math.cos(a) * (0.4 + (i % 4) * 0.45), 0.25 + (i % 3) * 0.75, 9.3 + math.sin(a) * 0.7) * CFrame.Angles(a, a * 1.3, a * 0.6), 0.95, TED[(i % #TED) + 1], BULBS[(i % #BULBS) + 1])
+	teddy(pile, at(-0.1 + math.cos(a) * (0.4 + (i % 4) * 0.4), 0.25 + (i % 3) * 0.75, 9.3 + math.sin(a) * 0.6) * CFrame.Angles(a, a * 1.3, a * 0.6), 0.95, TED[(i % #TED) + 1], BULBS[(i % #BULBS) + 1])
 end
 for _, sx in ipairs({-0.45, 0.45}) do                       -- nur seine Stiefel gucken raus
-	part(pile, "Boot", Vector3.new(0.6, 1.3, 0.75), at(-3.2 + sx, 0.75, 8.1) * CFrame.Angles(math.rad(-80), 0, math.rad(sx * 20)), rgb(60, 40, 30))
-	part(pile, "Sole", Vector3.new(0.62, 0.14, 0.8), at(-3.2 + sx, 0.78, 7.45) * CFrame.Angles(math.rad(-80), 0, math.rad(sx * 20)), rgb(30, 24, 22))
+	part(pile, "Boot", Vector3.new(0.6, 1.3, 0.75), at(-0.1 + sx, 0.75, 8.2) * CFrame.Angles(math.rad(-80), 0, math.rad(sx * 20)), rgb(60, 40, 30))
+	part(pile, "Sole", Vector3.new(0.62, 0.14, 0.8), at(-0.1 + sx, 0.78, 7.55) * CFrame.Angles(math.rad(-80), 0, math.rad(sx * 20)), rgb(30, 24, 22))
 end
 pile.PrimaryPart = pile:FindFirstChild("Body")
 hide(pile)
@@ -538,24 +553,43 @@ local function mark(name, x, y, z, yaw)
 	m.Anchored, m.CanCollide, m.CanQuery = true, false, false
 	m.Parent = set.Marks
 end
+-- Aufstellung "von der Seite": Kunde und Rick stehen sich an den Griffen gegenueber (gleiches x), die Hauptkamera schaut
+-- von -X die Theke entlang - Haende an den Griffen, Pedal unter der Theke und Handschlag sind so im Profil zu sehen.
+-- Die -X-Seite vor und in der Bude bleibt frei (Kamerakorridor); Mia und die Zuschauer stehen bei +X.
 mark("FA_Off", 0, -40, -90, 0)
-mark("FA_Hero", 0, 0, 4.75, 180)                -- an den Griffen
-mark("FA_HeroBack", 1.5, 0, 2.6, 180)           -- steht hinter Mia
-mark("FA_HeroLean", -1.2, 0, 5.0, 180)          -- am Ende ueber die Theke gebeugt
-mark("FA_HeroEnd", 0.2, 0, 1.4, 0)              -- dreht sich zur Kamera
-mark("FA_HeroBox", -3.4, 0, 5.0, 180)           -- greift in die Kasse
+mark("FA_Rick", -0.1, 0, 8.1, 0)                -- hinter den Griffen, rechte Hand auf der Kasse
+mark("FA_RickWall", -0.1, 0.9, 9.25, 0)         -- in die Preiswand geflogen
+mark("FA_Hero", 0, 0, 4.6, 180)                 -- an den Griffen
+mark("FA_HeroWait", 1.7, 0, 2.4, 180)           -- hinter Mia (Anfang)
+mark("FA_HeroHug", 1.9, 0, 3.0, 8)              -- vor der Bude, zur Kamera (weg von der Bude)
+mark("FA_HeroBack", 1.9, 0, 3.0, 180)           -- vor der Bude, schaut zu Rick
+mark("FA_HeroLean", 0, 0, 5.1, 180)             -- am Ende ueber die Theke gebeugt
+mark("FA_HeroBox", -3.9, 0, 8.4, -90)           -- hinter der Theke an der Kasse
+mark("FA_HeroBox2", -3.6, 0, 8.3, 0)            -- zeigt das Geld
+mark("FA_HeroGive", 1.9, 0, 3.0, 8)
+mark("FA_HeroEnd", 0.9, 0, -0.5, 0)             -- geht mit Mia weg (zur Kamera)
 mark("FA_Mia", 0, 0, 4.95, 180)                 -- an den Griffen
-mark("FA_MiaHit", 0.3, 0, 3.6, 180)             -- vom Strom zurueckgeworfen
-mark("FA_MiaHug", 0.75, 0, 3.0, -65)            -- am Bruder
-mark("FA_MiaWatch", 2.6, 0, 3.4, 165)           -- schaut zu
-mark("FA_MiaEnd", -1.4, 0, 1.8, 0)
-mark("FA_Rick", -2.7, 0, 8.6, 0)                -- hinter der Theke, linke Hand an der Kasse
-mark("FA_RickDial", 0.9, 0, 8.7, -90)           -- am Drehknopf des Turms
-mark("FA_RickShake", -1.75, 0, 8.25, 0)         -- beugt sich zum Handschlag vor
-mark("FA_RickWall", -3.2, 1.2, 10.0, 0)         -- in die Preiswand geflogen
-mark("FA_Boy", 0, 0, 4.75, 180)                 -- anderes Kind an den Griffen
-for i, c in ipairs({{-3.4, 1.2, 175}, {3.6, 0.6, 185}, {-1.6, -1.2, 180}, {1.9, -1.6, 178}, {-4.6, -2.6, 170}, {4.9, -2.9, 190},
-	{0.2, -3.8, 180}, {-2.9, -5.0, 176}, {3.1, -5.4, 186}, {-6.3, -0.6, 165}}) do
+mark("FA_MiaHit", 0, 0, 3.4, 180)               -- vom Strom zurueckgeworfen
+mark("FA_MiaLook", 0.6, 0, 3.3, 180)            -- neben dem Bruder, schaut zur Bude
+mark("FA_MiaTurn", 0.3, 0, 2.6, 0)              -- dreht sich weg von der Bude (zur Kamera)
+mark("FA_MiaHug", 1.2, 0, 2.75, -90)            -- am Bruder
+mark("FA_MiaWatch", 2.3, 0, 2.9, 170)           -- schaut zu, waehrend der Bruder an den Griffen steht
+mark("FA_MiaTeddy", 0.4, 0, 2.6, 0)             -- bekommt den Baeren
+mark("FA_MiaEnd", -0.7, 0, -0.3, 0)
+mark("FA_Boy", 0, 0, 4.9, 180)                  -- anderes Kind an den Griffen
+mark("FA_BoyHit", 0, 0, 3.5, 180)
+for i, c in ipairs({{3.3, 5.1, 105}, {5.6, 2.0, 200}, {0.4, 0.6, 180}, {2.3, 0.2, 185}, {-1.4, -0.8, 175}, {4.0, 0.4, 195},
+	{0.9, -1.9, 180}, {-0.9, -2.8, 178}, {2.9, -2.3, 188}, {6.6, 4.4, 215}}) do
 	mark("FA_C" .. i, c[1], 0, c[2], c[3])
+end
+-- Anfang: Besucher schlendern rundherum; NICHT bei -X neben der Bude (dort stehen die Seitenkameras)
+for i, c in ipairs({{-15, -6, 110}, {9.8, 1.5, 210}, {-8.6, -5.5, 120}, {8.4, -4.5, 240}, {-11.5, -11, 90}, {11.8, -10, 270},
+	{-9.2, -16, 60}, {9.6, -16, 300}, {-17, -12, 100}, {12.4, 7, 200}}) do
+	mark("FA_S" .. i, c[1], 0, c[2], c[3])
+end
+-- Schluss: die Schlange steht jubelnd HINTER den beiden (zwischen ihnen und der Bude), die Kamera davor bleibt frei
+for i, c in ipairs({{-4.4, 2.4, 10}, {-2.7, 3.6, 5}, {2.6, 3.4, -5}, {4.2, 2.2, -10}, {5.6, 3.8, -15}, {-5.8, 4.0, 15},
+	{1.0, 4.2, 0}, {-0.9, 4.4, 0}, {6.8, 2.0, -20}, {-7.0, 2.2, 20}}) do
+	mark("FA_E" .. i, c[1], 0, c[2], c[3])
 end
 return "Rummel gebaut: " .. #fair:GetDescendants() .. " Teile, " .. #set.Marks:GetChildren() .. " Marken"

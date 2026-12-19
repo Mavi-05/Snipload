@@ -537,40 +537,52 @@ def F(x, y, z):
     return [round(FO[0] + x, 3), round(FO[1] + y, 3), round(FO[2] + z, 3)]
 
 
-def P(pos, look, fov=50, **kw):
-    """feste Kamera: Standpunkt und Blickpunkt im Rummel-Set"""
-    return cam("pos", pos=F(*pos), look=F(*look), fov=fov, **kw)
+def P(pos, look, H, **kw):
+    """feste Kamera im Rummel-Set: Standpunkt, Blickpunkt und wie viele Studs HOCH das Bild am Blickpunkt sein soll.
+    Im 9:16-Ausschnitt ist das Bild nur 0,5625 x H breit - eine Figur (3 Studs breit, 5,5 hoch) braucht also H >= 7,
+    ab Knie H ~ 5,5. Daraus wird die Brennweite gerechnet (nicht geschaetzt)."""
+    import math
+    d = math.dist(pos, look)
+    fov = max(14.0, min(88.0, math.degrees(2 * math.atan(H / (2 * d)))))
+    return cam("pos", pos=F(*pos), look=F(*look), fov=round(fov, 1), **kw)
 
 
-# Einstellungen nach docs/roblox-stories.md "Bauplan": Totale zuerst, sonst ganze Figur / ab Knie, Gegenstaende gross und
-# von der Seite, die Kamera faehrt immer leicht (push). Der Held schaut zur Bude (+Z), also sieht man ihn von der Bude aus.
+# Einstellungen nach docs/roblox-stories.md "Bauplan". Gelernt aus den Kontrollboegen vom 19.12.:
+#  - Roblox-Gesichter sieht man nur von vorn: reines Profil zeigt keine Mimik. Hauptbild ist darum das "Duell" schraeg
+#    von der Kundenseite (-X): Kunde links von hinten/seitlich, Rick rechts von vorn, der Turm dazwischen im Hintergrund.
+#  - Kamera mindestens ~6-7 Studs von Figuren weg (lieber Tele als nah) - sonst fuellt ein Arm das halbe Bild.
+#  - Rick gestikuliert mit dem RECHTEN Arm (von der Kamera weg), der linke liegt auf der Kasse neben ihm.
+#  - Kleine Figuren (Mia) nie ueber die Theke filmen (die Theke fuellt dann das halbe Bild) - von vorn oder von oben.
+#  - Die -X-Seite vor und in der Bude bleibt frei (Kamerakorridor); Zuschauer stehen bei +X und hinter dem Helden.
 C = {
-    "wide": lambda **k: P((0, 6.5, -15.5), (0, 6.6, 7), 62, **k),
-    "wide_near": lambda **k: P((-0.6, 5.4, -7.5), (-0.8, 4.8, 7), 60, **k),
-    "knee_rick": lambda **k: P((-1.3, 5.3, 2.4), (-2.7, 5.0, 8.6), 50, **k),
-    "low_rick": lambda **k: P((-1.5, 3.3, 5.0), (-2.7, 6.3, 8.6), 60, **k),
-    "full_rick": lambda **k: P((-0.4, 4.6, 2.6), (-2.3, 4.3, 8.4), 58, **k),
-    "knee_hero": lambda **k: P((0.55, 4.7, 9.5), (0, 3.9, 4.75), 50, **k),
-    "face_hero": lambda **k: P((0.3, 4.65, 7.7), (0, 4.5, 4.75), 55, **k),
-    "side_hero": lambda **k: P((8.4, 4.0, 3.5), (0, 3.3, 5.5), 58, **k),
-    "side_hero_r": lambda **k: P((-7.2, 4.3, 3.3), (-0.7, 3.6, 5.6), 56, **k),
-    "hands": lambda **k: P((2.5, 4.4, 4.7), (0, 3.75, 5.75), 45, **k),
-    "pedal": lambda **k: P((-6.4, 1.0, 8.7), (-2.25, 0.7, 8.0), 40, **k),
-    "mia_dollar": lambda **k: P((1.4, 5.3, 4.3), (1.2, 3.0, 6.6), 42, **k),
-    "dollar": lambda **k: P((-1.6, 5.3, 4.3), (-1.4, 3.0, 6.6), 42, **k),
-    "cashbox": lambda **k: P((-3.0, 4.9, 4.0), (-3.9, 3.5, 7.0), 40, **k),
-    "teddy": lambda **k: P((-3.4, 6.2, 2.0), (-4.9, 8.0, 9.9), 40, **k),
-    "dial": lambda **k: P((1.5, 5.3, 4.9), (2.3, 5.0, 8.0), 38, **k),
-    "timer": lambda **k: P((1.7, 7.3, 4.2), (2.5, 7.6, 8.0), 30, **k),
-    "shake": lambda **k: P((1.3, 4.7, 4.9), (-1.5, 3.8, 6.4), 40, **k),
-    "hand": lambda **k: P((-3.5, 4.5, 4.5), (-1.4, 3.8, 6.0), 40, **k),
-    "kids": lambda **k: P((0.3, 4.2, 9.3), (1.1, 3.2, 2.8), 45, **k),
-    "line": lambda **k: P((-0.4, 7.2, 7.4), (0, 3.4, -2.5), 66, **k),
-    "crowd": lambda **k: P((0, 8.8, 8.2), (0, 3.2, -3.5), 72, **k),
-    "pile": lambda **k: P((-0.2, 4.4, 3.0), (-3.2, 2.4, 9.2), 55, **k),
-    "low_hero": lambda **k: P((-3.4, 1.3, 9.3), (-3.6, 4.7, 5.0), 56, **k),
-    "end": lambda **k: P((0.1, 4.5, -6.0), (-0.5, 3.5, 1.6), 52, **k),
-    "end_hands": lambda **k: P((0.9, 4.6, -1.6), (0.2, 3.5, 1.2), 45, **k),
+    "wide": lambda **k: P((0, 7.4, -17), (0, 5.8, 7), 30, **k),
+    "duel": lambda **k: P((-7.5, 5.4, 0.8), (-0.2, 4.5, 6.6), 10.5, **k),       # beide an den Griffen
+    "duel_mia": lambda **k: P((-7.5, 4.6, 0.8), (-0.1, 3.4, 5.6), 9, **k),      # dasselbe tiefer (Kind an den Griffen)
+    "duel_wide": lambda **k: P((-9.0, 6.0, -0.6), (0.2, 4.8, 7.0), 13, **k),    # dazu die Preiswand
+    "duel_hands": lambda **k: P((-6.2, 5.2, 1.9), (0, 4.0, 6.4), 4.6, **k),     # Griffe und Handschlag
+    "side_low": lambda **k: P((-11, 1.9, 8.0), (-0.3, 1.6, 7.4), 6.5, **k),     # von der Seite unter die Theke: Stiefel und Pedal
+    "side_lean": lambda **k: P((-12, 3.6, 8.4), (0, 3.0, 7.2), 7.5, **k),
+    "rick34": lambda **k: P((-5.6, 5.8, 1.6), (-0.1, 5.0, 8.1), 8.0, **k),      # Rick schraeg von vorn
+    "rick_face": lambda **k: P((-4.4, 6.2, 2.6), (-0.1, 5.9, 8.1), 3.8, **k),
+    "hero34": lambda **k: P((-5.2, 5.2, 8.7), (0, 4.1, 4.9), 7.0, **k),         # Held schraeg von vorn, Haende an den Griffen
+    "hero_face": lambda **k: P((-4.6, 5.4, 7.9), (0, 4.9, 4.6), 3.6, **k),
+    "hero_wait": lambda **k: P((-5.0, 5.0, 8.8), (1.6, 3.9, 2.9), 6.6, **k),    # Held wartet vor der Bude
+    "hero_wait_face": lambda **k: P((-4.4, 5.3, 8.4), (1.9, 5.0, 3.0), 3.2, **k),
+    "hero_low": lambda **k: P((0.3, 1.6, 9.0), (0, 4.9, 5.6), 5, **k),          # von unten (Ricks Blick aus dem Teddyhaufen)
+    "front_kids": lambda **k: P((1.1, 3.6, -4.4), (1.1, 3.1, 2.8), 7.6, **k),   # die Geschwister von vorn, Bude im Ruecken
+    "front_hug": lambda **k: P((1.1, 3.4, -2.6), (1.2, 3.0, 2.9), 5.8, **k),
+    "hands": lambda **k: P((-5.0, 5.0, 6.6), (0, 3.85, 5.75), 3.6, **k),        # beide Griffe
+    "slap": lambda **k: P((-4.6, 5.2, 6.9), (-0.25, 3.2, 6.45), 3.4, **k),      # Schein auf der Theke
+    "teddy": lambda **k: P((-4.9, 8.5, -0.5), (-4.9, 7.5, 9.9), 6.8, **k),
+    "timer": lambda **k: P((2.9, 7.3, 4.2), (3.4, 7.6, 8.25), 3, **k),
+    "dial": lambda **k: P((2.7, 5.5, 3.0), (3.25, 5.0, 8.2), 3.6, **k),
+    "cashbox": lambda **k: P((-5.4, 5.0, 4.4), (-2.5, 3.5, 8.3), 3.8, **k),
+    "box_take": lambda **k: P((-2.8, 5.4, 2.4), (-3.2, 4.0, 8.3), 6.5, **k),
+    "mia_watch": lambda **k: P((4.6, 5.6, 7.9), (2.3, 2.4, 2.9), 5.5, **k),     # von oben aus der Bude
+    "crowd": lambda **k: P((-3.6, 7.8, 7.6), (0.8, 3.2, -1.0), 16, **k),
+    "pile": lambda **k: P((-10, 3.0, 9.3), (-0.1, 1.8, 9.2), 6.5, **k),
+    "end": lambda **k: P((0.2, 4.2, -8.5), (0.1, 3.4, 0), 8.5, **k),
+    "end_hands": lambda **k: P((0.9, 4.8, -5.2), (0.9, 3.8, -0.5), 5.2, **k),
 }
 RICK_GEAR = [
     prop("Boater", show=True), prop("Stache", show=True), prop("Vest", show=True), prop("GoldTooth", show=True),
@@ -599,143 +611,188 @@ def sparks(on):
     return [prop("SparksL", emit=on), prop("SparksR", emit=on)]
 
 
+BOLTS = (("BoltA", 15), ("BoltB", 19), ("BoltC", 23), ("BoltD", 17))
+
+
 def bolts(on):
-    return [prop(n, show=on) for n in ("BoltA", "BoltB", "BoltC")]
+    """Blitze zucken unregelmaessig (blink = Wechsel pro Sekunde) statt starr zu leuchten"""
+    return [prop(n, blink=hz if on else False) for n, hz in BOLTS]
+
+
+def R(x, y, z, **kw):
+    """Greifpunkt im Rummel-Set: die Hand (der Fuss) landet genau dort"""
+    kw["to"] = F(x, y, z)
+    return kw
+
+
+# Wer wohin greift. Der Kunde schaut zur Bude (+Z): seine RECHTE Hand ist bei -X. Rick schaut zurueck (-Z): seine LINKE
+# Hand ist bei -X und liegt auf der Kasse neben ihm, mit der rechten zeigt er und schlaegt ein.
+GRIP = {"Right": R(-0.85, 3.8, 5.72), "Left": R(0.85, 3.8, 5.72)}
+NOGRIP = {"Right": False, "Left": False}
+RICK_BOX = {"Left": R(-2.5, 3.52, 8.25)}
+RICK_REST = {"Left": R(-2.5, 3.52, 8.25), "Right": False}
+PEDAL_UP = {"LeftFoot": R(-0.6, 1.15, 7.6, jit=0.1, hz=1.6)}
+PEDAL_DOWN = {"LeftFoot": R(-0.6, 0.78, 7.5, dur=0.1)}
+PEDAL_OFF = {"LeftFoot": False}
+SHAKE_HERO = R(0, 4.1, 6.3)
+SHAKE_RICK = R(0, 4.1, 6.72)
 
 
 SHOCK_WORDS = [
     # (Zeile, Wort oder 0 = Zeilenanfang, Befehle ...)
     # 0 "I was at the fair with my little sister when the carnival guy took her last dollar, zapped her off his machine,
     #    and laughed in her face."
-    (0, 0, C["wide"](push=0.3), act("Mia", pose="grab2_up", face="nervous")),
-    (0, "took", C["mia_dollar"](), act("Rick", place="FA_RickShake", pose="reach", face="smug"),
-     prop("MiaDollar", to=F(-3.9, 3.95, 7.0), dur=0.5, arc=0.5)),
-    (0, "zapped", C["side_hero"](shake=0.8), *sparks(True), *timer("1"), act("Mia", pose="shocked", face="shocked"),
-     act("Rick", place="FA_Rick", pose="lean_box"), prop("MiaDollar", show=False)),
-    (0, "off", act("Mia", walk="FA_MiaHit", dur=0.25, face="scared"), *sparks(False)),
-    (0, "laughed", C["low_rick"](), act("Rick", pose="laugh", face="laugh")),
+    (0, 0, C["wide"](push=4.0), act("Mia", face="happy", reach=GRIP), act("Rick", reach=RICK_BOX), prop("MiaDollar", show=False)),
+    (0, "took", C["rick34"](push=0.4), prop("MiaDollar", show=True),
+     act("Rick", face="smug", reach={"Right": R(1.3, 6.2, 7.4)}, hold="MiaDollar", up=True, off=[0, 0.4, -0.2, 90, 0, 0])),
+    (0, "zapped", C["duel_mia"](shake=0.9), *sparks(True), *timer("1"), act("Mia", pose="zap_stiff", face="shocked"),
+     act("Rick", hold=False, reach={"Right": False, **PEDAL_DOWN}), prop("MiaDollar", show=False), prop("PedalSpark", emit=True)),
+    (0, "off", act("Mia", reach=NOGRIP, walk="FA_MiaHit", dur=0.32, arc=0.7, back=True, pose="shocked", face="scared"), *sparks(False),
+     prop("PedalSpark", emit=False)),
+    (0, "laughed", C["rick34"](push=0.3), act("Rick", pose="belly_laugh", face="laugh", reach={"Left": False, **PEDAL_OFF},
+                                            wiggle={"joint": "Waist", "amp": 6, "hz": 5, "dur": 2.2})),
     # 1 Rick: "Ten seconds on the handles wins the bear, sweetheart, and you lasted one. Easy money!"
-    (1, 0, C["knee_rick"](), act("Rick", pose="point", face="smug"), act("Mia", face="sad", pose="sad")),
-    (1, "wins", C["teddy"](push=0.25)),
-    (1, "sweetheart,", C["knee_rick"](), act("Rick", pose="hand_out", face="sly")),
+    (1, 0, C["duel"](push=0.4), act("Rick", pose="idle", face="smug", reach={"Right": R(0.4, 4.4, 6.5), "Left": R(-2.5, 3.52, 8.25)}),
+     act("Mia", pose="sad", face="sad")),
+    (1, "wins", C["teddy"](push=0.3)),
+    (1, "sweetheart,", C["rick34"](push=0.3), act("Rick", pose="lean_fwd", face="sly", reach={"Right": R(1.0, 3.3, 7.0)})),
     (1, "lasted", C["timer"]()),
-    (1, "Easy", C["cashbox"](), act("Rick", pose="lean_box", face="laugh")),
+    (1, "Easy", C["cashbox"](push=0.3), act("Rick", pose="idle", face="laugh", reach={"Left": R(-2.5, 3.6, 8.25, jit=0.14, hz=4), "Right": False})),
     # 2 "Mia had saved all summer for that giant teddy, and now her piggy bank was empty and she was crying into my shirt."
-    (2, 0, C["teddy"](push=0.3), *timer("0")),
-    (2, "now", cam("medium", actor="Mia", side=0, dist=4.6), prop("Piggy", show=True),
-     act("Mia", pose="hold_chest", face="sad", hold="Piggy", off=[0, -0.1, -0.45, 180, 90, 0])),
-    (2, "crying", C["kids"](), act("Mia", hold=False), prop("Piggy", show=False),
-     act("Mia", place="FA_MiaHug", pose="hug", face="cry"), act("Kid", face="sad", look=-25)),
+    (2, 0, C["front_kids"](push=0.3), *timer("0"), act("Mia", place="FA_MiaTurn", pose="sad", face="sad"),
+     act("Kid", place="FA_HeroHug", face="sad", pose="look_down", look=20), act("Rick", reach=RICK_REST)),
+    (2, "now", C["front_hug"](push=0.3), prop("Piggy", show=True), act("Mia", pose="idle", face="sad",
+     reach={"Right": R(0.65, 2.5, 2.0, jit=0.12, hz=3), "Left": R(-0.05, 2.5, 2.0, jit=0.12, hz=3)},
+     hold="Piggy", hand="Both", off=[0, 0.15, -0.1, 0, -90, 180])),
+    (2, "crying", C["front_hug"](push=0.3), act("Mia", hold=False, hand="Both"), prop("Piggy", show=False),
+     act("Mia", place="FA_MiaHug", pose="lean_fwd", face="cry", reach={"Right": R(1.9, 2.7, 3.45), "Left": R(1.85, 2.7, 2.5)}),
+     act("Kid", face="sad", look=0, reach={"Left": R(1.15, 4.05, 2.7)})),
     # 3 "That's when I saw his boot, because every time a kid got close to ten, Big Rick stomped a hidden pedal under the
     #    counter, and nobody had ever won that bear."
-    (3, 0, C["pedal"](push=0.3), act("Rick", pose="idle", face="smug"), act("Kid", face="suspicious", look=0)),
-    (3, "every", C["side_hero"](), act("Boy", place="FA_Boy", pose="grab2", face="nervous"), *timer("8")),
-    (3, "close", *timer("9")),
-    (3, "stomped", C["pedal"](shake=0.6), act("Rick", pose="stomp"), prop("PedalSpark", emit=True)),
-    (3, "hidden", act("Rick", pose="idle"), *sparks(True), act("Boy", pose="shocked", face="shocked")),
-    (3, "nobody", C["teddy"](), prop("PedalSpark", emit=False), *sparks(False), *timer("0"),
-     act("Boy", place="FA_C3", pose="sad", face="sad")),
+    (3, 0, C["side_low"](push=0.3), act("Rick", pose="idle", face="smug", reach=PEDAL_UP),
+     act("Kid", place="FA_HeroBack", pose="idle", face="suspicious", reach=NOGRIP),
+     act("Mia", reach=NOGRIP, pose="sad", place="FA_MiaLook"), act("Boy", place="FA_Boy", face="nervous", reach=GRIP), *timer("8")),
+    (3, "every", C["duel_mia"](push=0.3)),
+    (3, "close", C["timer"](), *timer("9")),
+    (3, "stomped", C["side_low"](shake=0.7), act("Rick", reach=PEDAL_DOWN), prop("PedalSpark", emit=True)),
+    (3, "hidden", C["duel_mia"](shake=0.8), *sparks(True), act("Boy", pose="zap_stiff", face="shocked")),
+    (3, "under", act("Boy", reach=NOGRIP, walk="FA_BoyHit", dur=0.3, arc=0.7, back=True, pose="shocked", face="scared"), *sparks(False),
+     prop("PedalSpark", emit=False)),
+    (3, "nobody", C["teddy"](push=0.3), *timer("0"), act("Boy", place="FA_Off"), act("Rick", reach=PEDAL_OFF)),
     # 4 "My fists shook, but there was one thing Rick didn't know about me. I can't feel pain."
-    (4, 0, C["kids"](push=0.2), act("Kid", face="angry", pose="hips"), act("Mia", place="FA_MiaWatch", pose="sad", face="sad")),
-    (4, "Rick", C["knee_rick"](), act("Rick", pose="lean_box", face="smug")),
-    (4, "I", P((1.4, 4.6, 6.6), (1.5, 4.45, 2.6), 55, push=0.35), act("Kid", face="sly")),
+    (4, 0, C["hero_wait"](push=0.3), act("Kid", face="angry", pose="fists", wiggle={"joint": "RightElbow", "amp": 5, "hz": 9, "dur": 1.6})),
+    (4, "Rick", C["rick34"](push=0.3), act("Rick", pose="idle", face="smug")),
+    (4, "I", C["hero_wait_face"](push=0.4), act("Kid", face="sly", pose="idle")),
     # 5 "So I slapped my last dollar on the counter and grabbed both handles."
-    (5, 0, C["dollar"](), act("Kid", place="FA_Hero", pose="point_down", face="smug"), prop("Dollar", show=True)),
-    (5, "grabbed", C["side_hero"](), act("Kid", pose="grab2", face="calm")),
+    (5, 0, C["slap"](shake=0.5), act("Kid", place="FA_Hero", pose="idle", face="smug", reach={"Right": R(-0.25, 3.32, 6.45, dur=0.12)}),
+     prop("Dollar", show=True), act("Mia", place="FA_MiaWatch", pose="idle", face="nervous"),
+     *[act(n, walk="FA_" + n, dur=1.6) for n, _t in CROWD]),
+    (5, "grabbed", C["hero34"](push=0.3), act("Kid", reach=GRIP, face="calm")),
     # 6 Rick: "Another one! Hold on tight, tough guy."
-    (6, 0, C["knee_rick"](), act("Rick", pose="hands_hips", face="laugh"), prop("Dollar", show=False)),
+    (6, 0, C["rick34"](push=0.3), act("Rick", pose="idle", face="laugh", reach={"Right": R(0.3, 4.9, 6.5)}), prop("Dollar", show=False)),
     # 7 "He stomped the pedal and sparks jumped across my knuckles, but I just yawned while the timer counted eight, nine, ten."
-    (7, 0, C["pedal"](shake=0.6), act("Rick", pose="stomp", face="sly"), prop("PedalSpark", emit=True)),
-    (7, "sparks", C["hands"](shake=0.5), *sparks(True), act("Rick", pose="idle")),
-    (7, "but", C["knee_hero"](), act("Kid", pose="yawn", face="blank"), prop("PedalSpark", emit=False)),
+    (7, 0, C["side_low"](shake=0.7), act("Rick", face="sly", reach={"Right": False, **PEDAL_DOWN}), prop("PedalSpark", emit=True)),
+    (7, "sparks", C["hands"](shake=0.5), *sparks(True)),
+    (7, "but", C["hero34"](push=0.3), act("Kid", face="blank", pose="yawn_head", reach={"Left": R(0.12, 4.72, 5.2)}), prop("PedalSpark", emit=False)),
     (7, "eight,", C["timer"](), *timer("8")),
     (7, "nine,", *timer("9")),
     (7, "ten.", *timer("10")),
     # 8 Held: "Is it plugged in?"
-    (8, 0, C["knee_hero"](), act("Kid", pose="grab2", face="blank"), *sparks(False)),
+    (8, 0, C["duel"](push=0.4), act("Kid", pose="idle", face="blank", reach=GRIP), *sparks(False), act("Rick", face="shocked", reach=PEDAL_OFF)),
     # 9 "The whole line burst out laughing, and Rick's face went red."
-    (9, 0, C["line"](), *crowd(pose="laugh", face="laugh"), act("Mia", face="laugh", pose="idle")),
-    (9, "Rick's", C["low_rick"](push=0.3), act("Rick", face="angry", pose="hips")),
+    (9, 0, C["crowd"](push=0.4), *crowd(pose="laugh", face="laugh"), act("Mia", face="laugh", pose="idle")),
+    (9, "Rick's", C["rick_face"](push=0.5), act("Rick", face="angry", flush=0.55)),
     # 10 Rick: "The machine's broken, that doesn't count! Double or nothing, thirty seconds, full power!"
-    (10, 0, C["knee_rick"](shake=0.4), act("Rick", pose="point", face="angry"), *crowd(pose="idle", face="happy"), *timer("0")),
-    (10, "thirty", C["dial"](), act("Rick", place="FA_RickDial", pose="dial"), *dial_at(2)),
+    (10, 0, C["rick34"](shake=0.4), act("Rick", pose="lean_fwd", face="angry", reach={"Right": R(0.3, 4.9, 6.3, jit=0.12, hz=5)}),
+     *crowd(pose="idle", face="happy"), *timer("0")),
+    (10, "Double", C["duel"](push=0.4)),
+    (10, "thirty", C["dial"](), act("Rick", pose="idle", reach={"Right": False}), *dial_at(2)),
     (10, "full", *dial_at(3)),
     # 11 "He cranked the dial into the red, and that's when I smelled smoke. My stomach dropped, because not feeling pain
     #     doesn't mean you can't get cooked. If I held on, my hands would fry, but if I let go, Mia's money was gone for good."
-    (11, 0, C["dial"](shake=0.5, push=0.3), *dial_at(4), prop("TowerSparks", emit=True), *sparks(True)),
-    (11, "that's", C["hands"](), prop("HandSmoke", emit=True)),
-    (11, "My", C["face_hero"](push=0.35), act("Kid", face="shocked")),
+    (11, 0, C["dial"](shake=0.6, push=0.3), *dial_at(4), prop("TowerSparks", emit=True), *sparks(True), act("Rick", flush=0.25)),
+    (11, "that's", C["hands"](push=0.3), prop("HandSmoke", emit=True), act("Rick", face="smug", flush=0)),
+    (11, "My", C["hero_face"](push=0.4), act("Kid", face="shocked")),
     (11, "you", act("Kid", face="nervous")),
-    (11, "If", C["hands"](push=0.3), prop("HandleGlow", show=True)),
-    (11, "but", cam("medium", actor="Mia", side=0, dist=4.8), prop("Piggy", show=True),
-     act("Mia", pose="hold_chest", face="scared", hold="Piggy", off=[0, -0.1, -0.45, 0, 90, 0])),
+    (11, "If", C["hands"](push=0.4), prop("HandleGlow", show=True)),
+    (11, "but", C["mia_watch"](push=0.3), prop("Piggy", show=True), act("Mia", face="scared",
+     reach={"Right": R(1.95, 2.5, 3.45), "Left": R(2.65, 2.5, 3.45)}, hold="Piggy", hand="Both", off=[0, 0.15, -0.1, 0, -90, 0])),
     # 12 "So I looked for a way out, and there it was. Rick was leaning on his metal cash box with one hand, grinning at me."
-    (12, 0, C["knee_hero"](), act("Kid", face="nervous", look=30), act("Rick", place="FA_Rick", pose="lean_box", face="smug")),
-    (12, "way", act("Kid", look=-35)),
-    (12, "there", act("Kid", face="sly")),
-    (12, "Rick", C["knee_rick"](push=0.25)),
-    (12, "metal", C["cashbox"](push=0.3)),
+    (12, 0, C["hero34"](push=0.3), act("Kid", face="nervous", look=30)),
+    (12, "way", act("Kid", look=-30)),
+    (12, "there", act("Kid", face="sly", look=-12)),
+    (12, "Rick", C["cashbox"](push=0.4)),
+    (12, "grinning", C["rick34"](push=0.3), act("Rick", face="smug", pose="idle")),
     # 13 "I let go of one handle and held out my free hand. Deal. Shake on it?"
-    (13, 0, C["side_hero_r"](), act("Kid", pose="offer_right", face="fakesmile", look=-20), prop("SparksR", emit=False)),
-    (13, "Deal.", C["hand"](push=0.25)),
+    (13, 0, C["duel"](push=0.4), act("Kid", face="fakesmile", look=0, reach={"Right": SHAKE_HERO}), prop("SparksR", emit=False)),
+    (13, "Deal.", C["hero34"](push=0.3)),
     # 14 Rick: "Easy money, kid."
-    (14, 0, C["low_rick"](), act("Rick", pose="laugh", face="laugh")),
+    (14, 0, C["rick34"](push=0.3), act("Rick", pose="lean_fwd", face="laugh", reach={"Right": R(0.3, 4.6, 7.0)})),
     # 15 "He grabbed my hand, and every volt in that machine went straight through me and into him."
-    (15, 0, C["shake"](), act("Rick", place="FA_RickShake", pose="shake", face="smug")),
-    (15, "every", C["wide_near"](shake=1.2), *bolts(True), prop("RickZap", show=True, emit=True),
-     act("Rick", hold="RickZap", hand="UpperTorso", off=[0, 0, 0, 0, 0, 0]), act("Rick", pose="zapped", face="shocked",
-                                                                              wiggle={"joint": "Waist", "amp": 7, "hz": 13, "dur": 12})),
-    (15, "into", C["full_rick"](shake=1.5), act("Rick", hold=False, hand="Head"), prop("Boater", show=False),
+    (15, 0, C["duel_hands"](push=0.3), act("Rick", face="smug", reach={"Right": dict(SHAKE_RICK, dur=0.15)})),
+    (15, "every", C["duel"](shake=1.3), *bolts(True), prop("RickZap", show=True, emit=True), prop("BoxSpark", emit=True),
+     act("Rick", hold="RickZap", hand="UpperTorso", off=[0, 0, 0, 0, 0, 0]),
+     act("Rick", pose="zap_stiff", face="shocked", reach={"Right": dict(SHAKE_RICK, jit=0.1, hz=12)},
+         wiggle={"joint": "Waist", "amp": 5, "hz": 13, "dur": 14}),
+     act("Kid", face="smug", reach={"Right": dict(SHAKE_HERO, jit=0.1, hz=12)})),
+    (15, "into", C["rick34"](shake=1.5), act("Rick", hold=False, hand="Head"), prop("Boater", show=False),
      prop("HairUp", show=True), act("Rick", hold="HairUp", hand="Head", off=[0, 0.6, 0, 0, 0, 0]), act("Rick", face="panic")),
     # 16 Rick schreit
-    (16, 0, cam("face", actor="Rick", side=15, shake=1.6)),
+    (16, 0, C["rick_face"](shake=1.6)),
     # 17 "His hair shot straight up and his gold tooth lit up like a light bulb, but he couldn't let go, because his own
     #     machine wouldn't let him."
-    (17, 0, C["knee_rick"](shake=0.8)),
-    (17, "his", cam("face", actor="Rick", side=-10, dist=2.2, shake=0.6), prop("ToothGlow", show=True),
+    (17, 0, C["rick34"](shake=0.8, push=0.4)),
+    (17, "his", C["rick_face"](shake=0.6, push=0.3), prop("ToothGlow", show=True),
      act("Rick", hold="ToothGlow", hand="Head", off=[0.12, -0.42, -0.9, 0, 0, 0], keep=True)),
-    (17, "but", C["shake"](shake=0.8, push=0.3)),
+    (17, "but", C["duel_hands"](shake=0.8, push=0.3)),
+    (17, "because", C["duel"](shake=0.9)),
     # 18 Rick: "Turn it off! Turn it off!"
-    (18, 0, C["full_rick"](shake=1.2), act("Rick", face="panic")),
+    (18, 0, C["rick34"](shake=1.2), act("Rick", face="panic")),
     # 19 Held: "I can't, my hand's full. Mia, how long was it again?"
-    (19, 0, C["knee_hero"](), act("Kid", face="smug", look=0)),
-    (19, "Mia,", act("Kid", look=35)),
+    (19, 0, C["hero34"](push=0.3), act("Kid", face="smug", look=0)),
+    (19, "Mia,", act("Kid", look=40)),
     # 20 Mia: "Ten seconds! One! Two! Three!"
-    (20, 0, cam("medium", actor="Mia", side=0, dist=4.8), act("Mia", hold=False), prop("Piggy", show=False),
+    (20, 0, C["mia_watch"](push=0.3), act("Mia", hold=False, hand="Both", reach=NOGRIP), prop("Piggy", show=False),
      act("Mia", pose="cheer", face="excited"), *timer("0")),
-    (20, "One!", *timer("1"), act("Mia", pose="count")),
+    (20, "One!", *timer("1"), act("Mia", wiggle={"joint": "RightShoulder", "amp": 10, "hz": 2.4, "dur": 4})),
     (20, "Two!", *timer("2")),
     (20, "Three!", *timer("3")),
     # 21 "Two hundred people counted with her, and at ten I let go and Rick flew backwards into his own prize wall while
     #     teddies rained down on him."
-    (21, 0, C["crowd"](push=0.3), *crowd(pose="cheer", face="excited"), act("Kid", look=0)),
+    (21, 0, C["crowd"](push=0.4), *crowd(pose="cheer", face="excited"), act("Kid", look=0)),
     (21, "at", C["timer"](), *timer("10")),
-    (21, "I", C["shake"]()),
-    (21, "let", act("Kid", pose="grab2", face="smug"), *bolts(False), prop("RickZap", emit=False), prop("TowerSparks", emit=False),
-     *sparks(False), prop("HandSmoke", emit=False), prop("HandleGlow", show=False)),
-    (21, "Rick", C["wide_near"](shake=1.0), act("Rick", walk="FA_RickWall", dur=0.28, arc=1.2, pose="shocked"),
+    (21, "I", C["duel_wide"]()),
+    (21, "let", act("Kid", face="smug", reach={"Right": R(-0.85, 3.8, 5.72)}), *bolts(False), prop("RickZap", emit=False), prop("BoxSpark", emit=False),
+     prop("TowerSparks", emit=False), *sparks(False), prop("HandSmoke", emit=False), prop("HandleGlow", show=False)),
+    (21, "Rick", C["duel_wide"](shake=1.1), act("Rick", reach={"Left": False, "Right": False}, walk="FA_RickWall", dur=0.3, arc=1.3, back=True, pose="shocked"),
      act("Rick", hold=False, hand="UpperTorso"), prop("RickZap", show=False)),
     (21, "prize", act("Rick", place="FA_Off"), prop("TeddyPile", show=True), prop("HairUp", show=False), prop("ToothGlow", show=False),
      prop("Stache", show=False), prop("Vest", show=False), prop("GoldTooth", show=False),
-     *[prop("TeddyFall%d" % i, show=True, to=F(-5.9 + i * 0.85, 0.5 + (i % 2) * 0.9, 7.4 + (i % 3) * 0.7), dur=0.45 + 0.08 * i, arc=0.0)
+     *[prop("TeddyFall%d" % i, show=True, to=F(-2.0 + i * 0.6, 0.5 + (i % 2) * 0.9, 8.4 + (i % 3) * 0.55), dur=0.45 + 0.08 * i, arc=0.0)
        for i in range(1, 7)]),
     (21, "teddies", C["pile"](shake=0.6)),
     # 22 "I put the giant bear in Mia's arms, took her dollars back out of the cash box, and leaned over the counter."
-    (22, 0, C["kids"](), prop("BigTeddy", show=False), prop("BigTeddyHeld", show=True), act("Kid", place="FA_HeroBack", pose="offer", face="happy"),
-     act("Mia", place="FA_MiaHug", pose="hug", face="excited", hold="BigTeddyHeld", hand="UpperTorso", off=[0, -1.2, -1.3, 0, 180, 0]),
-     *dial_at(1), *timer("0")),
-    (22, "took", C["cashbox"](), act("Kid", place="FA_HeroBox", pose="reach", face="smug"), prop("BoxMoney", show=False),
-     prop("Dollars", show=True), act("Kid", hold="Dollars", off=[0, -0.15, -0.25, 0, 0, 0])),
-    (22, "leaned", C["low_hero"](push=0.3), act("Kid", pose="lean_counter", face="smug", hold=False), prop("Dollars", show=False)),
+    (22, 0, C["front_kids"](push=0.3), prop("BigTeddy", show=False), prop("BigTeddyHeld", show=True),
+     act("Kid", place="FA_HeroGive", pose="idle", face="happy", reach={"Right": False, "Left": R(0.75, 3.55, 2.7)}),
+     act("Mia", place="FA_MiaTeddy", pose="idle", face="excited", hold="BigTeddyHeld", hand="Both", off=[0, -1.66, -0.15, 0, 0, 0],
+         reach={"Right": R(1.05, 2.4, 1.9), "Left": R(-0.25, 2.4, 1.9)}),
+     *dial_at(1), *timer("0"), *[act(n, place="FA_E" + n[1:], pose="cheer", face="happy") for n, _t in CROWD]),
+    (22, "took", C["box_take"](push=0.3), act("Kid", place="FA_HeroBox", face="smug", reach={"Left": False, "Right": R(-2.6, 3.6, 8.3)})),
+    (22, "dollars", act("Kid", place="FA_HeroBox2", reach={"Right": R(-3.0, 5.3, 7.7)}, hold="Dollars", up=True, off=[0, 0.35, -0.2, 90, 0, 0]),
+     prop("BoxMoney", show=False), prop("Dollars", show=True)),
+    (22, "leaned", C["side_lean"](push=0.3), act("Kid", place="FA_HeroLean", pose="lean_fwd", face="smug", hold=False,
+     reach={"Right": R(-0.75, 3.3, 6.3), "Left": R(0.75, 3.3, 6.3)}), prop("Dollars", show=False)),
     # 23 Held: "Easy money."
+    (23, 0, C["hero_low"](push=0.3)),
     # 24 "I didn't feel a thing, but Mom still checked my hands twice."
-    (24, 0, C["end"](push=0.3), act("Kid", place="FA_HeroEnd", pose="look_hands", face="calm"),
-     act("Mia", place="FA_MiaEnd", face="laugh"), *crowd(pose="cheer", face="happy")),
-    (24, "Mom", C["end_hands"](push=0.3), act("Kid", face="sheepish")),
+    (24, 0, C["end"](push=0.5), act("Kid", place="FA_HeroEnd", pose="idle", face="calm", reach=NOGRIP),
+     act("Mia", place="FA_MiaEnd", face="laugh", reach={"Right": R(-0.05, 2.4, -1.0), "Left": R(-1.35, 2.4, -1.0)})),
+    (24, "Mom", C["end_hands"](push=0.3), act("Kid", pose="look_hands", face="sheepish")),
 ]
 
 
 def _shock():
+    import os, sys
     here = os.path.dirname(os.path.abspath(__file__))
     sys.path.insert(0, os.path.join(here, "..", "src"))
     from snipload import stories as S
@@ -753,12 +810,12 @@ def _shock():
         "roles": {"narrator": "Kid", "carnie": "Rick", "sister": "Mia"},
         "say": {8: (0, None), 13: (12, None), 19: (0, None), 23: (0, None)},
         "actors": [
-            {"name": "Kid", "template": "Me", "place": "FA_HeroBack", "face": "calm"},
+            {"name": "Kid", "template": "Me", "place": "FA_HeroWait", "face": "calm"},
             {"name": "Mia", "place": "FA_Mia", "face": "nervous"},
             {"name": "Rick", "place": "FA_Rick", "face": "smug"},
-        ] + [{"name": n, "template": t, "place": "FA_" + n, "face": "happy"} for n, t in CROWD]
-          + [{"name": "Boy", "template": "Boy", "place": "FA_C3", "face": "happy"}],
-        "start": [light("fair")] + RICK_GEAR + timer("0") + dial_at(1) + [act("Rick", pose="lean_box")],
+        ] + [{"name": n, "template": t, "place": "FA_S" + n[1:], "face": "happy"} for n, t in CROWD]
+          + [{"name": "Boy", "template": "Boy", "place": "FA_Off", "face": "happy"}],
+        "start": [light("fair")] + RICK_GEAR + timer("0") + dial_at(1) + [act("Rick", pose="idle", reach=RICK_BOX)],
         "beats": beats,
     }
 

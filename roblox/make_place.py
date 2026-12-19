@@ -44,9 +44,21 @@ def main():
                     script("LocalScript", "StoryRunner", os.path.join(here, "runner.client.luau"))))
     ss = item("ServerStorage", "ServerStorage", "",
               "".join(script("ModuleScript", os.path.splitext(os.path.basename(p))[0], p) for p in sets))
+    setup = """-- baut beim Start des Spieltests das Set und die Figuren (nichts muss von Hand ausgefuehrt werden)
+local SS = game:GetService("ServerStorage")
+local RS = game:GetService("ReplicatedStorage")
+for _, m in ipairs(SS:GetChildren()) do
+	if m:IsA("ModuleScript") then print("StorySetup:", require(m)) end
+end
+require(RS:WaitForChild("StoryKit")).buildActors()
+RS:SetAttribute("StoryReady", true)
+print("StorySetup: fertig")
+"""
+    sss = item("ServerScriptService", "ServerScriptService", "",
+               item("Script", "StorySetup", f'<ProtectedString name="Source">{cdata(setup)}</ProtectedString>'))
     xml = ('<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
            'xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">'
-           '<External>null</External><External>nil</External>' + rs + sps + ss + '</roblox>')
+           '<External>null</External><External>nil</External>' + rs + sps + ss + sss + '</roblox>')
     with open(out, "w", encoding="utf-8") as f:
         f.write(xml)
     print(out, len(xml), "Zeichen")

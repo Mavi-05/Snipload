@@ -498,9 +498,9 @@ local AVATARS = {
 Kit.AVATARS = AVATARS
 
 -- Rummel-Story: Budenbesitzer (Hut, Schnurrbart, Weste als Requisiten), kleine Schwester, Leute in der Schlange
-AVATARS.Rick = {head = 11180212350, skin = {214, 160, 120}, torso = {246, 242, 232}, scale = 1.22,
+AVATARS.Rick = {head = 11180212350, skin = {214, 160, 120}, torso = {246, 242, 232}, sleeves = {246, 242, 232}, scale = 1.22,
 	scales = {h = 1, w = 1.12, d = 1.05, head = 1, bt = 0.3, pr = 0.3},
-	layered = {{"Pants", 95314484998181}, {"Hair", 4903929776}}}
+	layered = {{"Pants", 95314484998181}, {"LeftShoe", 9482987287}, {"RightShoe", 9482991343}, {"Hair", 4903929776}}}
 AVATARS.Mia = {head = 10725626210, skin = {211, 167, 131}, torso = {255, 150, 195}, pants = 855785499, scale = 0.72,
 	scales = {h = 1, w = 0.9, d = 0.9, head = 1.12, bt = 0.2, pr = 0.2},
 	layered = {{"Hair", 140517059711550}}}
@@ -607,6 +607,16 @@ local function buildAvatar(name, a)
 	-- einmal in den Workspace, damit Accessoires und Layered Clothing sitzen (und mitskalieren)
 	model.Parent = workspace
 	if a.scale and a.scale ~= 1 then model:ScaleTo(a.scale) end
+	if a.sleeves then
+		-- Hemdaermel: Ober- und Unterarm in Hemdfarbe, die Haende bleiben Haut (nackte Arme wirken im Bild wie Kloetze)
+		local c = rgb(a.sleeves[1], a.sleeves[2], a.sleeves[3])
+		for _, n in ipairs({"LeftUpperArm", "LeftLowerArm", "RightUpperArm", "RightLowerArm"}) do
+			local p = model:FindFirstChild(n)
+			if p then p.Color = c end
+		end
+		local bc = model:FindFirstChildOfClass("BodyColors")
+		if bc then bc:Destroy() end
+	end
 	model.Parent = nil
 	assemble(model)
 	return model
@@ -714,6 +724,13 @@ local POSES = {
 		Waist = V(-12), Neck = V(-18), RightShoulder = V(30), LeftShoulder = V(30), RightElbow = V(40), LeftElbow = V(40)},
 	sad = {Neck = V(-18), Waist = V(-6), RightShoulder = V(-25, 20, 0), RightElbow = V(50), LeftShoulder = V(-25, -20, 0), LeftElbow = V(50)},
 	hands_hips = {RightShoulder = V(8, 0, 34), RightElbow = V(96), LeftShoulder = V(8, 0, -34), LeftElbow = V(96)},
+	-- breitbeinig und steif (unter Strom), Kopf im Nacken; die Arme setzt das Greifen
+	zap_stiff = {RightHip = V(0, 0, 16), LeftHip = V(0, 0, -16), Waist = V(10), Neck = V(18), RightShoulder = V(20, 0, 70), RightElbow = V(40),
+		LeftShoulder = V(20, 0, -70), LeftElbow = V(40)},
+	lean_fwd = {Waist = V(-22), Neck = V(12)},
+	yawn_head = {Neck = V(16), Waist = V(5)},
+	belly_laugh = {Waist = V(12), Neck = V(14), RightShoulder = V(30, 0, 22), RightElbow = V(70), LeftShoulder = V(30, 0, -22), LeftElbow = V(70)},
+	fists = {RightShoulder = V(6, 0, 12), RightElbow = V(28), LeftShoulder = V(6, 0, -12), LeftElbow = V(28), Waist = V(-4), Neck = V(-6)},
 	wave = {RightShoulder = V(10, 0, 150), RightElbow = V(30)},
 	chef = {RightShoulder = V(10, 0, 34), RightElbow = V(96), LeftShoulder = V(8, 0, -34), LeftElbow = V(96), Waist = V(6), Neck = V(8)},
 	type = {RightShoulder = V(40), RightElbow = V(50), LeftShoulder = V(40), LeftElbow = V(50), Neck = V(-10)},
@@ -756,7 +773,7 @@ local POSES = {
 	drop_in = {RightShoulder = V(-20, 20, 0), RightElbow = V(120)},
 	-- Rummel-Story
 	grab2 = {RightShoulder = V(78, 0, 8), RightElbow = V(8), LeftShoulder = V(78, 0, -8), LeftElbow = V(8)},
-	grab2_up = {RightShoulder = V(108, 0, 8), RightElbow = V(6), LeftShoulder = V(108, 0, -8), LeftElbow = V(6)},
+	grab2_up = {RightShoulder = V(112, 0, 8), RightElbow = V(6), LeftShoulder = V(108, 0, -8), LeftElbow = V(6)},
 	yawn = {RightShoulder = V(0, 70, -30), RightElbow = V(135), LeftShoulder = V(78, 0, -8), LeftElbow = V(8), Neck = V(10)},
 	offer_right = {LeftShoulder = V(78, 0, -8), LeftElbow = V(8), RightShoulder = V(62, 0, 30), RightElbow = V(14), RightWrist = V(0, -80, 0)},
 	shake = {RightShoulder = V(72, 0, -14), RightElbow = V(8), RightWrist = V(0, 80, 0), Waist = V(-20), LeftShoulder = V(42, 0, -22), LeftElbow = V(24)},
@@ -773,6 +790,8 @@ Kit.POSES = POSES
 
 ------------------------------------------------------------------------------------------------ Regisseur
 local State = {}
+-- zum Pruefen von aussen (Studio-Konsole): Posen aendern, Figuren und Kamera abfragen
+function Kit.getState() return State end
 
 local function findMark(name)
 	local set = workspace:FindFirstChild("StorySet_Kitchen")
@@ -906,12 +925,13 @@ function Actor:place(markName)
 	self.move = nil
 end
 
-function Actor:walkTo(markName, t, dur, arc)
+function Actor:walkTo(markName, t, dur, arc, back)
 	local mk = findMark(markName)
 	if not mk then return end
 	local goal = CFrame.new(mk.Position + Vector3.new(0, self.hipY, 0)) * (mk.CFrame - mk.CFrame.Position)
 	-- arc > 0: Sprung (Bogen nach oben, Beine angezogen) statt Gehen
-	self.move = {from = self.cf, to = goal, t0 = t, dur = math.max(0.2, dur or 1.0), arc = arc}
+	-- back: rueckwaerts (geschleudert) - die Figur dreht sich nicht in Laufrichtung
+	self.move = {from = self.cf, to = goal, t0 = t, dur = math.max(0.2, dur or 1.0), arc = arc, back = back}
 end
 
 function Actor:setPose(name, t, dur)
@@ -963,6 +983,87 @@ function Actor:predictHands()
 	return out
 end
 
+-- Greifen: Hand oder Fuss landet GENAU auf einem Punkt (zwei Gelenke, z. B. Schulter + Ellbogen). Posen allein
+-- treffen Griffe, Kasse oder die Hand des anderen nie genau - und je nach Figurengroesse woanders.
+local CHAINS = {
+	Right = {a = "RightShoulder", b = "RightElbow", c = "RightWrist", pole = Vector3.new(0.7, -1, 0.5)},
+	Left = {a = "LeftShoulder", b = "LeftElbow", c = "LeftWrist", pole = Vector3.new(-0.7, -1, 0.5)},
+	RightFoot = {a = "RightHip", b = "RightKnee", c = "RightAnkle", pole = Vector3.new(0.1, 0.2, -1)},
+	LeftFoot = {a = "LeftHip", b = "LeftKnee", c = "LeftAnkle", pole = Vector3.new(-0.1, 0.2, -1)},
+}
+local function arcRot(from, to)
+	local dot = clamp(from:Dot(to), -1, 1)
+	local axis = from:Cross(to)
+	if axis.Magnitude < 1e-4 then
+		if dot > 0 then return CFrame.new() end
+		axis = from:Cross(Vector3.xAxis)
+		if axis.Magnitude < 1e-3 then axis = from:Cross(Vector3.yAxis) end
+	end
+	return CFrame.fromAxisAngle(axis.Unit, math.acos(dot))
+end
+
+function Actor:setReach(key, r, t)
+	self.reach = self.reach or {}
+	if not CHAINS[key] then return end
+	if r == false or r == nil then
+		local cur = self.reach[key]
+		if cur and not cur.offT then cur.offT = t end
+		self.model:SetAttribute("Reach_" .. key, nil)
+		return
+	end
+	local to = r.to or r
+	local old = self.reach[key]
+	-- fuer die Kontrolle von aussen: wohin diese Hand gerade greifen soll
+	self.model:SetAttribute("Reach_" .. key, Vector3.new(to[1], to[2], to[3]))
+	self.reach[key] = {to = Vector3.new(to[1], to[2], to[3]), t0 = t, dur = r.dur or 0.2, jit = r.jit, hz = r.hz,
+		pole = r.pole and Vector3.new(r.pole[1], r.pole[2], r.pole[3]) or nil,
+		-- schon am Greifen: von der alten Stelle zur neuen gleiten statt aus der Pose neu anzusetzen
+		from = old and not old.offT and old.to or nil}
+end
+
+function Actor:solveReach(key, r, t)
+	local ch = CHAINS[key]
+	local A, B, C = self.motors[ch.a], self.motors[ch.b], self.motors[ch.c]
+	if not (A and B and C and A.Part0 and A.Part1) then return end
+	local w = smooth((t - r.t0) / math.max(0.01, r.dur))
+	local T = r.to
+	if r.from then
+		T = r.from:Lerp(r.to, w)
+		w = 1
+	end
+	if r.offT then
+		w = w * (1 - smooth((t - r.offT) / 0.2))
+		if t - r.offT >= 0.2 then self.reach[key] = nil return end
+	end
+	if w <= 0 then return end
+	if r.jit then T = T + Vector3.new(0, r.jit * math.sin(t * (r.hz or 9) * 2 * math.pi), 0) end
+	local P0 = A.Part0.CFrame
+	local S = (P0 * A.C0).Position
+	local restUp = P0 * A.C0 * A.C1:Inverse()
+	local e0 = (restUp * B.C0).Position
+	local L1 = (e0 - S).Magnitude
+	local h0 = (restUp * B.C0 * B.C1:Inverse() * C.C0 * C.C1:Inverse()).Position
+	local L2 = (h0 - e0).Magnitude
+	local toT = T - S
+	if toT.Magnitude < 1e-3 or L1 < 1e-3 or L2 < 1e-3 then return end
+	local d = clamp(toT.Magnitude, math.abs(L1 - L2) + 0.02, L1 + L2 - 0.01)
+	local dir = toT.Unit
+	local a = (L1 * L1 - L2 * L2 + d * d) / (2 * d)
+	local h = math.sqrt(math.max(L1 * L1 - a * a, 0))
+	local pole = self.root.CFrame:VectorToWorldSpace(r.pole or ch.pole)
+	local pp = pole - dir * pole:Dot(dir)
+	pp = pp.Magnitude > 1e-3 and pp.Unit or Vector3.yAxis
+	local E = S + dir * a + pp * h
+	local W1 = CFrame.new(S) * arcRot((e0 - S).Unit, (E - S).Unit) * CFrame.new(-S) * restUp
+	local restLow = W1 * B.C0 * B.C1:Inverse()
+	local Ep = (W1 * B.C0).Position
+	local hr = (restLow * C.C0 * C.C1:Inverse()).Position
+	local W2 = CFrame.new(Ep) * arcRot((hr - Ep).Unit, (S + dir * d - Ep).Unit) * CFrame.new(-Ep) * restLow
+	A.Transform = A.Transform:Lerp(A.C0:Inverse() * P0:Inverse() * W1 * A.C1, w)
+	B.Transform = B.Transform:Lerp(B.C0:Inverse() * W1:Inverse() * W2 * B.C1, w)
+	C.Transform = C.Transform:Lerp(CFrame.new(), w)
+end
+
 function Actor:update(t, dt)
 	-- Position (Gehen)
 	local walking = false
@@ -983,7 +1084,7 @@ function Actor:update(t, dt)
 			local dir = (mv.to.Position - mv.from.Position) * Vector3.new(1, 0, 1)
 			-- auf der Stelle: langsam umdrehen; beim Gehen: in Laufrichtung schauen
 			local rot = (mv.from - mv.from.Position):Lerp(mv.to - mv.to.Position, smooth(a))
-			if dir.Magnitude > 0.5 and a < 0.85 then
+			if dir.Magnitude > 0.5 and a < 0.85 and not mv.back then
 				rot = CFrame.lookAt(Vector3.new(), dir.Unit) - Vector3.new()
 			end
 			cf = CFrame.new(pos) * rot
@@ -1038,6 +1139,9 @@ function Actor:update(t, dt)
 		local v = pose[joint]
 		if v then mo.Transform = self:jointCF(joint, v) end
 	end
+	if self.reach then
+		for key, r in pairs(self.reach) do self:solveReach(key, r, t) end
+	end
 	-- Gesicht: Blinzeln und Mund
 	local blinkPhase = (t + self.seed * 1.7) % 3.6
 	local blink = blinkPhase < 0.12
@@ -1068,6 +1172,13 @@ function Actor:update(t, dt)
 	-- Blass werden
 	if self.pale > 0 then
 		self.head.Color = self.skin:Lerp(rgb(245, 245, 240), self.pale)
+	end
+	-- rot anlaufen (Wut)
+	if self.flush and self.flush > 0 then
+		self.head.Color = self.skin:Lerp(rgb(226, 70, 56), self.flush)
+	elseif self.flush == 0 then
+		self.head.Color = self.skin
+		self.flush = nil
 	end
 end
 
@@ -1256,13 +1367,13 @@ end
 local function applyLight(kind)
 	local set = workspace:FindFirstChild("StorySet_Kitchen")
 	-- Belichtung je Stimmung (Tag drinnen ist sonst ueberstrahlt, die dunkle Nacht zu schwarz)
-	Lighting.ExposureCompensation = (kind == "day" and -0.25) or (kind == "dark" and 0.35) or (kind == "fair" and 0.2) or 0
+	Lighting.ExposureCompensation = (kind == "day" and -0.25) or (kind == "dark" and 0.35) or (kind == "fair" and -0.4) or 0
 	if kind == "fair" then
 		-- Rummel bei Nacht: dunkelblauer Himmel, aber helle, warme Gesichter (Licht kommt von den Buden)
 		Lighting.ClockTime = 21.6
-		Lighting.Brightness = 1.3
-		Lighting.Ambient = rgb(104, 96, 128)
-		Lighting.OutdoorAmbient = rgb(84, 82, 116)
+		Lighting.Brightness = 0.8
+		Lighting.Ambient = rgb(78, 72, 100)
+		Lighting.OutdoorAmbient = rgb(60, 60, 88)
 		return
 	end
 	if kind == "night" then
@@ -1347,7 +1458,7 @@ local function runCue(c, t)
 		local A = State.actors[c.actor]
 		if not A then return end
 		if c.place then A:place(c.place) end
-		if c.walk then A:walkTo(c.walk, t, c.dur, c.arc) end
+		if c.walk then A:walkTo(c.walk, t, c.dur, c.arc, c.back) end
 		if c.chew then A.chewing = {t, t + c.chew} end
 		if c.shadow ~= nil then
 			local hl = A.model:FindFirstChild("StoryShadow")
@@ -1366,9 +1477,13 @@ local function runCue(c, t)
 			end
 		end
 		if c.pose then A:setPose(c.pose, t, c.blend) end
+		if c.reach then
+			for key, r in pairs(c.reach) do A:setReach(key, r, t) end
+		end
 		if c.face then A.expr = c.face end
 		if c.look ~= nil then A.lookYaw = c.look end
 		if c.pale then A.pale = c.pale end
+		if c.flush ~= nil then A.flush = c.flush end
 		if c.wiggle then A.wiggle = {joint = c.wiggle.joint, amp = c.wiggle.amp, hz = c.wiggle.hz, t0 = t, dur = c.wiggle.dur or 1} end
 		if c.hold ~= nil then
 			local hand = c.hand or "RightHand"
@@ -1387,7 +1502,12 @@ local function runCue(c, t)
 	if c.prop then
 		local p = findProp(c.prop)
 		if p then
-			if c.show ~= nil then setVisible(p, c.show) end
+			if c.show ~= nil then setVisible(p, c.show) State.blink[c.prop] = nil end
+			if c.blink ~= nil then
+				-- Blitz: zuckt unregelmaessig an und aus (blink = Wechsel pro Sekunde, false = aus)
+				State.blink[c.prop] = c.blink and {hz = c.blink, seed = #c.prop * 1.37} or nil
+				if not c.blink then setVisible(p, false) end
+			end
 			if c.emit ~= nil then
 				for _, e in ipairs(p:GetDescendants()) do
 					if e:IsA("ParticleEmitter") then e.Enabled = c.emit end
@@ -1447,6 +1567,15 @@ local function update(t, dt)
 			if glow then glow.Enabled = deg > 5 end
 		end
 		if a >= 1 then State.doors[name] = nil end
+	end
+	-- zuckende Blitze
+	for name, b in pairs(State.blink) do
+		local p = findProp(name)
+		if p then
+			local k = math.floor(t * b.hz + b.seed)
+			local on = (math.sin(k * 12.9898 + b.seed) * 43758.5453) % 1 > 0.38
+			if b.on ~= on then b.on = on setVisible(p, on) end
+		end
 	end
 	-- weich ein-/ausblenden
 	for name, f in pairs(State.fades) do
@@ -1617,7 +1746,7 @@ function Kit.play(json, startAt, freeze)
 	local data = HttpService:JSONDecode(json)
 	local gui = Kit.prepare()
 	State = {actors = {}, holds = {}, hats = {}, doors = {}, doorAngle = {}, moves = {}, follow = {}, shot = nil, dim = gui.Dim,
-		fades = {}, fadeVal = {}, dof = Kit.dof}
+		fades = {}, fadeVal = {}, blink = {}, dof = Kit.dof}
 	-- Figuren aus den Vorlagen
 	local tmpl = RS:WaitForChild("StoryActors")
 	for _, a in ipairs(data.actors or {}) do
