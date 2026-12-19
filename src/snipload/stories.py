@@ -132,6 +132,83 @@ TEMPO_MAX = 1.25                        # schneller klingt es gepresst
 # Einstellungen: was die Kamera in Roblox zeigt, ab welcher Zeile (Kuerzel siehe roblox_shots.lua).
 STORIES = [
     {
+        # ~70 s. Eigene Geschichte zum Aufhaenger "I can't feel pain" (Wunsch 19.12.: Aufhaenger und Machart duerfen
+        # vom Vorbild kommen, die Handlung nicht). Ein Schauplatz bei Nacht: Rummel, Bude "Shock Tower".
+        "id": "shock-tower",
+        "title": "The carnival scammer didn't know I can't feel pain ⚡",
+        "set": "fair",
+        "music": [(0, "carnival")],
+        "sfx": [(0, 0, "buzz", -10), (0, 3, "zap", -9), (1, 18, "pop", -12), (2, 2, "fair", -13), (2, 22, "zap", -10),
+                (3, 0, "ding", -12), (4, 3, "zap", -8), (4, 12, "zap", -9), (4, 14, "zap", -9), (4, 19, "coin", -10),
+                (6, 16, "click", -8), (7, 6, "coin", -8), (7, 8, "buzz", -9), (8, 1, "click", -7), (8, 3, "zap", -9),
+                (8, 6, "ding", -9), (10, 1, "click", -8), (10, 7, "zap", -6), (10, 9, "buzz", -8),
+                (10, 15, "buzz", -8), (10, 22, "zap", -9), (10, 26, "pop", -12), (11, 0, "crowd", -10),
+                (11, 2, "ding", -7), (13, 5, "buzz", -7), (14, 0, "zap", -4), (15, 1, "whoosh"), (15, 6, "crash", -5),
+                (15, 17, "powerdown", -5), (16, 6, "cheer", -9), (18, 11, "ding", -11)],
+        "cast": {
+            # der Budenbesitzer: laut, schmierig, am Ende ganz klein (die Stimme, die dem Nutzer als Nachbar gefiel)
+            "carnie": ("Carnival guy", "Runs the rigged Shock Tower booth and laughs at kids who lose",
+                       ["IRHApOXLvnW57QJPQH2P", "2gPFXx8pN3Avh27Dw5Ma", "XkkF7TkvFkoWRi38zCO3"]),
+            "sister": ("Little sister", "Mia, about 7 - loses all her savings at the booth",
+                       ["pPdl9cQBQq4p6mRkZy2Z", "dOfsIKyQVSTh6mnol7Yv", "g7LVvkPWALzPxOQbF6OE"]),
+        },
+        "lines": [
+            # Aufhaenger: Faehigkeit + Versprechen, dass es jemand zu spueren bekommt
+            ("narrator", "I can't feel pain. At all. And the guy who scammed my little sister was about to find "
+                         "that out."),
+            ("narrator", "I was born like this. Sounds cool, right? It's not. I once walked around all day with a "
+                         "Lego stuck in my foot. Mom checks me for cuts every single night."),
+            ("narrator", "Last summer, the fair came to town. My sister Mia saved for months. She wanted one thing. "
+                         "The giant teddy at the Shock Tower."),
+            ("carnie", "[shouting] Hold the handles for ten seconds, win the bear! Easy money, kid!"),
+            ("narrator", "Mia grabbed the handles. One second later, she let go. She tried again. And again. "
+                         "Until her whole piggy bank was gone."),
+            ("carnie", "[laughs] Next!"),
+            # Wendung: es ist Betrug
+            ("narrator", "Mia was crying. And that's when I saw it. Every time someone got close, his foot pressed "
+                         "a hidden pedal. The game was rigged."),
+            ("narrator", "So I put down my last coin. And grabbed the handles."),
+            ("narrator", "He stomped the pedal. Nothing. Ten seconds. Easy."),
+            ("carnie", "[angry] That... that doesn't count! Machine's broken! Double or nothing. Thirty seconds. "
+                       "Full power!"),
+            # Eskalation
+            ("narrator", "He cranked the dial into the red. Sparks flew. My hair stood straight up. The lights of "
+                         "the whole fair started to flicker. And me? I ordered a cotton candy."),
+            ("narrator", "Twenty-eight. Twenty-nine. Thirty."),
+            ("carnie", "[panicking] Impossible! Let me see that!"),
+            ("narrator", "He grabbed the handles himself. On full power."),
+            ("carnie", "[screams] AAAAH!"),
+            # Abrechnung
+            ("narrator", "He flew backwards into his own prize wall. Teddies rained down. And every light at the "
+                         "fair went out."),
+            ("narrator", "When the lights came back on, Mia had her money back. And the biggest bear they had."),
+            ("sister", "[happy] You're the best brother ever! Wait. Why is your hair still standing up?"),
+            # Rueckgriff auf den Aufhaenger
+            ("narrator", "I couldn't feel a thing. But that night, Mom checked me twice."),
+        ],
+        "shots": [
+            {"line": 0, "shot": "booth_hook", "do": "kid holds two sparking handles, bored, cotton candy in his mouth; the carnie sweats (flash-forward)"},
+            {"line": 1, "shot": "kid_room", "do": "kid shrugs; a Lego brick stuck under his foot; mom checks his arms with a flashlight"},
+            {"line": 2, "shot": "fair_wide", "do": "the fair at night, lights everywhere; Mia stares up at the giant teddy on the Shock Tower booth"},
+            {"line": 3, "shot": "carnie_close", "do": "carnie leans over the counter, waving kids in"},
+            {"line": 4, "shot": "booth_mia", "do": "Mia grabs the handles, zap, lets go; coins slide over the counter again and again"},
+            {"line": 5, "shot": "carnie_close", "do": "carnie laughs, waves her away"},
+            {"line": 6, "shot": "insert_pedal", "do": "Mia cries; under the counter his boot presses a hidden pedal"},
+            {"line": 7, "shot": "insert_coin", "do": "kid slaps one coin on the counter and grabs both handles"},
+            {"line": 8, "shot": "booth_kid", "do": "carnie stomps the pedal, sparks - the kid does not move, timer hits 10"},
+            {"line": 9, "shot": "carnie_close", "do": "carnie, red in the face, points at the machine"},
+            {"line": 10, "shot": "booth_kid", "do": "dial into the red, sparks, kid's hair stands up, fair lights flicker, he takes a cotton candy with one hand"},
+            {"line": 11, "shot": "crowd", "do": "a crowd counts along, timer 28 - 29 - 30"},
+            {"line": 12, "shot": "carnie_close", "do": "carnie pushes the kid aside"},
+            {"line": 13, "shot": "booth_carnie", "do": "carnie grabs both handles"},
+            {"line": 14, "shot": "carnie_zap", "do": "carnie lights up, hair on end, screaming"},
+            {"line": 15, "shot": "prize_wall", "do": "he flies back into the prize wall, teddies rain down, all lights go out"},
+            {"line": 16, "shot": "fair_wide", "do": "lights back on: Mia hugs the giant teddy, coins in her hand; the booth sign says CLOSED"},
+            {"line": 17, "shot": "sister_close", "do": "Mia beams, then points at his hair"},
+            {"line": 18, "shot": "kid_close", "do": "kid shrugs, hair still standing up; mom's flashlight clicks on"},
+        ],
+    },
+    {
         # ~100 s. Vorbild fuer Art und Spannungsbogen: His Story "I've Never Felt Pain" (Wunsch 18.12.: "sowas
         # aehnliches"). Gleiche Idee (spuert keinen Schmerz, Nachbar schikaniert den Vater, zweimal haelt der Vater
         # ihn zurueck, beim dritten Mal dreht er den Spiess um) - eigene Worte, eigene Einzelheiten, harmloser Schluss.
@@ -1072,6 +1149,8 @@ MOODS = {
                "funny, around 100 bpm, big energy.",
     "happy": "Warm happy ending: bright ukulele, hand claps, glockenspiel, cheerful and relieved, around 115 bpm.",
     "scary": "Creepy suspense: dark low drones, slow eerie music box, sparse hits, uneasy, around 80 bpm.",
+    "carnival": "Cheeky fairground underscore: playful calliope organ and pizzicato strings over a sneaky bouncing "
+                "bass line, light brushed drums, mischievous and slowly building, around 105 bpm.",
 }
 MOOD_DEFAULT = "sneaky"
 
@@ -1217,6 +1296,15 @@ SOUNDS = {
     "ding": ("Bright happy bell ding, short sparkle chime", 0.8),
     "pop": ("Short cartoon pop", 0.5),
     "sad": ("Sad descending cartoon trombone, wah wah, short", 1.2),
+    "zap": ("Sharp electric zap, short high voltage spark snap", 0.5),
+    "buzz": ("Loud electric buzzing hum with crackling sparks, high voltage machine running", 1.8),
+    "fair": ("Busy fairground ambience at night, distant carnival music, crowd chatter, rides", 3.0),
+    "coin": ("A single coin dropped on a wooden counter, short", 0.6),
+    "click": ("Heavy mechanical foot pedal clunk, short", 0.5),
+    "crowd": ("A small crowd gasps in amazement, excited murmur", 1.8),
+    "crash": ("Big crash into a shelf, boxes and plush toys tumbling down", 1.5),
+    "powerdown": ("Power outage, electricity winding down with a descending hum, everything shuts off", 1.5),
+    "cheer": ("A small crowd cheering and clapping happily", 2.0),
 }
 SOUND_GAIN = -7.0           # dB unter Vollpegel, wenn die Story nichts anderes sagt
 
