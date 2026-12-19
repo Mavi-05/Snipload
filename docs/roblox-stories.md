@@ -159,3 +159,34 @@ Regeln, die ab jetzt fuer jede Story gelten:
 auch), Untertitel sind wieder an (Montserrat, weicher Schatten), kleines wanderndes Wasserzeichen. Aendern sich die
 Wortzeiten (Tempo, Pausen, neue Stimme), zieht der Schnitt die vorhandene Roblox-Aufnahme mit
 (clips/take_words.json = Zeiten, zu denen gedreht wurde) - neu drehen muss man nur, wenn sich das Bild aendern soll.
+
+
+## So ist eine Story gebaut (aus den meistgesehenen His-Story-Videos, 19.12.2026)
+
+Der Nutzer will eigene Geschichten: Aufhaenger und Machart duerfen vom Vorbild kommen, die Handlung nicht ("nicht 1:1").
+Ausgewertet: die 60 meistgesehenen Shorts (Titel, Aufrufe) und der Wortlaut von vier davon (Untertitel), darunter die
+Nummer 1 (86 Mio.) und eine reine Rache-Komoedie unter Kindern. Was sie gemeinsam haben:
+
+1. **Der erste Satz ist schon die ganze Lage** - mitten in der Handlung, mit Ungerechtigkeit und einer offenen Frage
+   ("... weil ihre Lehrerin nicht weiss, welche Farbe Blut hat", "... aber ich hatte eine zweite Hose drunter, weil
+   ich wusste, dass dieser Tag kommt"). Keine Vorrede, kein "Ich bin so geboren".
+2. **Ein Gegner mit Namen und Macht**, der noch nie verloren hat (Lehrerin seit 22 Jahren, der Schul-Prankster).
+3. **Drei Runden, jede groesser**: Der Gegner legt nach, der Held dreht es um. Einsatz und Publikum wachsen
+   (Flur -> Toilette -> Aula mit 1.200 Schuelern). Oft laeuft eine Frist.
+4. **Zahlen und Einzelheiten** statt Allgemeinem: 28 Kinder, elf Versuche, 1.200 Schueler, das Buch ist von 1998.
+5. **Viel woertliche Rede**, kurz. Nach jeder Runde eine Drohung des Gegners ("This isn't over") und ein knapper
+   Spruch des Helden. Zeugen reagieren (Handys raus, die Halle tobt).
+6. **Die Abrechnung spiegelt den Anfang**: Der Gegner faellt auf sein eigenes Mittel herein, vor dem groessten Publikum.
+7. **Schluss: ein kurzer Satz**, der den Anfang aufgreift ("Truce?", "... or is it just a Mrs. Miller truth?").
+8. **Dichte**: 3,9-4,2 Woerter je Sekunde, jeder Satz ein neues Bild, kein erklaerender Satz. Laenge 100-180 s.
+9. **Was am besten laeuft** (Aufrufe): Ungerechtigkeit gegen Kinder/Schwaechere, die sich umdreht; Schule und Familie;
+   ein Geheimnis ("Don't go in there"); ruehrend geht genauso gut wie lustig (Platz 1 ist ein ruehrendes).
+
+Jede neue Story wird gegen diese neun Punkte geprueft, bevor die Stimme gemacht wird.
+
+### Ideen fuer naechste Stories (eigene Handlung, gleiche Machart)
+- *The lunch thief didn't know my mom is a chili farmer* - der Pausenbrot-Dieb, drei Runden, jede schaerfer.
+- *My teacher said I cheated, so I took the test again. In front of the whole school.*
+- *The babysitter didn't know our house has cameras* - Geheimnis, Frist bis die Eltern heimkommen.
+- *He bet his whole allowance I couldn't hold my breath* - Wette unter Kindern, der Held hat einen Grund, den keiner kennt.
+- *Grandpa let me win at chess for ten years. On his last day he didn't.* - ruehrend.
