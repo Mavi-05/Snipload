@@ -120,12 +120,16 @@ MAIN_PICKS = ["9XfYMbJVZqPHaQtYnTAO", "TtRFBnwQdH1k01vR0hMz", "yl2ZDV1MzN4HbQJbM
               "hxPRa8HUuKYsm1kiWDEi", "UGTtbzgh3HObxRjWaSpr", "7QN34D2r3hCNwbOYIeK0", "AaOhDHYJ1XLZk74lXhdE"]
 TEMPOS = (1.0, 1.05, 1.1, 1.15, 1.2, 1.25)
 TEMPO_DEFAULT = "auto"                  # so schnell, dass es wie bei den grossen Story-Kanaelen klingt
-TARGET_WPS = 3.95                       # Woerter je Sekunde (52 Story-Shorts gemessen: im Mittel 3,95)
-GAP_WORD = 0.09                         # so viel Pause bleibt hoechstens: zwischen zwei Woertern,
-GAP_COMMA = 0.12                        # ... nach einem Komma,
-GAP_SENTENCE = 0.16                     # ... nach einem Satz oder vor dem naechsten Sprecher (Vorbilder: nie ueber 0,3 s)
-GAP_MIN_CUT = 0.04                      # kleinere Schnitte lohnen nicht
-TEMPO_MAX = 1.25                        # schneller klingt es gepresst
+TARGET_WPS = 3.75                       # Woerter je Sekunde im fertigen Ton (Vorbilder 3,95 - aber nicht ueber TEMPO_MAX)
+# Sprechpausen: gekuerzt wird NUR echte Stille im Ton (gemessen, nicht nach den Wortzeiten von ElevenLabs - deren
+# Wort-ENDEN liegen bis zu 0,4 s daneben, die Anfaenge stimmen). So viel Pause bleibt im fertigen Ton stehen:
+KEEP_SENTENCE = 0.30                    # nach einem Satz oder vor dem naechsten Sprecher
+KEEP_COMMA = 0.22                       # nach Komma, Semikolon, Doppelpunkt
+KEEP_WORD = 0.18                        # mitten im Satz
+CUT_MIN = 0.06                          # kleinere Schnitte lohnen nicht
+SIL_DB = -38.0                          # darunter ist es Stille
+SIL_MIN = 0.12                          # ... wenn sie mindestens so lange dauert
+TEMPO_MAX = 1.15                        # schneller klingt es gehetzt ("der rappt") - Rueckmeldung vom 19.12.2026
 
 # --------------------------------------------------------------------------------------------- Stories
 # Zeilen: (Rolle, Text). [whispers] usw. sind Regieanweisungen fuer die Stimme (eleven_v3), sie stehen nicht im Bild.
@@ -1456,49 +1460,91 @@ def _tempo_ok(tempo):
     return round(min(1.3, max(0.85, t)), 3)
 
 
-def _gap_cuts(words, tempo):
-    """Sprechpausen, die laenger sind als erlaubt, herausschneiden -> [(von, bis)] in den Zeiten von `words`
-    (Rohzeit; erlaubt sind GAP_* Sekunden im fertigen Tempo). Nach dem Wort bleibt etwas Ausklang stehen."""
+def _silences(src):
+    """Echte Stille im Ton -> [(von, bis)] in Sekunden (ffmpeg silencedetect)."""
+    ff = _ffmpeg()
+    if not ff or not os.path.isfile(src):
+        return []
+    r = subprocess.run([ff, "-hide_banner", "-nostats", "-i", src, "-af", f"silencedetect=noise={SIL_DB}dB:d={SIL_MIN}",
+                        "-f", "null", "-"], capture_output=True, text=True, creationflags=NO_WINDOW, env=clean_env())
+    out, start = [], None
+    for m in re.finditer(r"silence_(start|end): (-?[\d.]+)", r.stderr or ""):
+        if m.group(1) == "start":
+            start = max(0.0, float(m.group(2)))
+        elif start is not None:
+            if float(m.group(2)) > start:
+                out.append((start, float(m.group(2))))
+            start = None
+    return out
+
+
+def _gap_cuts(words, tempo, sil):
+    """Zu lange Sprechpausen kuerzen -> [(von, bis)] in Rohzeit. Geschnitten wird nur mitten in echter Stille (`sil` aus
+    _silences): an beiden Raendern bleibt die halbe erlaubte Pause stehen, kein Wort wird angeschnitten. Wie lang die
+    Pause bleiben darf, haengt am Satzzeichen des Wortes davor (Wort-ANFAENGE von ElevenLabs stimmen)."""
+    import bisect
+    starts = [float(w["t0"]) for w in words]
     cuts = []
-    for a, b in zip(words, words[1:]):
-        end = str(a.get("w") or "").rstrip('"\'”’)')[-1:]
-        keep = GAP_SENTENCE if (a.get("line") != b.get("line") or end in ".!?…") else \
-            GAP_COMMA if end in ",;:" else GAP_WORD
+    for a, b in sil or []:
+        i = bisect.bisect_right(starts, (a + b) / 2) - 1
+        if i < 0:                                       # Stille ganz am Anfang: bis kurz vor das erste Wort weg
+            if b > 0.12:
+                cuts.append((0.0, b - 0.06))
+            continue
+        if i >= len(words) - 1:                         # nach dem letzten Wort: so lassen
+            continue
+        prev, nxt = words[i], words[i + 1]
+        end = str(prev.get("w") or "").rstrip('"\'”’)')[-1:]
+        keep = KEEP_SENTENCE if (prev.get("line") != nxt.get("line") or end in ".!?…") else \
+            KEEP_COMMA if end in ",;:" else KEEP_WORD
         keep *= tempo
-        gap = float(b["t0"]) - float(a["t1"])
-        if gap - keep >= GAP_MIN_CUT * tempo:
-            cuts.append((float(a["t1"]) + keep * 0.6, float(b["t0"]) - keep * 0.4))
+        if (b - a) - keep >= CUT_MIN * tempo:
+            cuts.append((a + keep / 2, b - keep / 2))
     return cuts
 
 
 def _apply_cuts(words, cuts):
-    """Wortzeiten nach dem Herausschneiden."""
-    out, gone, i = [], 0.0, 0
-    for w in words:
-        while i < len(cuts) and cuts[i][1] <= float(w["t0"]) + 1e-6:
-            gone += cuts[i][1] - cuts[i][0]
-            i += 1
-        out.append(dict(w, t0=float(w["t0"]) - gone, t1=float(w["t1"]) - gone))
+    """Wortzeiten nach dem Herausschneiden (ein Zeitpunkt in einem Schnitt rutscht an dessen Anfang)."""
+    cuts = sorted(cuts)
+
+    def at(t):
+        gone = 0.0
+        for a, b in cuts:
+            if t >= b:
+                gone += b - a
+            elif t > a:
+                return a - gone
+            else:
+                break
+        return t - gone
+    out = []
+    for k, w in enumerate(words):
+        t0 = at(float(w["t0"]))
+        t1 = max(t0, at(float(w["t1"])))
+        out.append(dict(w, t0=t0, t1=t1))
+    for k in range(len(out) - 1):                       # ein Wort endet spaetestens, wenn das naechste anfaengt
+        out[k]["t1"] = max(out[k]["t0"], min(out[k]["t1"], out[k + 1]["t0"]))
     return out
 
 
-def _auto_tempo(words):
+def _auto_tempo(words, sil=None):
     """Faktor, mit dem die Stimme (nach dem Kuerzen der Pausen) auf TARGET_WPS kommt - nie langsamer als gesprochen,
     hoechstens TEMPO_MAX."""
     if len(words) < 3:
         return 1.0
     tempo = 1.0
     for _n in range(3):                                 # die erlaubte Pause haengt vom Tempo ab: kurz einpendeln
-        tight = _apply_cuts(words, _gap_cuts(words, tempo))
-        span = tight[-1]["t1"] - tight[0]["t0"]
+        cut = sum(b - a for a, b in _gap_cuts(words, tempo, sil))
+        span = float(words[-1]["t1"]) - float(words[0]["t0"]) - cut
         if span <= 0.5:
             return 1.0
         tempo = min(TEMPO_MAX, max(1.0, TARGET_WPS / (len(words) / span)))
     return round(tempo, 3)
 
 
-LEVEL = 3                 # Fassung der Aufbereitung (steht in tempo.json; aeltere Stimmen werden nachgezogen):
-#                           2 = Lautstaerke je Zeile angeglichen, 3 = Sprechpausen gekuerzt + schnelleres Ziel-Tempo
+LEVEL = 4                 # Fassung der Aufbereitung (steht in tempo.json; aeltere Stimmen werden nachgezogen):
+#                           2 = Lautstaerke je Zeile angeglichen, 3 = Sprechpausen nach Wortzeiten gekuerzt (schnitt in
+#                           Woerter - ersetzt), 4 = nur echte Stille gekuerzt, Tempo hoechstens 1,15
 LEVEL_TARGET = -16.0      # Ziel-Lautheit in LUFS (ueblich fuer Shorts)
 
 
@@ -1557,7 +1603,7 @@ def _atempo(src, dst, tempo, words=None, cuts=None):
     part = dst + ".part.mp3"
     chain = _level_filter(ff, src, words) if words else []
     if cuts:
-        # Pausen raus: die Schnitte liegen in der Stille zwischen zwei Woertern
+        # Pausen raus: die Schnitte liegen mitten in gemessener Stille
         drop = "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in cuts)
         chain.append(f"aselect='not({drop})',asetpts=N/SR/TB")
     if abs(tempo - 1.0) > 1e-3:
@@ -1585,10 +1631,12 @@ def set_tempo(cfg, sid, tempo):
     with open(wraw, encoding="utf-8") as f:
         words = json.load(f)
     auto = tempo == "auto"
+    sil = _silences(raw)
     if auto:
-        tempo = _auto_tempo(words)
+        tempo = _auto_tempo(words, sil)
+    tempo = min(tempo, TEMPO_MAX) if auto else tempo
     _keep_take_words(d)
-    cuts = _gap_cuts(words, tempo)
+    cuts = _gap_cuts(words, tempo, sil)
     _atempo(raw, voice, tempo, words, cuts)
     out = [dict(w, t0=round(w["t0"] / tempo, 3), t1=round(w["t1"] / tempo, 3)) for w in _apply_cuts(words, cuts)]
     with open(wpath, "w", encoding="utf-8") as f:
