@@ -497,6 +497,23 @@ local AVATARS = {
 }
 Kit.AVATARS = AVATARS
 
+-- Rummel-Story: Budenbesitzer (Hut, Schnurrbart, Weste als Requisiten), kleine Schwester, Leute in der Schlange
+AVATARS.Rick = {head = 11180212350, skin = {214, 160, 120}, torso = {246, 242, 232}, scale = 1.22,
+	scales = {h = 1, w = 1.12, d = 1.05, head = 1, bt = 0.3, pr = 0.3},
+	layered = {{"Pants", 95314484998181}, {"Hair", 4903929776}}}
+AVATARS.Mia = {head = 10725626210, skin = {211, 167, 131}, torso = {255, 150, 195}, pants = 855785499, scale = 0.72,
+	scales = {h = 1, w = 0.9, d = 0.9, head = 1.12, bt = 0.2, pr = 0.2},
+	layered = {{"Hair", 140517059711550}}}
+AVATARS.Boy = {head = 10725826963, skin = {226, 180, 140}, torso = {60, 140, 230}, pants = 855785499, scale = 0.84,
+	scales = {h = 1, w = 0.9, d = 0.9, head = 1.08, bt = 0.2, pr = 0.2}, layered = {{"Hair", 4903929776}}}
+AVATARS.Girl2 = {head = 10725626210, skin = {196, 148, 108}, torso = {250, 200, 70}, pants = 855785499, scale = 0.86,
+	scales = {h = 1, w = 0.9, d = 0.9, head = 1.08, bt = 0.2, pr = 0.2}, layered = {{"Hair", 140517059711550}}}
+AVATARS.Man2 = {head = 11180212350, skin = {196, 148, 108}, torso = {90, 170, 110}, scale = 1.1,
+	scales = {h = 1, w = 1, d = 1, head = 1, bt = 0.3, pr = 0.3},
+	layered = {{"Pants", 95314484998181}, {"Hair", 4903929776}}}
+AVATARS.Woman2 = {head = 10725626210, skin = {226, 180, 140}, torso = {170, 120, 240}, pants = 855785499, scale = 1.04,
+	scales = {h = 1, w = 0.9, d = 0.9, head = 1, bt = 0.3, pr = 0.3}, layered = {{"Hair", 140517059711550}}}
+
 -- Gelenke als Motor6D (neue Avatare kommen mit AnimationConstraints; Transform wirkt dort nicht wie gewohnt)
 local function toMotors(model)
 	for _, ac in ipairs(model:GetDescendants()) do
@@ -737,6 +754,20 @@ local POSES = {
 	press_side = {RightShoulder = V(0, 0, 45), RightElbow = V(0)},
 	hips = {RightShoulder = V(-35, 20, 10), RightElbow = V(65), LeftShoulder = V(-35, -20, -10), LeftElbow = V(65)},
 	drop_in = {RightShoulder = V(-20, 20, 0), RightElbow = V(120)},
+	-- Rummel-Story
+	grab2 = {RightShoulder = V(78, 0, 8), RightElbow = V(8), LeftShoulder = V(78, 0, -8), LeftElbow = V(8)},
+	grab2_up = {RightShoulder = V(108, 0, 8), RightElbow = V(6), LeftShoulder = V(108, 0, -8), LeftElbow = V(6)},
+	yawn = {RightShoulder = V(0, 70, -30), RightElbow = V(135), LeftShoulder = V(78, 0, -8), LeftElbow = V(8), Neck = V(10)},
+	offer_right = {LeftShoulder = V(78, 0, -8), LeftElbow = V(8), RightShoulder = V(62, 0, 30), RightElbow = V(14), RightWrist = V(0, -80, 0)},
+	shake = {RightShoulder = V(72, 0, -14), RightElbow = V(8), RightWrist = V(0, 80, 0), Waist = V(-20), LeftShoulder = V(42, 0, -22), LeftElbow = V(24)},
+	lean_box = {LeftShoulder = V(42, 0, -22), LeftElbow = V(24), Waist = V(-10), RightShoulder = V(8, 0, 34), RightElbow = V(96)},
+	stomp = {RightHip = V(42), RightKnee = V(-60), Waist = V(-6), RightShoulder = V(-20), LeftShoulder = V(15)},
+	dial = {LeftShoulder = V(84, 0, 0), LeftElbow = V(6), Waist = V(-6)},
+	zapped = {RightShoulder = V(72, 0, -14), RightElbow = V(8), RightWrist = V(0, 80, 0), LeftShoulder = V(0, 0, -70), LeftElbow = V(40), Waist = V(8), Neck = V(12)},
+	cheer = {RightShoulder = V(0, 0, 158), RightElbow = V(12), LeftShoulder = V(0, 0, -158), LeftElbow = V(12)},
+	lean_counter = {RightShoulder = V(46, 0, 12), RightElbow = V(10), LeftShoulder = V(46, 0, -12), LeftElbow = V(10), Waist = V(-24), Neck = V(-12)},
+	look_hands = {RightShoulder = V(10, 30, -15), RightElbow = V(90), LeftShoulder = V(10, -30, 15), LeftElbow = V(90), Neck = V(-22)},
+	hug = {RightShoulder = V(70, 0, -18), RightElbow = V(40), LeftShoulder = V(70, 0, 18), LeftElbow = V(40), Neck = V(-16)},
 }
 Kit.POSES = POSES
 
@@ -1224,7 +1255,15 @@ end
 local function applyLight(kind)
 	local set = workspace:FindFirstChild("StorySet_Kitchen")
 	-- Belichtung je Stimmung (Tag drinnen ist sonst ueberstrahlt, die dunkle Nacht zu schwarz)
-	Lighting.ExposureCompensation = (kind == "day" and -0.25) or (kind == "dark" and 0.35) or 0
+	Lighting.ExposureCompensation = (kind == "day" and -0.25) or (kind == "dark" and 0.35) or (kind == "fair" and 0.2) or 0
+	if kind == "fair" then
+		-- Rummel bei Nacht: dunkelblauer Himmel, aber helle, warme Gesichter (Licht kommt von den Buden)
+		Lighting.ClockTime = 21.6
+		Lighting.Brightness = 1.3
+		Lighting.Ambient = rgb(104, 96, 128)
+		Lighting.OutdoorAmbient = rgb(84, 82, 116)
+		return
+	end
 	if kind == "night" then
 		Lighting.ClockTime = 21.2
 		Lighting.Brightness = 1.2
