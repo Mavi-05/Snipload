@@ -1,0 +1,250 @@
+<!doctype html><html><body style="margin:0;background:#000">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+// Roblox-Story-Renderer: Figuren und Set kommen aus Blender (GLB), Bewegung/Kamera/Licht/Effekte hier.
+// window.renderFrame(t) rendert die Zeit t (Sekunden) und gibt ein JPEG (dataURL) zurueck.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const P = new URLSearchParams(location.search);
+const W = +(P.get('w') || 1080), H = +(P.get('h') || 1920);
+const r = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true});
+r.setSize(W, H); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
+r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.92; r.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(r.domElement);
+const sc = new THREE.Scene();
+
+// ---- Himmel: Abenddaemmerung als Verlauf ----
+{
+  const c = document.createElement('canvas'); c.width = 4; c.height = 512;
+  const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 512);
+  gr.addColorStop(0, '#1d2a6b'); gr.addColorStop(0.45, '#5a4a9c'); gr.addColorStop(0.72, '#e2788a'); gr.addColorStop(0.88, '#ffb27a'); gr.addColorStop(1, '#ffd29a');
+  g.fillStyle = gr; g.fillRect(0, 0, 4, 512);
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.MeshBasicMaterial({map: tx, side: THREE.BackSide, fog: false}));
+  sky.rotation.x = 0; sc.add(sky);
+  // Kugel-UV laeuft oben->unten: Verlauf passt
+}
+sc.fog = new THREE.Fog(0x8a6aa0, 45, 140);
+
+// ---- Licht ----
+const hemi = new THREE.HemisphereLight(0xb8c4ff, 0x6a4a3a, 1.25); sc.add(hemi);
+const key = new THREE.DirectionalLight(0xffd2a0, 2.4); key.position.set(-14, 18, 22); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, {left: -18, right: 18, top: 18, bottom: -6, near: 1, far: 80});
+key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03; sc.add(key);
+const rim = new THREE.DirectionalLight(0x8fb0ff, 1.1); rim.position.set(10, 12, -20); sc.add(rim);
+const booth = new THREE.PointLight(0xffd8a0, 16, 20, 1.6); booth.position.set(0, 8.6, 1.5); sc.add(booth);
+const zapLight = new THREE.PointLight(0x7fd8ff, 0, 14, 2); zapLight.position.set(0, 4, 0.2); sc.add(zapLight);
+
+// ---- Laden ----
+const L = new GLTFLoader();
+const load = n => new Promise(res => L.load('assets/' + n + '.glb', g => res(g.scene)));
+const A = {};   // Figuren
+const names = ['Kid', 'Mia', 'Rick'];
+let fair;
+
+function prep(o) {
+  o.traverse(m => {
+    if (!m.isMesh) return;
+    m.castShadow = true; m.receiveShadow = true;
+    const mt = m.material;
+    if (mt.map) mt.map.anisotropy = 8;
+    if (m.name.startsWith('Face_')) {
+      m.castShadow = false; mt.transparent = true; mt.alphaTest = 0.35; mt.depthWrite = false;
+      mt.polygonOffset = true; mt.polygonOffsetFactor = -4;
+    }
+    if (mt.emissive && (mt.emissive.r + mt.emissive.g + mt.emissive.b) > 0.05) { mt.emissiveIntensity = 1.3; m.castShadow = false; }
+    if (/^Sign|^Timer_/.test(m.name) || /sign_|timer_/.test(mt.name)) { mt.emissiveMap = mt.map; mt.emissive = new THREE.Color(1, 1, 1); mt.emissiveIntensity = 0.28; }
+  });
+}
+
+const joints = ['Hips', 'Neck', 'ShoulderL', 'ShoulderR', 'HipL', 'HipR'];
+async function init() {
+  fair = await load('fair'); prep(fair); sc.add(fair);
+  fair.traverse(m => { if (m.name.startsWith('Timer_')) m.visible = m.name === 'Timer_0'; });
+  window.bill = fair.getObjectByName('Dollar'); window.billHome = window.bill.matrixWorld.clone();
+  for (const n of names) {
+    const o = await load(n); prep(o); sc.add(o);
+    const a = {o, j: {}, faces: {}, base: {}};
+    o.traverse(m => { if (joints.includes(m.name)) a.j[m.name] = m; if (m.name.startsWith('Face_')) a.faces[m.name.slice(5)] = m; });
+    for (const k in a.j) a.base[k] = a.j[k].position.clone();
+    a.hand = {R: o.getObjectByName('HandR'), L: o.getObjectByName('HandL')};
+    A[n] = a;
+  }
+  window.ready = true;
+}
+
+// ---- Zeitleiste ----
+const sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+const lerp = (a, b, f) => a + (b - a) * f;
+// Aufnahme: Liste von Schluesseln je Figur [t, {pos, ry, pose, face, dur, arc}]
+const POSES = {
+  idle: {},
+  grip: {ShoulderL: [-1.62, 0, -0.06], ShoulderR: [-1.62, 0, 0.06]},
+  zap: {ShoulderL: [-1.75, 0, -0.18], ShoulderR: [-1.75, 0, 0.18], Neck: [-0.35, 0, 0], HipL: [0, 0, 0.18], HipR: [0, 0, -0.18], Hips: [-0.08, 0, 0]},
+  thrown: {ShoulderL: [-2.6, 0, 0.6], ShoulderR: [-2.6, 0, -0.6], HipL: [-0.9, 0, 0.1], HipR: [-0.6, 0, -0.1], Neck: [0.3, 0, 0], Hips: [0.25, 0, 0]},
+  sit: {HipL: [-1.5, 0, 0.12], HipR: [-1.5, 0, -0.12], ShoulderL: [-0.25, 0, 0.35], ShoulderR: [-0.25, 0, -0.35], Neck: [-0.1, 0, 0]},
+  reachDown: {ShoulderL: [-1.05, 0, -0.05], Hips: [0.12, 0, 0], Neck: [0.25, 0, 0]},
+  showBill: {ShoulderL: [-2.3, 0, -0.45], ShoulderR: [-0.2, 0, -0.1], Neck: [-0.08, -0.1, 0]},
+  laugh: {ShoulderL: [-0.55, 0, -0.28], ShoulderR: [-0.55, 0, 0.28], Neck: [-0.42, 0, 0], Hips: [-0.14, 0, 0]},
+  watch: {Neck: [0.05, 0.2, 0], ShoulderL: [0, 0, 0.05], ShoulderR: [0, 0, -0.05]},
+  shocked: {ShoulderL: [-0.4, 0, 0.5], ShoulderR: [-0.4, 0, -0.5], Neck: [-0.1, 0, 0]},
+};
+const S = {   // Szene: Test "shock-tower" Zeile 0
+  Kid: [[0, {pos: [2.9, 0, 2.7], ry: Math.PI + 0.25, pose: 'watch', face: 'calm'}],
+        [3.9, {face: 'shock', pose: 'shocked', dur: 0.2}], [5.2, {face: 'angry', pose: 'idle'}]],
+  Mia: [[0, {pos: [0, 1.0, 0.62], ry: Math.PI, pose: 'grip', face: 'nervous'}],
+        [3.83, {pose: 'zap', face: 'shock', dur: 0.08, shake: 0.06}],
+        [4.24, {pos: [0, 0, 3.7], ry: Math.PI, pose: 'thrown', dur: 0.42, arc: 1.8, shake: 0}],
+        [4.68, {pose: 'sit', dur: 0.12, pos: [0, -1.05, 3.7]}],
+        [5.0, {face: 'sad'}]],
+  Rick: [[0, {pos: [0, 0, -2.45], ry: 0, pose: 'idle', face: 'smug'}],
+         [2.5, {pose: 'reachDown', dur: 0.22}],
+         [2.95, {pose: 'showBill', face: 'grin', dur: 0.3}],
+         [3.83, {pose: 'idle', face: 'grin', dur: 0.2}],
+         [5.15, {pose: 'laugh', face: 'laugh', dur: 0.2, laugh: 1}]],
+};
+const SHOTS = [   // [start, von {pos, look, H}, nach {...}]  H = sichtbare Bildhoehe am Blickpunkt (9:16)
+  [0.0, {pos: [0, 6.8, 31], look: [0, 6.0, 0], H: 17.5}, {pos: [0, 6.4, 27.5], look: [0, 5.8, 0], H: 15.5}],
+  [1.85, {pos: [0.8, 7.6, 5.8], look: [0.3, 5.7, -2.4], H: 5.6}, {pos: [0.7, 7.5, 5.2], look: [0.3, 5.8, -2.4], H: 5.0}],
+  [3.83, {pos: [-6.6, 4.6, 6.8], look: [0, 3.6, 0.8], H: 7.0}, {pos: [-6.3, 4.4, 7.2], look: [0, 3.0, 1.8], H: 7.6}],
+  [5.1, {pos: [2.0, 7.3, 8.0], look: [0, 6.1, -2.4], H: 6.2}, {pos: [1.8, 7.3, 7.2], look: [0, 6.2, -2.4], H: 5.5}],
+];
+const END = 6.45;
+
+function poseMap(name) { const p = POSES[name] || {}, o = {}; for (const j of joints) o[j] = (p[j] || [0, 0, 0]).slice(); return o; }
+const mix = (a, b, f) => {
+  if (Array.isArray(a)) return a.map((v, i) => lerp(v, b[i], f));
+  if (typeof a === 'number') return lerp(a, b, f);
+  const o = {}; for (const k in a) o[k] = mix(a[k], b[k], f); return o;
+};
+function prop(keys, t, name, conv) {
+  // Wert der Eigenschaft name zur Zeit t: jeder Schluessel blendet in dur vom Wert, der gerade galt, zum neuen
+  let from = null, to = null, start = 0, dur = 1, arc = 0;
+  for (const [kt, k] of keys) {
+    if (kt > t) break;
+    if (k[name] === undefined) continue;
+    const v = conv ? conv(k[name]) : k[name];
+    if (to === null) { from = to = v; start = kt; dur = 1e-6; continue; }
+    from = mix(from, to, sm((kt - start) / dur)); to = v; start = kt; dur = k.dur || 0.25; arc = k.arc || 0;
+  }
+  const f = sm((t - start) / dur);
+  return {v: mix(from, to, f), f, arc};
+}
+function last(keys, t, name, dflt) { let v = dflt; for (const [kt, k] of keys) { if (kt > t) break; if (k[name] !== undefined) v = k[name]; } return v; }
+
+function applyActor(n, t) {
+  const a = A[n], K = S[n];
+  const P = prop(K, t, 'pos'), pose = prop(K, t, 'pose', poseMap).v;
+  a.o.position.set(...P.v); if (P.arc && P.f < 1) a.o.position.y += Math.sin(P.f * Math.PI) * P.arc;
+  a.o.rotation.y = prop(K, t, 'ry').v;
+  for (const j of joints) { a.j[j].rotation.set(...pose[j]); a.j[j].position.copy(a.base[j]); }
+  const s = {shake: last(K, t, 'shake', 0), laugh: last(K, t, 'laugh', 0), face: last(K, t, 'face', null)};
+  // lebendig: Atmen, leichtes Wippen
+  const br = Math.sin(t * 2.2 + n.length) * 0.02;
+  a.j.Neck.rotation.x += br; a.j.Hips.rotation.z += Math.sin(t * 1.3 + n.length) * 0.012;
+  if (s.shake) {   // Strom: Zittern
+    const k = Math.sin(t * 97) * s.shake, k2 = Math.cos(t * 83) * s.shake;
+    a.o.position.x += k; a.o.position.y += Math.abs(k2) * 0.6;
+    for (const j of joints) a.j[j].rotation.z += Math.sin(t * 71 + j.length) * s.shake * 2;
+  }
+  if (s.laugh) {   // Lachen: Kopf und Oberkoerper huepfen
+    a.j.Neck.rotation.x += Math.sin(t * 22) * 0.09; a.j.Hips.rotation.x += Math.abs(Math.sin(t * 11)) * -0.06;
+    a.o.position.y += Math.abs(Math.sin(t * 11)) * 0.05;
+  }
+  for (const f in a.faces) a.faces[f].visible = f === s.face;
+}
+
+// ---- Effekte ----
+const arcMat = new THREE.MeshBasicMaterial({color: new THREE.Color(2.2, 3.6, 4.5), toneMapped: false});
+const arcs = new THREE.Group(); sc.add(arcs);
+const sparkGeo = new THREE.BoxGeometry(0.07, 0.07, 0.07);
+const sparkMat = new THREE.MeshBasicMaterial({color: new THREE.Color(3.5, 3.2, 1.6), toneMapped: false});
+const sparks = new THREE.InstancedMesh(sparkGeo, sparkMat, 160); sparks.count = 0; sc.add(sparks);
+const rnd = s => { const x = Math.sin(s * 127.1) * 43758.5453; return x - Math.floor(x); };
+function bolt(a, b, seg, amp, seed) {
+  const pts = [];
+  for (let i = 0; i <= seg; i++) {
+    const f = i / seg, p = a.clone().lerp(b, f);
+    if (i > 0 && i < seg) p.add(new THREE.Vector3(rnd(seed + i) - 0.5, rnd(seed + i * 3.1) - 0.5, rnd(seed + i * 7.7) - 0.5).multiplyScalar(amp));
+    pts.push(p);
+  }
+  return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.1), seg * 3, 0.055, 5), arcMat);
+}
+function effects(t) {
+  arcs.children.forEach(m => m.geometry.dispose()); arcs.clear();
+  const on = t >= 3.83 && t < 4.3;
+  zapLight.intensity = on ? 30 + 40 * rnd(Math.floor(t * 30)) : 0;
+  if (on) {
+    const fr = Math.floor(t * 30);
+    const grips = [new THREE.Vector3(0.95, 3.95, -0.55), new THREE.Vector3(-0.95, 3.95, -0.55)];
+    const mia = A.Mia.o.position;
+    for (let i = 0; i < 2; i++) {
+      const hand = new THREE.Vector3(); (i ? A.Mia.hand.R : A.Mia.hand.L).getWorldPosition(hand);
+      arcs.add(bolt(grips[i], hand, 8, 0.35, fr * 13 + i));
+      arcs.add(bolt(hand, new THREE.Vector3(mia.x + (i ? -0.3 : 0.3), mia.y + 2.4, mia.z), 7, 0.4, fr * 17 + i * 5));
+      arcs.add(bolt(grips[i], grips[i].clone().add(new THREE.Vector3((rnd(fr + i) - 0.5) * 1.5, rnd(fr * 2 + i) * 1.2, (rnd(fr * 3) - 0.5))), 5, 0.3, fr * 23 + i));
+    }
+  }
+  // Funken: ab 3.83 fuer 0.9 s, deterministisch aus der Zeit berechnet
+  const t0 = 3.83, m = new THREE.Matrix4();
+  let n = 0;
+  if (t >= t0 && t < t0 + 1.0) {
+    for (let i = 0; i < 160; i++) {
+      const born = t0 + (i / 160) * 0.45, age = t - born;
+      if (age < 0 || age > 0.55) continue;
+      const side = i % 2 ? 0.95 : -0.95;
+      const v = new THREE.Vector3((rnd(i) - 0.5) * 6, 2 + rnd(i * 3) * 4, (rnd(i * 5) - 0.2) * 5);
+      const p = new THREE.Vector3(side, 3.95, -0.55).addScaledVector(v, age); p.y -= 9.8 * age * age;
+      m.makeTranslation(p.x, p.y, p.z); sparks.setMatrixAt(n++, m);
+    }
+  }
+  sparks.count = n; sparks.instanceMatrix.needsUpdate = true;
+  // Dollar: liegt auf der Theke, Rick nimmt ihn bei 2.62
+  const bill = window.bill;
+  if (t >= 2.62 && t < 3.83) {
+    const h = A.Rick.hand.L; const w = new THREE.Vector3(); h.getWorldPosition(w);
+    bill.parent !== sc && sc.attach(bill);
+    bill.position.copy(w).add(new THREE.Vector3(0.1, 0.35, 0.55)); bill.rotation.set(Math.PI / 2, 0, 0.15); bill.scale.setScalar(1.25);
+    bill.visible = true;
+  } else if (t >= 3.83) bill.visible = false;
+}
+
+// ---- Kamera und Rendern ----
+const cam = new THREE.PerspectiveCamera(40, W / H, 0.1, 600);
+const comp = new EffectComposer(r);
+comp.addPass(new RenderPass(sc, cam));
+const bloom = new UnrealBloomPass(new THREE.Vector2(W / 2, H / 2), 0.32, 0.5, 0.9); comp.addPass(bloom);
+const bokeh = new BokehPass(sc, cam, {focus: 10, aperture: 0.0016, maxblur: 0.006}); comp.addPass(bokeh);
+comp.addPass(new OutputPass());
+
+function camAt(t) {
+  let i = 0; while (i + 1 < SHOTS.length && SHOTS[i + 1][0] <= t) i++;
+  const [t0, a, b] = SHOTS[i], t1 = i + 1 < SHOTS.length ? SHOTS[i + 1][0] : END;
+  const f = sm(Math.min(1, (t - t0) / (t1 - t0)) * 0.9 + 0.05);
+  const pos = new THREE.Vector3(...a.pos).lerp(new THREE.Vector3(...b.pos), f);
+  const look = new THREE.Vector3(...a.look).lerp(new THREE.Vector3(...b.look), f);
+  const Hh = lerp(a.H, b.H, f), d = pos.distanceTo(look);
+  cam.position.copy(pos); cam.lookAt(look);
+  cam.fov = 2 * Math.atan(Hh / 2 / d) * 180 / Math.PI; cam.updateProjectionMatrix();
+  bokeh.uniforms.focus.value = d;
+  // Wackeln beim Stromschlag
+  if (t >= 3.83 && t < 4.4) { cam.position.x += Math.sin(t * 90) * 0.06; cam.position.y += Math.cos(t * 77) * 0.06; }
+}
+
+window.renderFrame = (t) => {
+  for (const n of names) applyActor(n, t);
+  sc.updateMatrixWorld(true);
+  effects(t);
+  camAt(t);
+  comp.render();
+  return r.domElement.toDataURL('image/jpeg', 0.93);
+};
+window.END = END;
+init();
+</script></body></html>
