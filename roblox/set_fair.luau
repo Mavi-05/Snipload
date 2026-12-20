@@ -110,10 +110,12 @@ local BULBS = {rgb(255, 200, 40), rgb(255, 60, 50), rgb(40, 200, 255), rgb(70, 2
 -- Boden und Himmel -------------------------------------------------------------------------------------------
 local Lighting = game:GetService("Lighting")
 local atm = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
-atm.Density, atm.Offset, atm.Color, atm.Decay, atm.Glare, atm.Haze = 0.32, 0.2, rgb(70, 74, 140), rgb(34, 30, 80), 0, 1.6
+atm.Density, atm.Offset, atm.Color, atm.Decay, atm.Glare, atm.Haze = 0.3, 0.25, rgb(199, 206, 214), rgb(106, 118, 134), 0, 1.1   -- Tag
 atm.Parent = Lighting
-part(fair, "Ground", Vector3.new(420, 1, 420), at(0, -0.5, 0), rgb(58, 60, 78), M.Asphalt)
-part(fair, "Path", Vector3.new(26, 0.06, 200), at(0, 0.03, -60), rgb(86, 78, 100), M.Slate)
+if not workspace:FindFirstChild("FairScenery") then
+	part(fair, "Ground", Vector3.new(420, 1, 420), at(0, -0.5, 0), rgb(58, 60, 78), M.Asphalt)
+	part(fair, "Path", Vector3.new(26, 0.06, 200), at(0, 0.03, -60), rgb(86, 78, 100), M.Slate)
+end
 for i = -3, 3 do
 	part(fair, "Confetti", Vector3.new(0.5, 0.02, 0.3), at(i * 1.7 + 0.4, 0.07, 2.2 + (i % 3) * 0.9) * CFrame.Angles(0, i, 0), BULBS[(i % 5) + 1])
 end
@@ -461,6 +463,9 @@ end
 pile.PrimaryPart = pile:FindFirstChild("Body")
 hide(pile)
 
+-- Eigene Kulisse nur, wenn im Place keine fertige liegt (workspace.FairScenery: Terrain-Rasen + Creator-Store-Modelle)
+local SCENERY = workspace:FindFirstChild("FairScenery")
+if not SCENERY then
 -- Hintergrund hinter der Bude (+Z): Riesenrad, Zelte, Buden -----------------------------------------------------
 local wheel = Instance.new("Model")
 wheel.Name = "FerrisWheel"
@@ -545,6 +550,7 @@ chain(V3(13, 13.5, -52), V3(13, 13.5, -26), 12, 1.6)
 chain(V3(-7.3, 11.4, 10.9), V3(-22, 9.5, 12), 9, 1.2)
 chain(V3(7.3, 11.4, 10.9), V3(22, 9.5, 12), 9, 1.2)
 
+end
 -- Marken -------------------------------------------------------------------------------------------------------
 local function mark(name, x, y, z, yaw)
 	local m = Instance.new("Part")

@@ -1367,13 +1367,23 @@ end
 local function applyLight(kind)
 	local set = workspace:FindFirstChild("StorySet_Kitchen")
 	-- Belichtung je Stimmung (Tag drinnen ist sonst ueberstrahlt, die dunkle Nacht zu schwarz)
-	Lighting.ExposureCompensation = (kind == "day" and -0.25) or (kind == "dark" and 0.35) or (kind == "fair" and -0.4) or 0
+	Lighting.ExposureCompensation = (kind == "day" and -0.25) or (kind == "dark" and 0.35) or 0
 	if kind == "fair" then
-		-- Rummel bei Nacht: dunkelblauer Himmel, aber helle, warme Gesichter (Licht kommt von den Buden)
-		Lighting.ClockTime = 21.6
-		Lighting.Brightness = 0.8
-		Lighting.Ambient = rgb(78, 72, 100)
-		Lighting.OutdoorAmbient = rgb(60, 60, 88)
+		-- Rummel am Tag (wie Gneef): klarer Nachmittag, Sonne schraeg von vorn-links, weiche Schatten, kraeftige Farben
+		Lighting.ClockTime = 14.4
+		Lighting.GeographicLatitude = 35
+		Lighting.Brightness = 2.8
+		Lighting.Ambient = rgb(96, 94, 100)
+		Lighting.OutdoorAmbient = rgb(128, 126, 134)
+		Lighting.EnvironmentDiffuseScale = 1
+		Lighting.EnvironmentSpecularScale = 1
+		Lighting.ExposureCompensation = 0
+		local cc = Lighting:FindFirstChild("StoryCC") or Instance.new("ColorCorrectionEffect")
+		cc.Name = "StoryCC"
+		cc.Saturation = 0.12
+		cc.Contrast = 0.06
+		cc.Brightness = 0.01
+		cc.Parent = Lighting
 		return
 	end
 	if kind == "night" then
