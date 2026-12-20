@@ -19,18 +19,20 @@ def times(tl):
 def luau(tl, a, b):
     _c, ts = times(tl)
     ts = ts[a:b]
-    return """local RS = game:GetService("ReplicatedStorage")
+    return """task.wait(1.0)
+local RS = game:GetService("ReplicatedStorage")
 local times = {%s}
--- der Blitz der Kit (zum Ausrichten echter Aufnahmen) stoert hier: fuer die Kontrolle unsichtbar, danach wieder an
-local flashes = {}
-for _, d in ipairs(game.Players.LocalPlayer.PlayerGui:GetDescendants()) do
-	if d.Name == "Flash" and d:IsA("GuiObject") then d.BackgroundTransparency = 1; table.insert(flashes, d) end
-end
 local gui = Instance.new("ScreenGui"); gui.IgnoreGuiInset = true; gui.DisplayOrder = 1000
 gui.Parent = game.Players.LocalPlayer.PlayerGui
 local f = Instance.new("Frame"); f.Size = UDim2.fromScale(1, 1); f.BackgroundColor3 = Color3.new(1, 1, 1); f.BorderSizePixel = 0; f.Parent = gui
 RS.StoryCommand.Value = "still:" .. times[1] .. ":100"
 task.wait(0.5)
+-- der Blitz der Kit (zum Ausrichten echter Aufnahmen) stoert hier: fuer die Kontrolle unsichtbar, danach wieder an.
+-- Erst NACH dem ersten Standbild suchen: nach einem Neustart legt die Kit die Leinwand erst dabei an.
+local flashes = {}
+for _, d in ipairs(game.Players.LocalPlayer.PlayerGui:GetDescendants()) do
+	if d.Name == "Flash" and d:IsA("GuiObject") then d.BackgroundTransparency = 1; table.insert(flashes, d) end
+end
 gui:Destroy()
 local t0 = os.clock()
 for i, t in ipairs(times) do

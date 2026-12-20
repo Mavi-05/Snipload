@@ -579,7 +579,7 @@ mark("FA_MiaHit", 0, 0, 3.4, 180)               -- vom Strom zurueckgeworfen
 mark("FA_MiaLook", 0.6, 0, 3.3, 180)            -- neben dem Bruder, schaut zur Bude
 mark("FA_MiaTurn", 0.3, 0, 2.6, 0)              -- dreht sich weg von der Bude (zur Kamera)
 mark("FA_MiaHug", 1.2, 0, 2.75, -90)            -- am Bruder
-mark("FA_MiaWatch", 2.3, 0, 2.9, 170)           -- schaut zu, waehrend der Bruder an den Griffen steht
+mark("FA_MiaWatch", 4.4, 0, 3.4, 150)           -- schaut zu, waehrend der Bruder an den Griffen steht (neben ihm, nicht vor der Kamera)
 mark("FA_MiaTeddy", 0.4, 0, 2.6, 0)             -- bekommt den Baeren
 mark("FA_MiaEnd", -0.7, 0, -0.3, 0)
 mark("FA_Boy", 0, 0, 4.9, 180)                  -- anderes Kind an den Griffen
@@ -595,7 +595,7 @@ for i, c in ipairs({{-15, -6, 110}, {9.8, 1.5, 210}, {-8.6, -5.5, 120}, {8.4, -4
 end
 -- Schluss: die Schlange steht jubelnd HINTER den beiden (zwischen ihnen und der Bude), die Kamera davor bleibt frei
 for i, c in ipairs({{-4.4, 2.4, 10}, {-3.4, 1.2, 5}, {2.6, 3.4, -5}, {4.2, 2.2, -10}, {5.6, 3.8, -15}, {-5.6, 1.8, 15},
-	{1.0, 4.2, 0}, {-0.9, 4.4, 0}, {6.8, 2.0, -20}, {-7.0, 2.2, 20}}) do
+	{1.0, 4.2, 0}, {-1.8, 3.0, 5}, {6.8, 2.0, -20}, {-7.0, 2.2, 20}}) do
 	mark("FA_E" .. i, c[1], 0, c[2], c[3])
 end
 return "Rummel gebaut: " .. #fair:GetDescendants() .. " Teile, " .. #set.Marks:GetChildren() .. " Marken"

@@ -729,7 +729,7 @@ local POSES = {
 		LeftShoulder = V(20, 0, -70), LeftElbow = V(40)},
 	lean_fwd = {Waist = V(-22), Neck = V(12)},
 	yawn_head = {Neck = V(16), Waist = V(5)},
-	belly_laugh = {Waist = V(12), Neck = V(14), RightShoulder = V(30, 0, 22), RightElbow = V(70), LeftShoulder = V(30, 0, -22), LeftElbow = V(70)},
+	belly_laugh = {Waist = V(-6), Neck = V(-12), RightShoulder = V(12, 0, 20), RightElbow = V(55), LeftShoulder = V(12, 0, -20), LeftElbow = V(55)},   -- zurueckgelehnt, Haende am Bauch, Gesicht frei
 	fists = {RightShoulder = V(6, 0, 12), RightElbow = V(28), LeftShoulder = V(6, 0, -12), LeftElbow = V(28), Waist = V(-4), Neck = V(-6)},
 	wave = {RightShoulder = V(10, 0, 150), RightElbow = V(30)},
 	chef = {RightShoulder = V(10, 0, 34), RightElbow = V(96), LeftShoulder = V(8, 0, -34), LeftElbow = V(96), Waist = V(6), Neck = V(8)},

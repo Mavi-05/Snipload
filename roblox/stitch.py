@@ -1,10 +1,10 @@
-# Drei Aufnahme-Stuecke an den Blitz-Enden ausrichten, auf 9:16 schneiden und zu einer Aufnahme verbinden.
+# Mehrere Aufnahme-Stuecke an den Blitz-Enden ausrichten, auf 9:16 schneiden und zu einer Aufnahme verbinden.
 # Aufruf: stitch.py out.mp4 total video1 start1 video2 start2 video3 start3
 import subprocess, sys, os
 out, total = sys.argv[1], float(sys.argv[2])
 parts = [(sys.argv[i], float(sys.argv[i + 1])) for i in range(3, len(sys.argv), 2)]
 def flash_end(f):
-    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-t", "6", "-i", f, "-vf", "scale=64:36,format=gray", "-f", "rawvideo", "-"], capture_output=True).stdout
+    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-t", "14", "-i", f, "-vf", "scale=64:36,format=gray", "-f", "rawvideo", "-"], capture_output=True).stdout
     n = len(raw) // 2304
     last = None; inrun = False
     for i in range(n):
