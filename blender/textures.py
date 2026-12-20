@@ -161,7 +161,7 @@ def straw(name, seed=9):
 
 
 # ---------------- Gesichter ----------------
-def face(name, mouth="smile", brows="normal", eyes="normal", mustache=False, lashes=False, skin=None, blush=False):
+def face(name, mouth="smile", brows="none", eyes="normal", mustache=False, lashes=False, skin=None, blush=False):
     """Klassisches Roblox-Gesicht: schwarze ovale Augen mit Glanzpunkt, Mund je Ausdruck. Transparent, liegt als
     Ebene vor dem Kopf. 4-fach gezeichnet und verkleinert."""
     S = 1024
@@ -172,8 +172,7 @@ def face(name, mouth="smile", brows="normal", eyes="normal", mustache=False, las
     for sx in (-1, 1):
         cx = S // 2 + sx * 150
         if eyes == "normal":
-            d.ellipse([cx - 52, ey - 78, cx + 52, ey + 78], fill=K)
-            d.ellipse([cx - 28, ey - 56, cx + 4, ey - 18], fill=(255, 255, 255, 255))
+            d.ellipse([cx - 40, ey - 80, cx + 40, ey + 80], fill=K)   # klassisch Roblox: schwarzes Oval, kein Glanz
         elif eyes == "wide":
             d.ellipse([cx - 78, ey - 92, cx + 78, ey + 92], fill=(255, 255, 255, 255), outline=K, width=14)
             d.ellipse([cx - 30, ey - 30, cx + 30, ey + 30], fill=K)
@@ -191,7 +190,9 @@ def face(name, mouth="smile", brows="normal", eyes="normal", mustache=False, las
                 d.line([cx + sx * 40 + a * 0.3, ey - 80, cx + sx * 70 + a * 0.6, ey - 110], fill=K, width=12)
         # Brauen
         by = ey - 130
-        if brows == "normal":
+        if brows == "none":
+            pass
+        elif brows == "normal":
             d.line([cx - 55, by + 8, cx + 55, by - 6 if sx > 0 else by + 8], fill=K, width=20) if False else d.arc([cx - 60, by - 10, cx + 60, by + 40], 200, 340, fill=K, width=18)
         elif brows == "angry":
             d.line([cx - 60 * sx, by - 20, cx + 50 * sx, by + 30], fill=K, width=24)
@@ -211,7 +212,7 @@ def face(name, mouth="smile", brows="normal", eyes="normal", mustache=False, las
     my = 660
     M = S // 2
     if mouth == "smile":
-        d.arc([M - 150, my - 140, M + 150, my + 70], 25, 155, fill=K, width=22)
+        d.arc([M - 170, my - 170, M + 170, my + 60], 28, 152, fill=K, width=24)
     elif mouth == "grin":       # offenes Lachen mit Zaehnen
         d.chord([M - 170, my - 110, M + 170, my + 150], 0, 180, fill=K)
         d.rectangle([M - 130, my + 20, M + 130, my + 52], fill=(255, 255, 255, 255))
@@ -292,16 +293,16 @@ if __name__ == "__main__":
     sign("sign_shock", "SHOCK TOWER", size=118); sign("sign_prize", "GRAND PRIZE", 1024, 256, (250, 200, 40), (200, 30, 40), (120, 60, 0), False, 140)
     for n in ("0", "1", "8", "9", "10"):
         digits("timer_" + n, n)
-    # Gesichter
+    # Gesichter (klassischer Roblox-Stil: schwarze Ovale, Brauen nur bei Wut/Angst/Trauer)
     face("face_kid_calm", "smile"); face("face_kid_smug", "smirk", "smug"); face("face_kid_angry", "flat", "angry")
-    face("face_kid_shock", "o", "up", "wide"); face("face_kid_bored", "flat", "normal", "half"); face("face_kid_sad", "sad", "sad")
-    face("face_mia_happy", "smile", "normal", "normal", lashes=True, blush=True)
-    face("face_mia_nervous", "flat", "up", "normal", lashes=True, blush=True)
+    face("face_kid_shock", "o", "up", "wide"); face("face_kid_bored", "flat", "none", "half"); face("face_kid_sad", "sad", "sad")
+    face("face_mia_happy", "smile", lashes=True, blush=True)
+    face("face_mia_nervous", "flat", "up", lashes=True, blush=True)
     face("face_mia_shock", "scream", "up", "wide", lashes=True)
-    face("face_mia_sad", "sad", "sad", "normal", lashes=True, blush=True)
+    face("face_mia_sad", "sad", "sad", lashes=True, blush=True)
     face("face_mia_cry", "sad", "sad", "closed", lashes=True)
-    face("face_rick_smug", "smirk", "smug", mustache=True); face("face_rick_laugh", "laugh", "up", "closed", mustache=True)
-    face("face_rick_grin", "grin", "smug", mustache=True); face("face_rick_angry", "teeth", "angry", mustache=True)
+    face("face_rick_smug", "smirk", "smug", mustache=True); face("face_rick_laugh", "laugh", "none", "closed", mustache=True)
+    face("face_rick_grin", "grin", "none", mustache=True); face("face_rick_angry", "teeth", "angry", mustache=True)
     face("face_rick_shock", "scream", "up", "wide", mustache=True)
     face("face_boy_happy", "grin"); face("face_crowd_smile", "smile")
     print("ok", len(os.listdir(OUT)))

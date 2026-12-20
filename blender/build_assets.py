@@ -154,11 +154,50 @@ def plane(name, w, h, center, m, parent=None, rot=(90, 0, 0)):
 
 
 # ---------------------------------------------------------------- Figuren
+def head_mesh(name, r, h, m, parent, center):
+    """Roblox-Kopf: senkrechter Zylinder mit stark gerundeter Ober- und Unterkante"""
+    o = cyl(name, r, h, center, m, parent, 40, 0)
+    mod = o.modifiers.new("bevel", "BEVEL"); mod.width = r * 0.42; mod.segments = 6; mod.limit_method = "ANGLE"
+    return o
+
+
+def face_mesh(name, r, h, m, parent, center, span=150):
+    """gebogene Gesichtsflaeche, liegt knapp ueber der Kopfoberflaeche; UV ueber Winkel und Hoehe"""
+    bm = bmesh.new()
+    nu, nv = 24, 4
+    rows = []
+    for j in range(nv + 1):
+        row = []
+        for i in range(nu + 1):
+            a = math.radians(-span / 2 + span * i / nu) - math.pi / 2
+            v = bm.verts.new((math.cos(a) * r, math.sin(a) * r, -h / 2 + h * j / nv))
+            row.append(v)
+        rows.append(row)
+    faces = []
+    for j in range(nv):
+        for i in range(nu):
+            faces.append(bm.faces.new((rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i])))
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    me.uv_layers.new(name="UVMap")
+    uvl = me.uv_layers.active.data
+    for poly in me.polygons:
+        for li in poly.loop_indices:
+            co = me.vertices[me.loops[li].vertex_index].co
+            a = math.degrees(math.atan2(co.y, co.x) + math.pi / 2)
+            uvl[li].uv = ((a + span / 2) / span, (co.z + h / 2) / h)
+    for p in me.polygons:
+        p.use_smooth = True
+    o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o)
+    o.parent = parent; o.location = center
+    me.materials.append(m)
+    return o
+
+
 def character(name, spec):
-    skin = mat(name + "_skin", spec["skin"], rough=0.55)
-    shirt = mat(name + "_shirt", spec.get("shirt_rgb", (1, 1, 1)), spec.get("shirt"), 0.8)
-    sleeve = mat(name + "_sleeve", spec.get("sleeve_rgb", (1, 1, 1)), spec.get("sleeve", spec.get("shirt")), 0.8) if spec.get("sleeves") else skin
-    pants = mat(name + "_pants", spec.get("pants_rgb", (1, 1, 1)), spec.get("pants"), 0.8)
+    skin = mat(name + "_skin", spec["skin"], rough=0.38)
+    shirt = mat(name + "_shirt", spec.get("shirt_rgb", (1, 1, 1)), spec.get("shirt"), 0.62)
+    sleeve = mat(name + "_sleeve", spec.get("sleeve_rgb", (1, 1, 1)), spec.get("sleeve", spec.get("shirt")), 0.62) if spec.get("sleeves") else skin
+    pants = mat(name + "_pants", spec.get("pants_rgb", (1, 1, 1)), spec.get("pants"), 0.62)
     shoe = mat(name + "_shoe", spec.get("shoe", (0.12, 0.12, 0.14)), rough=0.45)
     root = empty(name)
     hips = empty("Hips", (0, 0, 2.0), root)
@@ -172,29 +211,26 @@ def character(name, spec):
         for sx in (-1, 1):
             rbox("Trim", (0.12, 1.04, 1.9), (sx * 0.95, 0, 1.0), trim, 0.04, hips)
     neck = empty("Neck", (0, 0, 2.0), hips)
-    head = rbox("Head", (1.25, 1.18, 1.18), (0, 0, 0.66), skin, 0.26, neck)
+    head = head_mesh("Head", 0.64, 1.24, skin, neck, (0, 0, 0.68))
     for i, (ex, tex) in enumerate(spec["faces"].items()):
-        f = plane("Face_" + ex, 1.06, 1.06, (0, -0.605, 0.6), mat(name + "_face_" + ex, (1, 1, 1), tex, 0.6, alpha=True), neck)
+        f = face_mesh("Face_" + ex, 0.652, 1.0, mat(name + "_face_" + ex, (1, 1, 1), tex, 0.45, alpha=True), neck, (0, 0, 0.66), 150)
     # Haare / Huete
     hair = spec.get("hair")
     if hair:
         hm = mat(name + "_hair", hair["rgb"], rough=0.75)
         kind = hair["kind"]
         if kind == "swoop":    # kurz, seitlich gekaemmt (Held)
-            rbox("Hair1", (1.36, 1.28, 0.42), (0, 0.03, 1.33), hm, 0.18, neck)
-            rbox("Hair2", (1.38, 0.5, 0.95), (0, 0.42, 0.98), hm, 0.18, neck)
-            rbox("Hair3", (0.9, 0.36, 0.34), (-0.18, -0.52, 1.2), hm, 0.14, neck)
-            for sx in (-1, 1):
-                rbox("HairSide", (0.14, 0.9, 0.62), (sx * 0.66, 0.1, 1.0), hm, 0.06, neck)
+            sphere("Hair1", 0.7, (0, 0.06, 1.2), hm, neck, scale=(1.0, 1.0, 0.62))
+            sphere("Hair2", 0.38, (-0.22, -0.42, 1.3), hm, neck, scale=(1.35, 0.8, 0.7))
+            sphere("Hair3", 0.62, (0, 0.28, 0.92), hm, neck, scale=(1.08, 0.72, 0.9))
         elif kind == "long":   # lang, Pony (Mia)
-            rbox("Hair1", (1.38, 1.3, 0.4), (0, 0.04, 1.32), hm, 0.18, neck)
-            rbox("Hair2", (1.4, 0.36, 1.9), (0, 0.52, 0.45), hm, 0.16, neck)
+            sphere("Hair1", 0.71, (0, 0.06, 1.18), hm, neck, scale=(1.0, 1.0, 0.66))
+            rbox("Hair2", (1.36, 0.42, 1.8), (0, 0.42, 0.42), hm, 0.2, neck)
             for sx in (-1, 1):
-                rbox("HairSide", (0.2, 0.9, 1.5), (sx * 0.7, 0.05, 0.55), hm, 0.08, neck)
-            rbox("Bangs", (1.2, 0.2, 0.26), (0.1, -0.58, 1.15), hm, 0.1, neck)
+                rbox("HairSide", (0.26, 0.8, 1.45), (sx * 0.62, 0.05, 0.5), hm, 0.12, neck)
+            sphere("Bangs", 0.4, (0.12, -0.5, 1.2), hm, neck, scale=(1.4, 0.45, 0.45))
         elif kind == "short":
-            rbox("Hair1", (1.32, 1.24, 0.3), (0, 0.02, 1.3), hm, 0.14, neck)
-            rbox("Hair2", (1.34, 0.36, 0.7), (0, 0.46, 1.0), hm, 0.14, neck)
+            sphere("Hair1", 0.68, (0, 0.06, 1.16), hm, neck, scale=(1.0, 1.0, 0.55))
     if spec.get("boater"):   # Strohhut mit rotem Band
         st, red = mat("straw", (1, 1, 1), "straw", 0.8), mat("band_red", (0.8, 0.1, 0.14), rough=0.6)
         hat = empty("Hat", (0, 0, 1.3), neck)
@@ -203,7 +239,7 @@ def character(name, spec):
         cyl("Band", 0.735, 0.16, (0, 0, 0.12), red, hat, 40, 0.0)
     if spec.get("shades"):   # pixelige schwarze Brille
         k = mat("shades", (0.05, 0.05, 0.06), rough=0.25)
-        sh = empty("Shades", (0, -0.63, 0.72), neck)
+        sh = empty("Shades", (0, -0.66, 0.74), neck)
         rbox("ShadeBar", (1.2, 0.06, 0.12), (0, 0, 0.1), k, 0.02, sh)
         for sx in (-1, 1):
             rbox("ShadeL", (0.46, 0.06, 0.3), (sx * 0.28, 0, -0.02), k, 0.04, sh)

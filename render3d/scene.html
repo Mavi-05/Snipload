@@ -15,7 +15,7 @@ const P = new URLSearchParams(location.search);
 const W = +(P.get('w') || 1080), H = +(P.get('h') || 1920);
 const r = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true});
 r.setSize(W, H); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
-r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.92; r.outputColorSpace = THREE.SRGBColorSpace;
+r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0; r.outputColorSpace = THREE.SRGBColorSpace;
 document.body.appendChild(r.domElement);
 const sc = new THREE.Scene();
 
@@ -23,22 +23,27 @@ const sc = new THREE.Scene();
 {
   const c = document.createElement('canvas'); c.width = 4; c.height = 512;
   const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 512);
-  gr.addColorStop(0, '#1d2a6b'); gr.addColorStop(0.45, '#5a4a9c'); gr.addColorStop(0.72, '#e2788a'); gr.addColorStop(0.88, '#ffb27a'); gr.addColorStop(1, '#ffd29a');
+  gr.addColorStop(0, '#2f7fe0'); gr.addColorStop(0.5, '#5aa6f2'); gr.addColorStop(0.8, '#a9d6ff'); gr.addColorStop(1, '#e4f3ff');
   g.fillStyle = gr; g.fillRect(0, 0, 4, 512);
   const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
   const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.MeshBasicMaterial({map: tx, side: THREE.BackSide, fog: false}));
   sky.rotation.x = 0; sc.add(sky);
   // Kugel-UV laeuft oben->unten: Verlauf passt
 }
-sc.fog = new THREE.Fog(0x8a6aa0, 45, 140);
+sc.fog = new THREE.Fog(0xbfe0ff, 60, 170);
+// Roblox-Wolken: weisse Kugelhaufen weit hinten
+{ const cm = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 1, emissive: 0xffffff, emissiveIntensity: 0.25});
+  [[-60, 48, -120], [30, 56, -140], [90, 40, -110], [-110, 36, -90]].forEach(([x, y, z], k) => { const g = new THREE.Group();
+    for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(7 + (i * 37 % 5), 20, 12), cm); b.position.set(i * 7 - 18, (i % 2) * 3, (i % 3) * 2); b.scale.y = 0.7; g.add(b); }
+    g.position.set(x, y, z); sc.add(g); }); }
 
 // ---- Licht ----
-const hemi = new THREE.HemisphereLight(0xb8c4ff, 0x6a4a3a, 1.25); sc.add(hemi);
-const key = new THREE.DirectionalLight(0xffd2a0, 2.4); key.position.set(-14, 18, 22); key.castShadow = true;
+const hemi = new THREE.HemisphereLight(0xdfeeff, 0x8a7a66, 1.7); sc.add(hemi);
+const key = new THREE.DirectionalLight(0xfff4e2, 3.0); key.position.set(-12, 26, 20); key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, {left: -18, right: 18, top: 18, bottom: -6, near: 1, far: 80});
 key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03; sc.add(key);
-const rim = new THREE.DirectionalLight(0x8fb0ff, 1.1); rim.position.set(10, 12, -20); sc.add(rim);
-const booth = new THREE.PointLight(0xffd8a0, 16, 20, 1.6); booth.position.set(0, 8.6, 1.5); sc.add(booth);
+const rim = new THREE.DirectionalLight(0xcfe2ff, 0.7); rim.position.set(10, 12, -20); sc.add(rim);
+const booth = new THREE.PointLight(0xffe2b8, 9, 18, 1.6); booth.position.set(0, 8.6, 1.5); sc.add(booth);
 const zapLight = new THREE.PointLight(0x7fd8ff, 0, 14, 2); zapLight.position.set(0, 4, 0.2); sc.add(zapLight);
 
 // ---- Laden ----
@@ -58,7 +63,7 @@ function prep(o) {
       m.castShadow = false; mt.transparent = true; mt.alphaTest = 0.35; mt.depthWrite = false;
       mt.polygonOffset = true; mt.polygonOffsetFactor = -4;
     }
-    if (mt.emissive && (mt.emissive.r + mt.emissive.g + mt.emissive.b) > 0.05) { mt.emissiveIntensity = 1.3; m.castShadow = false; }
+    if (mt.emissive && (mt.emissive.r + mt.emissive.g + mt.emissive.b) > 0.05) { mt.emissiveIntensity = 0.9; m.castShadow = false; }
     if (/^Sign|^Timer_/.test(m.name) || /sign_|timer_/.test(mt.name)) { mt.emissiveMap = mt.map; mt.emissive = new THREE.Color(1, 1, 1); mt.emissiveIntensity = 0.28; }
   });
 }
@@ -89,8 +94,8 @@ const POSES = {
   zap: {ShoulderL: [-1.75, 0, -0.18], ShoulderR: [-1.75, 0, 0.18], Neck: [-0.35, 0, 0], HipL: [0, 0, 0.18], HipR: [0, 0, -0.18], Hips: [-0.08, 0, 0]},
   thrown: {ShoulderL: [-2.6, 0, 0.6], ShoulderR: [-2.6, 0, -0.6], HipL: [-0.9, 0, 0.1], HipR: [-0.6, 0, -0.1], Neck: [0.3, 0, 0], Hips: [0.25, 0, 0]},
   sit: {HipL: [-1.5, 0, 0.12], HipR: [-1.5, 0, -0.12], ShoulderL: [-0.25, 0, 0.35], ShoulderR: [-0.25, 0, -0.35], Neck: [-0.1, 0, 0]},
-  reachDown: {ShoulderL: [-1.05, 0, -0.05], Hips: [0.12, 0, 0], Neck: [0.25, 0, 0]},
-  showBill: {ShoulderL: [-2.3, 0, -0.45], ShoulderR: [-0.2, 0, -0.1], Neck: [-0.08, -0.1, 0]},
+  reachDown: {ShoulderR: [-0.9, 0, 0.3], Hips: [0.2, 0, 0], Neck: [0.15, 0, 0]},
+  showBill: {ShoulderR: [-2.5, 0, 0.55], ShoulderL: [-0.2, 0, 0.1], Neck: [-0.05, 0.35, 0]},
   laugh: {ShoulderL: [-0.55, 0, -0.28], ShoulderR: [-0.55, 0, 0.28], Neck: [-0.42, 0, 0], Hips: [-0.14, 0, 0]},
   watch: {Neck: [0.05, 0.2, 0], ShoulderL: [0, 0, 0.05], ShoulderR: [0, 0, -0.05]},
   shocked: {ShoulderL: [-0.4, 0, 0.5], ShoulderR: [-0.4, 0, -0.5], Neck: [-0.1, 0, 0]},
@@ -103,15 +108,15 @@ const S = {   // Szene: Test "shock-tower" Zeile 0
         [4.24, {pos: [0, 0, 3.7], ry: Math.PI, pose: 'thrown', dur: 0.42, arc: 1.8, shake: 0}],
         [4.68, {pose: 'sit', dur: 0.12, pos: [0, -1.05, 3.7]}],
         [5.0, {face: 'sad'}]],
-  Rick: [[0, {pos: [0, 0, -2.45], ry: 0, pose: 'idle', face: 'smug'}],
-         [2.5, {pose: 'reachDown', dur: 0.22}],
-         [2.95, {pose: 'showBill', face: 'grin', dur: 0.3}],
+  Rick: [[0, {pos: [0, 0, -1.95], ry: 0, pose: 'idle', face: 'smug'}],
+         [2.45, {pose: 'reachDown', dur: 0.15}],
+         [2.62, {pose: 'showBill', face: 'grin', dur: 0.28}],
          [3.83, {pose: 'idle', face: 'grin', dur: 0.2}],
          [5.15, {pose: 'laugh', face: 'laugh', dur: 0.2, laugh: 1}]],
 };
 const SHOTS = [   // [start, von {pos, look, H}, nach {...}]  H = sichtbare Bildhoehe am Blickpunkt (9:16)
   [0.0, {pos: [0, 6.8, 31], look: [0, 6.0, 0], H: 17.5}, {pos: [0, 6.4, 27.5], look: [0, 5.8, 0], H: 15.5}],
-  [1.85, {pos: [0.8, 7.6, 5.8], look: [0.3, 5.7, -2.4], H: 5.6}, {pos: [0.7, 7.5, 5.2], look: [0.3, 5.8, -2.4], H: 5.0}],
+  [1.85, {pos: [6.2, 7.3, 2.4], look: [-0.6, 6.5, -1.9], H: 6.0}, {pos: [5.9, 7.3, 2.1], look: [-0.6, 6.6, -1.9], H: 5.5}],
   [3.83, {pos: [-6.6, 4.6, 6.8], look: [0, 3.6, 0.8], H: 7.0}, {pos: [-6.3, 4.4, 7.2], look: [0, 3.0, 1.8], H: 7.6}],
   [5.1, {pos: [2.0, 7.3, 8.0], look: [0, 6.1, -2.4], H: 6.2}, {pos: [1.8, 7.3, 7.2], look: [0, 6.2, -2.4], H: 5.5}],
 ];
@@ -161,7 +166,8 @@ function applyActor(n, t) {
 }
 
 // ---- Effekte ----
-const arcMat = new THREE.MeshBasicMaterial({color: new THREE.Color(2.2, 3.6, 4.5), toneMapped: false});
+const arcMat = new THREE.MeshBasicMaterial({color: new THREE.Color(3.0, 4.6, 6.0), toneMapped: false});
+const arcGlow = new THREE.MeshBasicMaterial({color: new THREE.Color(0.25, 0.6, 1.4), toneMapped: false, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending});
 const arcs = new THREE.Group(); sc.add(arcs);
 const sparkGeo = new THREE.BoxGeometry(0.07, 0.07, 0.07);
 const sparkMat = new THREE.MeshBasicMaterial({color: new THREE.Color(3.5, 3.2, 1.6), toneMapped: false});
@@ -174,18 +180,27 @@ function bolt(a, b, seg, amp, seed) {
     if (i > 0 && i < seg) p.add(new THREE.Vector3(rnd(seed + i) - 0.5, rnd(seed + i * 3.1) - 0.5, rnd(seed + i * 7.7) - 0.5).multiplyScalar(amp));
     pts.push(p);
   }
-  return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.1), seg * 3, 0.055, 5), arcMat);
+  const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.1);
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, seg * 3, 0.045, 5), arcMat));
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, seg * 3, 0.16, 6), arcGlow));
+  return g;
 }
 function effects(t) {
-  arcs.children.forEach(m => m.geometry.dispose()); arcs.clear();
+  arcs.traverse(m => m.geometry && m.geometry.dispose()); arcs.clear();
   const on = t >= 3.83 && t < 4.3;
-  zapLight.intensity = on ? 30 + 40 * rnd(Math.floor(t * 30)) : 0;
+  zapLight.intensity = on ? 8 + 14 * rnd(Math.floor(t * 30)) : 0;
   if (on) {
     const fr = Math.floor(t * 30);
     const grips = [new THREE.Vector3(0.95, 3.95, -0.55), new THREE.Vector3(-0.95, 3.95, -0.55)];
     const mia = A.Mia.o.position;
+    const top = new THREE.Vector3(4.4, 9.9, -3.2), head = new THREE.Vector3(); A.Mia.o.getObjectByName('Head').getWorldPosition(head);
+    const foot = mia.clone().add(new THREE.Vector3(0, 0.2, 0));
     for (let i = 0; i < 2; i++) {
       const hand = new THREE.Vector3(); (i ? A.Mia.hand.R : A.Mia.hand.L).getWorldPosition(hand);
+      arcs.add(bolt(top, grips[i], 12, 1.1, fr * 29 + i * 3));
+      arcs.add(bolt(hand, head, 8, 0.6, fr * 31 + i * 7));
+      arcs.add(bolt(head, foot.clone().add(new THREE.Vector3(i ? 0.4 : -0.4, 0, 0)), 10, 0.8, fr * 37 + i));
       arcs.add(bolt(grips[i], hand, 8, 0.35, fr * 13 + i));
       arcs.add(bolt(hand, new THREE.Vector3(mia.x + (i ? -0.3 : 0.3), mia.y + 2.4, mia.z), 7, 0.4, fr * 17 + i * 5));
       arcs.add(bolt(grips[i], grips[i].clone().add(new THREE.Vector3((rnd(fr + i) - 0.5) * 1.5, rnd(fr * 2 + i) * 1.2, (rnd(fr * 3) - 0.5))), 5, 0.3, fr * 23 + i));
@@ -207,10 +222,11 @@ function effects(t) {
   sparks.count = n; sparks.instanceMatrix.needsUpdate = true;
   // Dollar: liegt auf der Theke, Rick nimmt ihn bei 2.62
   const bill = window.bill;
-  if (t >= 2.62 && t < 3.83) {
-    const h = A.Rick.hand.L; const w = new THREE.Vector3(); h.getWorldPosition(w);
+  if (t < 2.62) { bill.parent !== sc && sc.attach(bill); bill.position.set(-1.75, 2.95, 0.15); bill.rotation.set(0, -0.3, 0); bill.scale.setScalar(1.25); bill.visible = true; }
+  else if (t >= 2.62 && t < 3.83) {
+    const h = A.Rick.hand.R; const w = new THREE.Vector3(); h.getWorldPosition(w);
     bill.parent !== sc && sc.attach(bill);
-    bill.position.copy(w).add(new THREE.Vector3(0.1, 0.35, 0.55)); bill.rotation.set(Math.PI / 2, 0, 0.15); bill.scale.setScalar(1.25);
+    bill.position.copy(w).add(new THREE.Vector3(-0.3, 0.55, 0.25)); bill.rotation.set(Math.PI / 2, 0, 0.15); bill.scale.setScalar(1.25);
     bill.visible = true;
   } else if (t >= 3.83) bill.visible = false;
 }
