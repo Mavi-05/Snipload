@@ -6,8 +6,12 @@ local FO = Vector3.new(400, 0, 300)
 local T = workspace.Terrain
 local MAT = Enum.Material
 
+-- Terrain rundet auf 4er-Zellen: ein Block mit Oberkante 0 ergibt eine Flaeche bei y = 2 (die Figuren standen dann
+-- halb im Boden). Mit Oberkante -2 liegt die Flaeche bei y = 0, wo Fuesse, Bude und Kulisse stehen.
+local TOP = -2
+
 local function box(x0, x1, z0, z1, mat, top, depth)
-	top = top or 0
+	top = top or TOP
 	depth = depth or 8
 	local c = FO + Vector3.new((x0 + x1) / 2, top - depth / 2, (z0 + z1) / 2)
 	T:FillBlock(CFrame.new(c), Vector3.new(x1 - x0, depth, z1 - z0), mat)
@@ -15,7 +19,7 @@ end
 
 T:Clear()
 -- Rasen ringsum, Unterboden Erde
-box(-300, 300, -300, 300, MAT.Grass, 0, 12)
+box(-300, 300, -300, 300, MAT.Grass, TOP, 12)
 -- Hauptweg vor der Bude (von -Z kommend) und Platz vor/unter der Bude: Erde (keine Halme an Fuessen und Pedal)
 box(-16, 16, -150, 6, MAT.Ground)
 box(-10, 10, 4, 14, MAT.Ground)

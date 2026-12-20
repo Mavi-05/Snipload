@@ -368,12 +368,18 @@ cyl(hat, "Crown", 0.62, 1.45, at(0, 30.34, 12), rgb(240, 214, 150))
 cyl(hat, "Band", 0.24, 1.5, at(0, 30.2, 12), RED)
 hat.PrimaryPart = hb
 hide(hat)
+-- Schnurrbart: das Walross-Mesh aus dem Avatar-Shop (braun eingefaerbt), sitzt ueber der Oberlippe (Halte-Versatz im
+-- Ablauf: 0, -0.08, -0.82 am Kopf). Die Wurzel "Mid" bleibt unsichtbar.
 local st = prop("Stache", true)
-local sb = part(st, "Mid", Vector3.new(0.3, 0.16, 0.12), at(0, 30, 14), rgb(40, 28, 24))
-for _, sx in ipairs({-1, 1}) do
-	part(st, "Side", Vector3.new(0.5, 0.15, 0.12), at(sx * 0.36, 29.96, 14) * CFrame.Angles(0, 0, math.rad(sx * -14)), rgb(40, 28, 24))
-	ball(st, "Curl", 0.2, at(sx * 0.62, 30.06, 14), rgb(40, 28, 24))
-end
+local sb = part(st, "Mid", Vector3.new(0.3, 0.16, 0.12), at(0, 30, 14), rgb(40, 28, 24), nil, {Transparency = 1})
+sb:SetAttribute("BaseT", 1)
+local sh = part(st, "Hair", Vector3.new(1, 0.25, 0.25), at(0, 30, 14), rgb(40, 28, 24), nil, {CastShadow = false})
+local shm = Instance.new("SpecialMesh")
+shm.MeshType = Enum.MeshType.FileMesh
+shm.MeshId = "rbxassetid://4021536616"
+shm.TextureId = "http://www.roblox.com/asset/?id=4510672130"
+shm.VertexColor = Vector3.new(0.75, 0.5, 0.32)
+shm.Parent = sh
 st.PrimaryPart = sb
 hide(st)
 local vest = prop("Vest", true)
@@ -385,16 +391,33 @@ for i = 0, 5 do
 end
 part(vest, "SideL", Vector3.new(0.1, 2.4, 1.4), at(-1.27, 30, 16.0), RED)
 part(vest, "SideR", Vector3.new(0.1, 2.4, 1.4), at(1.27, 30, 16.0), RED)
-ball(vest, "BowTie", Vector3.new(0.6, 0.26, 0.16), at(0, 31.05, 15.3), rgb(30, 30, 36))
+-- Fliege: zwei schraege Fluegel und ein Knoten (eine schwarze Kugel sah aus wie ein Loch im Hals)
+for _, sx in ipairs({-1, 1}) do
+	part(vest, "BowWing", Vector3.new(0.26, 0.22, 0.08), at(sx * 0.15, 31.05, 15.3) * CFrame.Angles(0, 0, math.rad(sx * 14)), rgb(150, 22, 30))
+end
+part(vest, "BowKnot", Vector3.new(0.1, 0.12, 0.11), at(0, 31.05, 15.29), rgb(110, 14, 22))
 vest.PrimaryPart = vb
 hide(vest)
 local tooth = prop("GoldTooth", true)
-local tb = part(tooth, "Tooth", Vector3.new(0.13, 0.15, 0.05), at(0, 30, 18), rgb(255, 204, 60), M.Metal, {Reflectance = 0.5})
+-- Goldzahn in der oberen Zahnreihe, links von ihm (Halte-Versatz -0.09, -0.2, -0.67): steckt im Mund, man sieht ihn,
+-- sobald er die Zaehne zeigt
+local tb = part(tooth, "Tooth", Vector3.new(0.09, 0.085, 0.04), at(0, 30, 18), rgb(255, 196, 40), M.Metal, {Reflectance = 0.25, CastShadow = false})
 tooth.PrimaryPart = tb
 hide(tooth)
 local tglow = prop("ToothGlow", true)
-local tg = ball(tglow, "Glow", 0.34, at(0, 30, 19), rgb(255, 240, 150), M.Neon)
-light(tg, "PointLight", rgb(255, 236, 150), 2.0, 8)
+-- "lit up like a light bulb": goldenes Leuchten genau am Zahn, warmes Licht nur aufs Gesicht, ein paar Funkel
+local tg = ball(tglow, "Glow", 0.17, at(0, 30, 19), rgb(255, 200, 60), M.Neon, {CastShadow = false})
+light(tg, "PointLight", rgb(255, 200, 70), 2.5, 3.5)
+local tse = Instance.new("ParticleEmitter")
+tse.Name = "ToothSparkle"
+tse.Texture = SPARK
+tse.Color = ColorSequence.new(rgb(255, 215, 90))
+tse.LightEmission = 1
+tse.Rate, tse.Lifetime, tse.Speed = 24, NumberRange.new(0.25, 0.45), NumberRange.new(1.2, 2.4)
+tse.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 0)})
+tse.SpreadAngle = Vector2.new(180, 180)
+tse.Enabled = false
+tse.Parent = tg
 tglow.PrimaryPart = tg
 hide(tglow)
 local hair = prop("HairUp", true)                           -- Haare zu Berge

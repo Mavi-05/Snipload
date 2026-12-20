@@ -571,6 +571,7 @@ CAMS = {
     "side_lean": ((-8.5, 5.0, 6.8), (0, 4.0, 6.0), 7),
     "rick34": ((-12, 9, -1), (-0.3, 5.0, 8.1), 11),
     "rick_face": ((-8, 8.2, -1), (-0.2, 6.0, 8.1), 5.0),
+    "rick_tooth": ((-8, 8.2, -1), (-0.4, 6.0, 8.55), 2.9),       # ganz nah auf Mund und Goldzahn (Zeile 17)
     "rick_box": ((-12, 7.5, 0), (-1.4, 4.6, 8.4), 10),
     "hero34": ((8.5, 7, 9.0), (0, 4.3, 4.6), 8),
     "hero_face": ((1.4, 5.4, 7.1), (0, 4.9, 4.6), 3.0),
@@ -607,9 +608,11 @@ C = {k: _camfn(k) for k in CAMS}
 RICK_GEAR = [
     prop("Boater", show=True), prop("Stache", show=True), prop("Vest", show=True), prop("GoldTooth", show=True),
     act("Rick", hold="Boater", hand="Head", off=[0, 0.72, 0, 0, 0, 0]),
-    act("Rick", hold="Stache", hand="Head", off=[0, -0.3, -0.74, 0, 0, 0], keep=True),
+    # Walross-Schnurrbart (Katalog-Mesh) direkt ueber der Oberlippe, Goldzahn in der oberen Zahnreihe (links von ihm):
+    # sitzt im Mund, sieht man also nur, wenn er die Zaehne zeigt (Lachen, Grinsen, Schreck)
+    act("Rick", hold="Stache", hand="Head", off=[0, -0.08, -0.82, 0, 0, 0], keep=True),
     act("Rick", hold="Vest", hand="UpperTorso", off=[0, 0, 0.72, 0, 0, 0], keep=True),
-    act("Rick", hold="GoldTooth", hand="Head", off=[0.12, -0.42, -0.74, 0, 0, 0], keep=True),
+    act("Rick", hold="GoldTooth", hand="Head", off=[-0.09, -0.2, -0.67, 0, 0, 0], keep=True),
 ]
 CROWD = [("C1", "Man2"), ("C2", "Woman2"), ("C3", "Boy"), ("C4", "Girl2"), ("C5", "Dad"), ("C6", "Mom"), ("C7", "Boy"),
          ("C8", "Woman2"), ("C9", "Man2"), ("C10", "Girl2")]
@@ -762,8 +765,8 @@ SHOCK_WORDS = [
     # 17 "His hair shot straight up and his gold tooth lit up like a light bulb, but he couldn't let go, because his own
     #     machine wouldn't let him."
     (17, 0, C["rick34"](shake=0.8, push=0.4)),
-    (17, "his", C["rick_face"](shake=0.6, push=0.3), prop("ToothGlow", show=True),
-     act("Rick", hold="ToothGlow", hand="Head", off=[0.12, -0.42, -0.9, 0, 0, 0], keep=True)),
+    (17, "his", C["rick_tooth"](shake=0.6, push=0.3), prop("ToothGlow", show=True, emit=True),
+     act("Rick", hold="ToothGlow", hand="Head", off=[-0.09, -0.2, -0.71, 0, 0, 0], keep=True)),
     (17, "but", C["duel_hands"](shake=0.8, push=0.3)),
     (17, "because", C["duel"](shake=0.9)),
     # 18 Rick: "Turn it off! Turn it off!"
@@ -786,7 +789,7 @@ SHOCK_WORDS = [
      prop("TowerSparks", emit=False), *sparks(False), prop("HandSmoke", emit=False), prop("HandleGlow", show=False)),
     (21, "Rick", C["duel_wide"](shake=1.1), act("Rick", reach={"Left": False, "Right": False}, walk="FA_RickWall", dur=0.3, arc=1.3, back=True, pose="shocked"),
      act("Rick", hold=False, hand="UpperTorso"), prop("RickZap", show=False)),
-    (21, "prize", act("Rick", place="FA_Off"), prop("TeddyPile", show=True), prop("HairUp", show=False), prop("ToothGlow", show=False),
+    (21, "prize", act("Rick", place="FA_Off"), prop("TeddyPile", show=True), prop("HairUp", show=False), prop("ToothGlow", show=False, emit=False),
      prop("Stache", show=False), prop("Vest", show=False), prop("GoldTooth", show=False),
      *[prop("TeddyFall%d" % i, show=True, to=F(-2.0 + i * 0.6, 0.5 + (i % 2) * 0.9, 8.4 + (i % 3) * 0.55), dur=0.45 + 0.08 * i, arc=0.0)
        for i in range(1, 7)]),
