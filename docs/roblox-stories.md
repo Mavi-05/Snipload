@@ -234,9 +234,18 @@ Einstieg "I was ... when"? Ein Ort, keine Zeitspruenge? Gegner mit Namen und Spr
 Idee des Helden bei ~65 %? Spruch kommt zurueck? Gegner am Ende festgesetzt, Zeugen jubeln? 100-120 s, ~10 Woerter
 je Satz? Je ~2 s eine Einstellung, und jede zeigt das gerade Gesagte? Erstes Bild Totale?
 
+### Geschrieben
+- *christmas-ring* (20.12.2026): "My cousin framed me at Christmas dinner" - Weihnachtsessen, Cousin Brad schiebt dem
+  Helden Omas leeres Ringkaestchen unter, Idee: Onkel Joes Metalldetektor unterm Baum, Brad landet unter dem Baum.
+
 ### Ideen fuer naechste Stories (eigene Handlung; je EINE Szene, Familie/Schule bevorzugt)
 - *My dad didn't know the fishing rod was glued to the boat* - Angelwette mit dem angeberischen Onkel, alles am Steg.
 - *The lunch lady said no seconds* - Mensa, die Kelle, die ganze Schlange schaut zu.
 - *My brother bet his room I couldn't beat grandma at arm wrestling* - Wohnzimmer, Oma hat ein Geheimnis.
 - *The lifeguard blew his whistle at the wrong kid* - Freibad, Sprungturm, sein eigenes Regel-Schild.
 - *Grandpa let me win at chess for ten years. On his last day he didn't.* - ruehrend, ein Tisch, eine Partie.
+- *The substitute said I couldn't use the bathroom* - Klassenzimmer, Ersatzlehrer Mr. Grimes mit Stoppuhr-Regel.
+- *My sister's babysitter ate her birthday cake* - Kueche, Babysitterin mit "what happens here stays here".
+- *The bus driver kicked me off for my brother's prank* - Schulbus, Fahrerin mit Spiegel und eigener Regel.
+- *The hotel kid said the pool was "VIP only"* - Hotelpool, reiches Kind mit Armband, die Ente im Pool.
+- *My uncle cheated at the family bowling night* - Bowlingbahn, Onkel mit "Lucky Ball", die Kugel hat ein Geheimnis.

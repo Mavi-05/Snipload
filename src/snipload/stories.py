@@ -136,6 +136,144 @@ TEMPO_MAX = 1.15                        # schneller klingt es gehetzt ("der rapp
 # Einstellungen: was die Kamera in Roblox zeigt, ab welcher Zeile (Kuerzel siehe roblox_shots.lua).
 STORIES = [
     {
+        # ~112 s, 440 Woerter. Wunsch 20.12.2026 abends: "die naechste Story ... ein bisschen interessanter machen". Nach dem
+        # Bauplan (docs/roblox-stories.md): Familie ist das staerkste Feld, dazu ein Geheimnis und eine Ungerechtigkeit.
+        # EINE Szene (Weihnachtsessen im Wohn-/Esszimmer), Echtzeit, Einstieg "I was ... when ...", zwei "because if",
+        # der Gegner (Cousin Brad) hat einen Spitznamen fuer den Helden ("Sherlock") und einen Spruch ("thieves don't get
+        # presents"), die IDEE kommt bei 62 % (Onkel Joes Metalldetektor unterm Baum), der Gegner endet unter dem
+        # umgekippten Baum mit dem Stern auf dem Kopf, die Familie klatscht, Spruch und Spitzname kommen zurueck.
+        # Passt in die Weihnachtszeit.
+        "id": "christmas-ring",
+        "title": "My cousin framed me at Christmas dinner 🎄",
+        "set": "christmas",
+        "music": [(0, "christmas")],
+        "sfx": [   # nur echte Geraeusche dessen, was passiert - nichts doppeln, was eine Stimme schon macht
+                (6, 17, "familygasp", -10), (14, 2, "rip", -9), (14, 6, "switch", -9), (16, 15, "beep", -10),
+                (18, 19, "beepfast", -9), (19, 19, "treecrash", -6), (20, 16, "tink", -8), (21, 17, "cheer", -9),
+        ],
+        "cast": {
+            # Brad, ~15: grinsender Angeber, hat das Kaestchen untergeschoben, am Ende ganz klein
+            "cousin": ("Cousin", "Brad, about 15 - smug show-off cousin who frames the hero for stealing Grandma's ring",
+                       ["7QN34D2r3hCNwbOYIeK0", "yl2ZDV1MzN4HbQJbMihG", "hxPRa8HUuKYsm1kiWDEi"]),
+            "grandma": ("Grandma", "Sweet grandma whose diamond ring goes missing",
+                        ["H01UiGUynYadmEigD1zR", "22N9cF8z0o7y23njdyaY"]),
+            # nicht die "Multitasking Mom": die fand er in cookie-trap nervig
+            "mom": ("Mom", "The hero's mom - believes Brad at first",
+                    ["k9S3oyJWPfTzcaxJDScE", "OQrrlJzzrWm1BHlZomP5"]),
+        },
+        "lines": [
+            ("narrator", "I was eating Christmas dinner when Grandma screamed that her diamond ring was gone, and my "
+                          "cousin Brad pointed his fork straight at me."),
+            # Spruch wird gepflanzt
+            ("cousin", "It was him, Grandma! I saw him by your purse. And everybody knows thieves don't get presents."),
+            ("narrator", "My whole family stopped chewing and stared at me, and Mom's face went white."),
+            # because if 1
+            ("narrator", "My stomach dropped, because that ring was the last thing Grandpa ever gave her, and if they "
+                          "believed Brad, I wasn't just losing my presents, I was losing Grandma."),
+            ("narrator", "I said I never even touched her purse, but Brad was already digging through my backpack on "
+                          "the couch."),
+            # Spitzname wird gepflanzt
+            ("cousin", "[smug] Then what's this, Sherlock?"),
+            ("narrator", "He held up Grandma's little red ring box so the whole table could see it, and everybody "
+                          "gasped."),
+            ("mom", "[shocked] Oh, honey... how could you?"),
+            ("narrator", "Mom pulled my big present out from under the tree and handed it straight to Brad, and he "
+                          "winked at me over the bow."),
+            ("cousin", "[smug] Merry Christmas to me."),
+            # Wendung: das Kaestchen ist leer - der Ring ist noch im Raum
+            ("narrator", "But when Grandma opened the box, it was empty, and that's when it hit me. Whoever put that "
+                          "box in my bag still had the ring, so it had to be somewhere in this room."),
+            ("narrator", "I looked at Brad, and Brad wasn't eating. He was sitting very still, with his left foot "
+                          "tucked way back under his chair."),
+            # because if 2
+            ("narrator", "But I couldn't just say it, because if I blamed him without proof, I'd look like a liar "
+                          "trying to save himself, and nobody would ever believe me again."),
+            # die Idee (62 %)
+            ("narrator", "That's when I saw the long box under the tree with Uncle Joe's name on it. He'd been "
+                          "bragging about his new metal detector all night."),
+            ("narrator", "So I ripped off the paper, flipped the switch, and started walking around the table."),
+            ("grandma", "[confused] Sweetie, what on earth are you doing?"),
+            ("narrator", "It stayed quiet over Mom, quiet over Uncle Joe, but the second it got to Brad, it started "
+                          "screaming."),
+            ("cousin", "[nervous] That's my belt buckle, genius!"),
+            ("narrator", "So I moved it down past his belt and past his knees, and the closer I got to his left shoe, "
+                          "the louder it beeped."),
+            ("narrator", "Brad jumped up and ran, but his shoes slid on the wrapping paper, and he flew headfirst "
+                          "into the Christmas tree."),
+            ("narrator", "The whole tree came down on top of him, his shoe flew off, and Grandma's ring bounced across "
+                          "the floor and landed right between her slippers."),
+            # Gegner festgesetzt, Zeugen jubeln
+            ("narrator", "Brad lay there under the branches with the star stuck on his head, and the whole family "
+                          "started clapping."),
+            # Spitzname kommt zurueck - jetzt als Lob
+            ("grandma", "[happy] That's my little Sherlock!"),
+            # Spruch kommt zurueck
+            ("narrator", "I took my present back out of his arms and leaned over the tree. Thieves don't get presents, "
+                          "Brad."),
+            ("narrator", "Grandma gave him one anyway. A lump of coal."),
+        ],
+        # Kuerzel wie bei shock-tower: wide = alle ganz im Bild, full = ganze Figur, knee = ab Knie (Standard),
+        # low = von unten (Gegner), insert = Gegenstand gross und von der Seite, face = langsame Fahrt aufs Gesicht (selten).
+        "shots": [
+            {"line": 0, "shot": "wide_table", "do": "ESTABLISH: warm living room at night, long dinner table with turkey, big Christmas tree with presents behind it, family around the table, hero and Brad opposite each other. Slow push-in."},
+            {"line": 0, "at": 0.35, "shot": "knee_grandma", "do": "Grandma stands up, both hands on her cheeks, looks at her bare ring finger"},
+            {"line": 0, "at": 0.62, "shot": "insert_hand", "do": "Grandma's hand, empty ring finger, big in frame"},
+            {"line": 0, "at": 0.8, "shot": "low_brad", "do": "Brad from below points his fork across the table"},
+            {"line": 1, "shot": "knee_brad", "do": "Brad stands, points at the hero, talks to Grandma"},
+            {"line": 1, "at": 0.45, "shot": "insert_purse", "do": "Grandma's purse on the side table next to the couch"},
+            {"line": 1, "at": 0.7, "shot": "knee_brad", "do": "Brad smirks, nods at the presents under the tree"},
+            {"line": 2, "shot": "wide_table", "do": "everyone at the table freezes mid-bite and turns to the hero"},
+            {"line": 2, "at": 0.7, "shot": "knee_mom", "do": "Mom's face goes pale"},
+            {"line": 3, "shot": "face_hero", "do": "slow push-in on the hero, shocked"},
+            {"line": 3, "at": 0.35, "shot": "insert_photo", "do": "framed photo of Grandma and Grandpa on the shelf"},
+            {"line": 3, "at": 0.7, "shot": "knee_grandma", "do": "Grandma looks at the hero, unsure, hurt"},
+            {"line": 4, "shot": "knee_hero", "do": "hero shakes his head, hands up"},
+            {"line": 4, "at": 0.55, "shot": "full_brad", "do": "Brad at the couch, digging through the hero's backpack"},
+            {"line": 5, "shot": "low_brad", "do": "Brad turns around with something hidden in his hand"},
+            {"line": 6, "shot": "insert_box", "do": "Brad's hand holds up the little red ring box, big and readable"},
+            {"line": 6, "at": 0.6, "shot": "wide_table", "do": "whole family gasps, hands on mouths"},
+            {"line": 7, "shot": "knee_mom", "do": "Mom, disappointed, hand on her chest"},
+            {"line": 8, "shot": "full_mom", "do": "Mom pulls the hero's big present (green paper, red bow) from under the tree"},
+            {"line": 8, "at": 0.55, "shot": "full_brad", "do": "Mom hands it to Brad"},
+            {"line": 8, "at": 0.85, "shot": "knee_brad", "do": "Brad winks at the hero over the bow"},
+            {"line": 9, "shot": "knee_brad", "do": "Brad hugs the present, grinning"},
+            {"line": 10, "shot": "insert_box", "do": "Grandma opens the ring box: empty"},
+            {"line": 10, "at": 0.35, "shot": "face_hero", "do": "push-in: the hero's eyes narrow, idea"},
+            {"line": 10, "at": 0.6, "shot": "insert_backpack", "do": "the open backpack on the couch"},
+            {"line": 10, "at": 0.82, "shot": "wide_table", "do": "slow pan across the room"},
+            {"line": 11, "shot": "knee_brad", "do": "Brad sits very still at the table, not eating"},
+            {"line": 11, "at": 0.6, "shot": "insert_foot", "do": "under the table: Brad's left shoe tucked far back under his chair"},
+            {"line": 12, "shot": "knee_hero", "do": "hero opens his mouth, then closes it"},
+            {"line": 12, "at": 0.5, "shot": "knee_mom", "do": "Mom with arms crossed"},
+            {"line": 13, "shot": "insert_tree", "do": "under the tree: a long box with a tag FOR UNCLE JOE"},
+            {"line": 13, "at": 0.62, "shot": "knee_joe", "do": "Uncle Joe at the table, proud, makes a sweeping motion like a metal detector"},
+            {"line": 14, "shot": "insert_tree", "do": "hero rips the paper off the long box"},
+            {"line": 14, "at": 0.4, "shot": "insert_detector", "do": "his thumb flips the switch, a green light comes on"},
+            {"line": 14, "at": 0.7, "shot": "full_hero", "do": "hero walks along the table with the metal detector"},
+            {"line": 15, "shot": "knee_grandma", "do": "Grandma, confused"},
+            {"line": 16, "shot": "full_hero", "do": "detector over Mom: light stays green"},
+            {"line": 16, "at": 0.35, "shot": "full_hero", "do": "detector over Uncle Joe: green"},
+            {"line": 16, "at": 0.75, "shot": "insert_detector", "do": "detector over Brad: light turns red and flashes"},
+            {"line": 17, "shot": "low_brad", "do": "Brad sweats, points at his belt buckle"},
+            {"line": 18, "shot": "full_brad", "do": "detector moves down past belt and knees"},
+            {"line": 18, "at": 0.75, "shot": "insert_foot", "do": "detector right over Brad's left shoe, red light blinking fast"},
+            {"line": 19, "shot": "full_brad", "do": "Brad jumps up and runs"},
+            {"line": 19, "at": 0.4, "shot": "insert_floor", "do": "his shoes slide on wrapping paper"},
+            {"line": 19, "at": 0.7, "shot": "wide_tree", "do": "Brad flies headfirst into the Christmas tree"},
+            {"line": 20, "shot": "wide_tree", "do": "the tree falls on top of him, ornaments bounce"},
+            {"line": 20, "at": 0.4, "shot": "insert_shoe", "do": "his shoe flies through the air"},
+            {"line": 20, "at": 0.62, "shot": "insert_floor", "do": "the diamond ring bounces across the wooden floor"},
+            {"line": 20, "at": 0.85, "shot": "insert_slippers", "do": "the ring stops between Grandma's fuzzy slippers"},
+            {"line": 21, "shot": "full_brad", "do": "Brad under the branches, the tree star stuck on his head"},
+            {"line": 21, "at": 0.7, "shot": "wide_table", "do": "the whole family stands and claps"},
+            {"line": 22, "shot": "knee_grandma", "do": "Grandma, ring back on her finger, hugs the hero"},
+            {"line": 23, "shot": "knee_hero", "do": "hero takes his present back out of Brad's arms"},
+            {"line": 23, "at": 0.6, "shot": "low_brad", "do": "hero leans over the fallen tree towards Brad"},
+            {"line": 24, "shot": "knee_grandma", "do": "Grandma hands Brad a small present"},
+            {"line": 24, "at": 0.6, "shot": "insert_coal", "do": "Brad opens it: a lump of coal"},
+        ],
+    },
+    {
         # ~103 s. Eigene Geschichte zum Aufhaenger "I can't feel pain" (Wunsch 19.12.: Aufhaenger und Machart duerfen
         # vom Vorbild kommen, die Handlung nicht). Gebaut nach docs/roblox-stories.md "Bauplan" (52 Vorbilder ausgewertet):
         # EINE durchgehende Szene an EINEM Ort, Einstieg "I was ... when ...", Saetze mit but/so verkettet, der Einsatz
@@ -1211,6 +1349,8 @@ MOODS = {
                "funny, around 100 bpm, big energy.",
     "happy": "Warm happy ending: bright ukulele, hand claps, glockenspiel, cheerful and relieved, around 115 bpm.",
     "scary": "Creepy suspense: dark low drones, slow eerie music box, sparse hits, uneasy, around 80 bpm.",
+    "christmas": "Cheeky Christmas comedy underscore: sleigh bells, pizzicato strings, celesta and glockenspiel over a "
+                 "sneaky bouncing bass, light brushed drums, mischievous and warm, slowly building, around 105 bpm.",
     "carnival": "Cheeky fairground underscore: playful calliope organ and pizzicato strings over a sneaky bouncing "
                 "bass line, light brushed drums, mischievous and slowly building, around 105 bpm.",
 }
@@ -1367,6 +1507,13 @@ SOUNDS = {
     "crash": ("Big crash into a shelf, boxes and plush toys tumbling down", 1.5),
     "powerdown": ("Power outage, electricity winding down with a descending hum, everything shuts off", 1.5),
     "cheer": ("A small crowd cheering and clapping happily", 2.0),
+    "familygasp": ("A family at a dinner table gasps in shock at the same time, short", 0.8),
+    "rip": ("Wrapping paper being ripped open fast, short crisp tear", 0.8),
+    "switch": ("A plastic power switch clicks on, followed by a short electronic power-up blip", 0.6),
+    "beep": ("Metal detector beeping, fast urgent electronic beeps", 1.6),
+    "beepfast": ("Metal detector going crazy, very fast continuous high-pitched beeping, getting louder", 1.6),
+    "treecrash": ("A Christmas tree crashes to the floor, glass ornaments jingle and clatter, small bells jingle", 1.8),
+    "tink": ("A small metal ring bouncing a few times on a wooden floor, tiny tinks", 0.9),
 }
 SOUND_GAIN = -7.0           # dB unter Vollpegel, wenn die Story nichts anderes sagt
 
