@@ -197,6 +197,9 @@ def main(dev=False):
         except Exception:
             pass
         win_no_throttle()
+    from . import updater
+    if updater.one_exe():             # "Snipload 4.1.99.exe" macht sich selbst zu Snipload.exe
+        return
     be, srv = start_backend(int(os.environ.get("SNIPLOAD_PORT") or 0) or None)
     if dev or "--dev" in sys.argv:
         print(srv.url, flush=True)

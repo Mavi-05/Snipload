@@ -933,4 +933,9 @@ KEYS = [
     '“{title}” is finished.',  # 930
     'No new stories right now',  # 931
     'Ask Claude for new ideas.',  # 932
+    'Snipload {v} is here',  # 933
+    'Snipload restarts by itself in {n} s and is back right away.',  # 934
+    'Installing …',  # 935
+    'Not now',  # 936
+    'Snipload {v} is ready and installs itself as soon as nothing is running.',  # 937
 ]

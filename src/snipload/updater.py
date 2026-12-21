@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -267,10 +268,94 @@ echo fehlgeschlagen > "{log}"
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+# ---------------------------------------------------------------- eine einzige exe (Wunsch 22.12.2026: "alles in einer Exe")
+# "Snipload 4.1.99.exe" - so hiessen von Hand abgelegte Versionen. Es soll immer nur Snipload.exe geben.
+NUMBERED = re.compile(r"^Snipload[ _-]*v?\d+(\.\d+)+\.exe$", re.I)
+
+
+def exe_version(path):
+    """Versionsnummer aus den Datei-Eigenschaften einer exe ("4.1.99") oder "" """
+    try:
+        import ctypes
+        from ctypes import wintypes
+        v = ctypes.windll.version
+        n = v.GetFileVersionInfoSizeW(path, None)
+        buf = ctypes.create_string_buffer(n)
+        if not n or not v.GetFileVersionInfoW(path, 0, n, buf):
+            return ""
+        p, ln = ctypes.c_void_p(), wintypes.UINT()
+        if not v.VerQueryValueW(buf, "\\", ctypes.byref(p), ctypes.byref(ln)) or ln.value < 52:
+            return ""
+        ms, ls = ctypes.cast(p, ctypes.POINTER(ctypes.c_uint32 * 13)).contents[2:4]
+        return ".".join(str(x) for x in (ms >> 16, ms & 0xFFFF, ls >> 16))
+    except Exception:
+        return ""
+
+
+def one_exe():
+    """Laeuft hier eine nummerierte exe, wird sie zu Snipload.exe daneben (nur wenn sie neuer ist), Snipload.exe startet
+    und diese hier beendet sich. -> True = beenden"""
+    if not (FROZEN and IS_WIN) or not NUMBERED.match(os.path.basename(sys.executable)):
+        return False
+    folder = os.path.dirname(sys.executable)
+    target, tmp = os.path.join(folder, ASSET), os.path.join(folder, "Snipload.neu.exe")
+    if not os.path.exists(target) or is_newer(current_version(), exe_version(target)):
+        try:
+            shutil.copyfile(sys.executable, tmp)
+            os.replace(tmp, target)                # scheitert, solange Snipload.exe laeuft: dann laeuft eben diese hier
+        except OSError:
+            _rm(tmp)
+            return False
+    try:
+        subprocess.Popen([target], cwd=folder, env=clean_env(), close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
+        return True
+    except OSError:
+        return False
+
+
+def tidy_exes():
+    """Alte nummerierte exe-Dateien neben Snipload.exe in den Papierkorb (nie endgueltig loeschen). -> Anzahl"""
+    if not (FROZEN and IS_WIN) or os.path.basename(sys.executable).lower() != ASSET.lower():
+        return 0
+    folder, n = os.path.dirname(sys.executable), 0
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return 0
+    for f in names:
+        p = os.path.join(folder, f)
+        if NUMBERED.match(f) and os.path.isfile(p) and not is_newer(exe_version(p), current_version()):
+            n += _recycle(p)
+    return n
+
+
+def _recycle(path):
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class Op(ctypes.Structure):
+            _fields_ = [("hwnd", wintypes.HWND), ("wFunc", wintypes.UINT), ("pFrom", ctypes.c_void_p), ("pTo", ctypes.c_void_p),
+                        ("fFlags", ctypes.c_ushort), ("aborted", wintypes.BOOL), ("maps", ctypes.c_void_p), ("title", ctypes.c_void_p)]
+        try:                                       # laeuft sie noch? Dann beim naechsten Start
+            with open(path, "r+b"):
+                pass
+        except OSError:
+            return 0
+        src = ctypes.create_unicode_buffer(path + "\0")
+        # FO_DELETE; Papierkorb (0x40), keine Rueckfrage (0x10), still (0x4), keine Fehlerfenster (0x400), lieber fragen als endgueltig (0x4000)
+        op = Op(None, 3, ctypes.cast(src, ctypes.c_void_p), None, 0x40 | 0x10 | 0x4 | 0x400 | 0x4000, False, None, None)
+        r = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
+        return 1 if r == 0 and not os.path.exists(path) else 0
+    except Exception:
+        return 0
+
+
 def cleanup_leftovers():
     """Reste eines abgebrochenen oder alten Updates entfernen."""
     tmp = tempfile.gettempdir()
-    for p in (staged_path() + ".part", staged_path(), os.path.join(tmp, "snipload_update.cmd")):
+    for p in (staged_path() + ".part", staged_path(), os.path.join(os.path.dirname(staged_path()), "Snipload.neu.exe"), os.path.join(tmp, "snipload_update.cmd")):
         _rm(p)
 
 

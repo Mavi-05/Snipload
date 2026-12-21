@@ -87,6 +87,7 @@ function wireEvents() {
     if (show) updateBtn.dataset.tip = u.state === 'ready' ? t('Update {v} is ready – restart to install', { v: u.version }) : t('Update {v} is available', { v: u.version });
     fire('update-changed', u);
   });
+  on('update_go', d => updateNow(d));
   on('confirm_quit', async d => {
     const ok = await ask({
       title: t('Quit while exporting?'),
@@ -129,6 +130,24 @@ function showToolsMissing(names) {
   });
 }
 
+// das Update ist geladen und nichts laeuft: kurz herunterzaehlen, dann startet Snipload neu und ist auf derselben Seite
+let goingOn = false;
+function updateNow(d) {
+  if (goingOn) return;
+  if (d.secs > 2 && (S.page === 'editor' || topModal())) return;       // nicht mitten in der Arbeit, das Programm meldet sich gleich noch einmal
+  goingOn = true;
+  let n = d.secs, timer = 0;
+  const text = h('p');
+  const show = () => { text.textContent = n > 0 ? t('Snipload restarts by itself in {n} s and is back right away.', { n }) : t('Installing …'); };
+  const run = () => { clearInterval(timer); n = 0; show(); foot.classList.add('hidden');
+    api('update_restart', { page: S.page }).catch(e => { goingOn = false; m.close(); toast(e.message, 'error'); }); };
+  const foot = h('div.hstack', Btn(t('Not now'), { kind: 'ghost', onclick: () => { clearInterval(timer); goingOn = false; api('update_later').catch(() => {}); m.close(); } }),
+    Btn(t('Restart and update'), { kind: 'primary', icon: 'rotate-cw', onclick: run }));
+  const m = modal({ title: t('Snipload {v} is here', { v: d.version }), body: text, foot: [foot], sticky: true });
+  show();
+  timer = setInterval(() => { n -= 1; if (n <= 0) run(); else show(); }, 1000);
+}
+
 function showUpdate() {
   const u = S.update || {};
   const body = h('div');
@@ -143,7 +162,7 @@ function showUpdate() {
       foot.append(h('span.dim', t('Downloading the update… {p} %', { p: Math.round((s.progress || 0) * 100) })));
     } else if (s.state === 'ready') {
       foot.append(Btn(t('Later'), { kind: 'ghost', onclick: () => m.close() }),
-        Btn(t('Restart and update'), { kind: 'primary', icon: 'rotate-cw', onclick: () => api('update_restart').catch(e => toast(e.message, 'error')) }));
+        Btn(t('Restart and update'), { kind: 'primary', icon: 'rotate-cw', onclick: () => api('update_restart', { page: S.page }).catch(e => toast(e.message, 'error')) }));
     } else {
       foot.append(Btn(t('Later'), { kind: 'ghost', onclick: () => m.close() }),
         Btn(S.boot.can_self_update ? t('Download update') : t('Open the download page'), { kind: 'primary', icon: 'download', onclick: () => api('update_download').catch(e => toast(e.message, 'error')) }));
@@ -252,7 +271,7 @@ async function start() {
   initMemes();
   initStories();
   wireInput();
-  go('home');
+  go(b.page || 'home');
   connectEvents();
   // das Logo zeichnet sich einmal fertig, dann oeffnet sich die Oberflaeche
   setTimeout(() => { bootEl.classList.add('done'); setTimeout(() => bootEl.remove(), 500); focusSearch(); }, Math.max(0, 1050 - (performance.now() - t0)));

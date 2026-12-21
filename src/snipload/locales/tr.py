@@ -896,4 +896,9 @@ T = {
     930: '“{title}” hazır.',
     931: 'Şu anda yeni hikâye yok',
     932: 'Claude’dan yeni fikirler iste.',
+    933: 'Snipload {v} geldi',
+    934: 'Snipload {n} sn içinde kendiliğinden yeniden başlar ve hemen geri gelir.',
+    935: 'Yükleniyor …',
+    936: 'Şimdi değil',
+    937: 'Snipload {v} hazır, çalışan bir şey kalmayınca kendiliğinden yüklenir.',
 }

@@ -154,8 +154,9 @@ class Backend:
             except Exception:
                 strings = {}
         threading.Thread(target=self._startup_checks, daemon=True).start()
+        page = self.cfg.pop("_page", None)
         return {
-            "app": APP, "version": updater.current_version(), "lang": i18n.LANG, "languages": i18n.LANGUAGES,
+            "app": APP, "page": page, "version": updater.current_version(), "lang": i18n.LANG, "languages": i18n.LANGUAGES,
             "strings": strings, "cfg": self._public_cfg(), "jobs": [self._job_dict(j) for j in self.queue.jobs],
             "editors": self._editors(), "platform": "windows" if IS_WIN else sys.platform,
             "presets": captions.PRESETS, "bundled_fonts": [{"name": k, "file": v[1], "css": k} for k, v in captions.FONTS.items()],
@@ -185,11 +186,20 @@ class Backend:
         self._privat_watch()
 
     def _privat_watch(self):
-        """Private Versionen (nur fuer dich, im Ordner privat-update): alle 2 Minuten nachsehen, eine neue gleich
-        bereitlegen - sie kommt beim Schliessen (oder Neustart ueber den Pfeil links) von selbst drauf."""
+        """Solange Snipload offen ist: alle 30 s nach einer privaten Version sehen (Ordner privat-update), alle 3 Stunden nach
+        einer oeffentlichen. Eine neue wird geholt und installiert sich dann von selbst (_install_soon)."""
+        rounds = 0
         while True:
-            time.sleep(120)
             try:
+                if rounds in (0, 2):
+                    updater.tidy_exes()
+            except Exception:  # noqa
+                pass
+            time.sleep(30)
+            rounds += 1
+            try:
+                if rounds % 360 == 0 and self.cfg.get("auto_update", True) and self.upd.get("state") in (None, "current", "error"):
+                    self.api_update_check(silent=True)
                 if not self.cfg.get("auto_update", True) or not updater.can_self_update():
                     continue
                 if self.upd.get("state") in ("downloading", "checking"):
@@ -2348,7 +2358,34 @@ class Backend:
         return self.task("esrgan", work, _("Downloading the AI upscaler…"))
 
     # ================================================================ Updates
+    def _busy(self):
+        """Laeuft gerade etwas, das ein Neustart abbrechen wuerde?"""
+        return any(j.active for j in self.queue.jobs) or any(t.status == "running" and not t.cancelled for t in list(self.tasks.values()))
+
+    def _install_soon(self):
+        """Das Update liegt bereit: warten, bis nichts mehr laeuft, dann zaehlt die Oberflaeche kurz herunter und startet neu.
+        Hat der Nutzer selbst nach Updates gesucht, geht es sofort los. "Nicht jetzt" = beim Schliessen."""
+        ver = (self.upd.get("info") or {}).get("version")
+        if self.upd.get("direct") and self._busy():
+            self.toast(_("Snipload {v} is ready and installs itself as soon as nothing is running.").format(v=ver), "info")
+        while self.upd.get("state") == "ready" and (self.upd.get("info") or {}).get("version") == ver and self.upd.get("later") != ver:
+            if self._busy():
+                time.sleep(5)
+                continue
+            self.emit("update_go", {"version": ver, "secs": 2 if self.upd.get("direct") else 10})
+            time.sleep(20)
+
+    def api_update_later(self):
+        self.upd["later"] = (self.upd.get("info") or {}).get("version")
+        return True
+
     def api_update_check(self, silent=False):
+        if not silent:
+            self.upd["direct"] = True
+            if self.upd.get("state") == "ready":           # liegt schon bereit
+                self.upd["later"] = None
+                threading.Thread(target=self._install_soon, daemon=True).start()
+                return self._upd_public()
         self.upd.update(state="checking", error=None)
         self.emit("update", self._upd_public())
         try:
@@ -2357,7 +2394,7 @@ class Backend:
         except updater.UpdateError as ex:
             self.upd.update(state="error", error=str(ex))
         self.emit("update", self._upd_public())
-        if self.upd["state"] == "available" and self.cfg.get("auto_update", True) and updater.can_self_update():
+        if self.upd["state"] == "available" and (not silent or self.cfg.get("auto_update", True)) and updater.can_self_update():
             self.api_update_download()
         return self._upd_public()
 
@@ -2384,16 +2421,14 @@ class Backend:
             try:
                 self.upd["path"] = updater.download(info, prog)
                 self.upd["state"] = "ready"
-                if info.get("local"):
-                    self.toast(_("Snipload {v} is ready – it installs itself when you close Snipload.").format(
-                        v=info.get("version")), "success")
+                threading.Thread(target=self._install_soon, daemon=True).start()
             except updater.UpdateError as ex:
                 self.upd.update(state="error", error=str(ex))
             self.emit("update", self._upd_public())
         threading.Thread(target=work, daemon=True).start()
         return self._upd_public()
 
-    def api_update_restart(self):
+    def api_update_restart(self, page=None):
         path = self.upd.get("path")
         if not path:
             raise ApiError("no update")
@@ -2401,6 +2436,7 @@ class Backend:
             if j.active:
                 j.cancel()
         self.cfg["_updated_to"] = (self.upd.get("info") or {}).get("version")
+        self.cfg["_page"] = str(page or "")[:20] or None        # nach dem Neustart wieder dieselbe Seite
         self.save()
         updater.install(path, restart=True)
         self._close_window()

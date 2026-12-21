@@ -11,7 +11,7 @@ Vorher lesen: `docs/roblox-stories.md`, mindestens "Bauplan" mit "Hook", alle "G
 - ElevenLabs-Schluessel und `settings.json` von Snipload nie lesen, nie danach fragen. Die Stimme macht nur Snipload.
 - Keine Dateien des Users loeschen oder ueberschreiben. Zweite Fassung = "Titel v2.mp4" daneben.
 - Modelle aus dem Creator Store: nur kostenlose, und vor dem Benutzen alle Skripte daraus entfernen.
-- Private Snipload-Builds, nur Branch `autoclips`, nie nach main pushen.
+- Private Snipload-Builds, nur Branch `autoclips`, nie nach main pushen. Neue Snipload-Version: siehe `docs/neue-version-ausliefern.md`.
 - Hauptfigur ist immer der eigene Avatar des Users (Vorlage "Me") mit seiner Stimme. "StoryBlox" genau EINMAL versteckt in der Welt.
 
 ## 0. Vorbereiten

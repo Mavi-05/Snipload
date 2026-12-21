@@ -896,4 +896,9 @@ T = {
     930: '“{title}” está pronto.',
     931: 'Sem histórias novas agora',
     932: 'Pede novas ideias ao Claude.',
+    933: 'O Snipload {v} chegou',
+    934: 'O Snipload reinicia sozinho em {n} s e volta logo.',
+    935: 'A instalar …',
+    936: 'Agora não',
+    937: 'O Snipload {v} está pronto e instala-se assim que nada estiver a correr.',
 }

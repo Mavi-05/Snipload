@@ -933,4 +933,9 @@ T = {
     930: '„{title}“ ist fertig.',
     931: 'Gerade keine neuen Stories',
     932: 'Frag Claude nach neuen Ideen.',
+    933: 'Snipload {v} ist da',
+    934: 'Snipload startet in {n} s von selbst neu und ist gleich wieder da.',
+    935: 'Wird installiert …',
+    936: 'Jetzt nicht',
+    937: 'Snipload {v} liegt bereit und installiert sich, sobald nichts mehr läuft.',
 }
