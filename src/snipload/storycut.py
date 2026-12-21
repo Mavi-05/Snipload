@@ -261,7 +261,8 @@ def cut(cfg, sid, progress=None, cancelled=None, placeholders=False, allow_hw=No
     if allow_hw is None:
         allow_hw = tools.HW_ALLOWED
     tmp = tempfile.mkdtemp(prefix="snip_storycut_")
-    out = os.path.join(d, stories._video_name(story))
+    os.makedirs(stories.done_dir(cfg), exist_ok=True)
+    out = os.path.join(stories.done_dir(cfg), stories._video_name(story))
     part = out + ".part.mp4"
     try:
         prog(0.03, _("Putting the story together …"))

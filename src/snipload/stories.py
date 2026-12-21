@@ -26,7 +26,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from .i18n import _
+from .i18n import _, lang
 from .util import IS_WIN, NO_WINDOW, clean_env
 
 API = "https://api.elevenlabs.io"
@@ -136,6 +136,227 @@ TEMPO_MAX = 1.15                        # schneller klingt es gehetzt ("der rapp
 # Einstellungen: was die Kamera in Roblox zeigt, ab welcher Zeile (Kuerzel siehe roblox_shots.lua).
 STORIES = [
     {
+        # 22.12.2026, geschrieben nach der Rueckmeldung "man ist nicht richtig drinne": je Zeile ist eine Frage offen (siehe "regie").
+        # Ein Ort, Echtzeit, Schulglocke in vier Minuten. Der Gegner glaubt eine Regel, die es nicht gibt ("the morning dance").
+        "id": "fake-substitute",
+        "title": "My substitute teacher wasn't a teacher \U0001f440",
+        "set": "classroom",
+        "about": {
+            "de": "Dein Vertretungslehrer schließt euch ein, und auf seinem Namensschild steht Linda. Draußen steht die Polizei, und in "
+                  "seiner Tasche steckt das Geld für eure Klassenfahrt. Du hast vier Minuten bis zur Klingel und erfindest einen "
+                  "„Morgentanz“, den jeder echte Lehrer kennen müsste.",
+            "en": "Your substitute teacher locks everybody in, and his name tag says Linda. The police are outside, and the money for "
+                  "your class trip is in his bag. You have four minutes until the bell, so you invent a \"morning dance\" every real "
+                  "teacher would know."},
+        "music": [(0, "school")],
+        "sfx": [],
+        "cast": {
+            "sub": ("The substitute", "man around 35, fake teacher - nervous, in over his head, gets more and more humiliated",
+                    ["UGTtbzgh3HObxRjWaSpr", "DusUNVZxLmrLjz9sJF1w", "7QN34D2r3hCNwbOYIeK0"]),
+            "zoe": ("Zoe", "classmate, about 14 - quick, innocent face, plays along perfectly",
+                    ["own:Lady", "dOfsIKyQVSTh6mnol7Yv", "pPdl9cQBQq4p6mRkZy2Z", "g7LVvkPWALzPxOQbF6OE"]),
+            "officer": ("Officer", "police officer, dry humor",
+                        ["FrS6cKLB1wg4WYgPa9GW", "fnYMz3F5gMEDGMWcH1ex", "8dEUmyPMdDdK91vboYih"]),
+        },
+        "lines": [
+            # Hook (wie die Top-Videos vom Vorbild): verbotene Sache + fehlender Grund, 13 Woerter, dann sofort die Antwort + groessere Frage
+            ("narrator", "Our substitute teacher locked us in and said nobody looks out the window."),
+            ("narrator", "So I looked. There were three police cars in front of our school, and an officer was holding up a photo. It "
+                         "was him."),
+            ("sub", "[nervous] Eyes on your papers, kids! Or you all get an F!"),
+            ("narrator", "Then I saw his name tag. It said Linda. And sticking out of his bag was the jar with our trip money."),
+            ("narrator", "My heart stopped, because there were two thousand dollars in that jar, and we'd washed cars for a whole year "
+                         "to see the ocean."),
+            ("zoe", "[whispers] That's not a teacher."),
+            ("narrator", "And if I screamed, he'd grab it and run, but if I did nothing, he'd walk right out with it when the bell "
+                         "rang. And the bell was four minutes away."),
+            ("sub", "[suspicious] Hey. Sunglasses. What are you looking at?"),
+            # die Idee
+            ("narrator", "[casual] Nothing, sir. I was just wondering why you didn't do the morning dance."),
+            ("sub", "[confused] The... what?"),
+            ("narrator", "There is no morning dance. I made that up. But a real teacher would know that, and he had no idea."),
+            ("zoe", "[innocent] Our teacher does it every day. On the desk. By the window."),
+            ("narrator", "The whole class nodded, and I have never been so proud of twenty-four people in my life."),
+            ("narrator", "So this grown man climbed onto the desk and started to dance, and we clapped along, louder and louder, "
+                         "because behind him was the biggest window in the whole school."),
+            ("narrator", "But the police were looking the other way. Two minutes."),
+            ("zoe", "[cheerful] And now the chicken part, sir!"),
+            ("sub", "[defeated] The chicken part?"),
+            ("narrator", "He flapped his arms, he clucked, he shook his butt right against the glass, and that's when one officer "
+                         "slowly turned around."),
+            ("narrator", "He looked at the photo. He looked at the chicken. He looked at the photo again."),
+            # Hoehepunkt
+            ("narrator", "Then the bell rang. The man grabbed the bag and ran for the door, but it was locked, and he couldn't find "
+                         "the key."),
+            ("zoe", "[innocent] Are you looking for this? You dropped it during the chicken part."),
+            ("narrator", "So I opened the door for him, nice and polite, and he ran straight into six police officers."),
+            ("officer", "[dry] Nice moves, Linda."),
+            ("narrator", "We got our jar back, and two weeks later, I put my feet in the ocean for the very first time."),
+            ("narrator", "But our real teacher has a problem now. Because every single morning, the whole class is waiting for the "
+                         "dance."),
+        ],
+        "regie": [
+            "HOOK 0-3,4 s: 1. Bild Schluessel dreht sich im Schloss (gross), 2. er dreht sich um, schwitzt, 3. Klasse erstarrt, 4. sein Finger zeigt zum Fenster, Blaulicht flackert auf seinem Gesicht. Frage: Was ist da draussen?",
+            "1 (bis 9,5 s): Held schiebt sich zum Fenster, Schwenk raus auf 3 Streifenwagen, Foto gross, Schwenk zurueck auf dasselbe Gesicht. An der Tafel steht 2 + 2 = 5 (nur Bild, nicht erwaehnen).",
+            "3-4: Namensschild LINDA ganz nah, das Glas mit dem Geld in der Tasche gross, Klasse beim Autowaschen (1 Bild).",
+            "6-7: Wie kommen sie da raus? Wanduhr laeuft mit (4 -> 2 -> Klingel), Musik steigt. Er kommt auf den Helden zu.",
+            "8-13: Glaubt er es? Klasse schaut sich an, dann nicken alle GLEICHZEITIG. Der Zuschauer sieht das Fenster vor dem Gegner.",
+            "14-18: Dreht sich der Polizist um? Zweier-Einstellung durch die Scheibe: vorn der tanzende Mann, hinten der Ruecken des Polizisten.",
+            "17: der Schluessel faellt beim Huhn aus der Tasche (kurz zeigen, nicht erklaeren), Zoes Fuss zieht ihn zu sich.",
+            "19-22: Stillstand der Musik beim Schluessel, dann Tuer auf. 24: echte Lehrerin in der Tuer, 24 erwartungsvolle Gesichter.",
+        ],
+        "shots": [],
+    },
+    {
+        # 22.12.2026: Familie (staerkstes Feld) + Geheimnis, das der Held kennt und nicht sagen darf. Spitzname "Cookie" gehoerte Opa -
+        # der Gegner benutzt ihn, bis Oma aufhoert zu laecheln. Set "backyard" gibt es schon.
+        "id": "grandma-truck",
+        "title": "My grandma bet her truck in an arm wrestling match \U0001f4aa",
+        "set": "backyard",
+        "about": {
+            "de": "Beim Grillfest setzt sich deine 78-jährige Oma an den Tisch und fordert Onkel Rick zum Armdrücken heraus. Verliert "
+                  "sie, verkauft er Opas alten roten Truck. Rick hat noch nie verloren, aber du hast etwas gesehen, das sonst keiner "
+                  "weiß, und Oma legt den Finger auf die Lippen.",
+            "en": "At the family barbecue, your seventy-eight-year-old grandma challenges Uncle Rick to arm wrestling. If she loses, he "
+                  "sells Grandpa's old red truck. Rick has never lost, but you saw something nobody else did, and Grandma puts a "
+                  "finger on her lips."},
+        "music": [(0, "sneaky")],
+        "sfx": [],
+        "cast": {
+            "uncle": ("Uncle Rick", "man in his 40s, huge arms, loud, never lost - laughs at everyone",
+                      ["PRzueyEBKBxBUcNtLtKj", "XkkF7TkvFkoWRi38zCO3", "l7kNoIfnJKPg7779LI2t"]),
+            "grandma": ("Grandma", "78, sweet, tiny, calm - and suddenly ice cold",
+                        ["H01UiGUynYadmEigD1zR", "22N9cF8z0o7y23njdyaY", "OZ0L6eISlOejga3XjDFt"]),
+            "dad": ("Dad", "her son, around 40, worried",
+                    ["tb9W2lO0OGBhOGgSG7EC", "gOupLcAkjEnguROwi4oS", "rMR2aFus0sn0UHn8eNS0"]),
+        },
+        "lines": [
+            # Hook: das Unmoegliche in einem Satz (winzig gegen riesig, um den Truck), dann ein Geheimnis, das nur der Held kennt
+            ("narrator", "My tiny grandma bet Grandpa's truck that she could beat my giant uncle at arm wrestling."),
+            ("narrator", "Everybody begged her to stop, except me, because I was the only one who knew her secret."),
+            ("uncle", "[laughs] You? Against me? I'll try not to break you, Cookie."),
+            ("narrator", "Uncle Rick had never lost, not once, and if he won, he'd sell that truck for parts on Monday. It was the last "
+                         "thing Grandpa ever gave her. She still sat in it every Sunday, just to turn on the radio."),
+            ("dad", "[worried] Mom, please. You don't have to do this."),
+            ("grandma", "[calm] Hush, honey. Somebody hold my pie."),
+            ("narrator", "Then she looked right at me and put one finger on her lips, so I didn't say a word."),
+            ("uncle", "[smug] Best of three. Winner keeps the truck. And no crying, Cookie."),
+            ("narrator", "Their hands locked, my dad counted to three, and bang. Her hand hit the table so hard the ketchup fell over."),
+            ("uncle", "[laughs] That's one! Should I use my left?"),
+            ("narrator", "My stomach dropped, because one more and the truck was gone, and he was already spinning the keys around his "
+                         "finger."),
+            ("narrator", "But Grandma just wiped her hands on her apron and smiled. She had let him win."),
+            ("grandma", "[sweet] Oh my, you are strong, Ricky. Let's make it interesting. If I win, you wash my dishes for a year."),
+            ("uncle", "[laughs] Make it two!"),
+            # die Aufloesung des Geheimnisses
+            ("narrator", "Okay, now I can tell you the secret. Ten minutes earlier, Uncle Rick couldn't open the pickle jar. He tried it with a towel, he "
+                         "tried it with his teeth, and then he said the jar was broken."),
+            ("narrator", "And when he walked away, Grandma opened it with two fingers, because she'd been kneading bread for our whole "
+                         "town, every single morning, for fifty-one years."),
+            ("narrator", "So their hands locked again, and Uncle Rick pushed, and nothing moved. His face turned red, then purple, and "
+                         "Grandma looked at her watch."),
+            ("grandma", "[bored] Did we start yet?"),
+            ("narrator", "Bang. His hat landed in the potato salad. One to one."),
+            ("narrator", "Last round. He grabbed the table with his other hand, which is cheating, and her arm went down, and down, "
+                         "until it was one inch above the wood."),
+            ("uncle", "[straining] Say goodbye to the truck, Cookie!"),
+            ("narrator", "And Grandma stopped smiling."),
+            # Hoehepunkt
+            ("grandma", "[cold] Only my husband calls me Cookie."),
+            ("narrator", "She slammed him so hard that he flew off the bench, rolled down the whole yard, and landed in the kiddie pool."),
+            ("narrator", "Everybody went crazy, and Grandma picked up the keys, her pie, and the pickles."),
+            ("narrator", "That night, Uncle Rick washed forty-one plates. And I sat in the truck next to Grandma, and when she turned on "
+                         "the radio, it was playing their song."),
+        ],
+        "regie": [
+            "HOOK 0-4 s: 1. Bild Omas duenner Ellbogen knallt auf den Tisch, 2. Schluessel vom Truck fliegt daneben, 3. der rote Truck, 4. Ricks Riesenarm daneben - Groessenwitz. Frage: Ist sie verrueckt?",
+            "1 (bis 8,5 s): alle reden auf sie ein, nur der Held steht still und grinst. Frage bis Zeile 14: Welches Geheimnis?",
+            "3: Oma allein im Truck, Radio leuchtet. 6: Finger auf den Lippen gross, das Gurkenglas steht dabei unscharf im Hintergrund.",
+            "8-11: Rueckschlag, dann ihr Laecheln. Strichliste auf einer Serviette laeuft mit (Rick I - Oma).",
+            "16-18: Zweier-Einstellung, die Haende stehen still, nur Rick zittert. 19-20: ihre Hand sinkt, Kamera auf den Zentimeter Luft, Musik fast aus.",
+            "21-23: Laecheln weg (nah), dann der Schlag in der weiten Einstellung mit dem ganzen Flug bis ins Planschbecken.",
+            "24-25: ruhig enden: Truck bei Sonnenuntergang, Radio.",
+        ],
+        "shots": [],
+    },
+    {
+        # 22.12.2026: Ungerechtigkeit + kleine Schwester. Regel des Bademeisters kommt zurueck ("No wristband, no pool").
+        # Gepflanzt: Sonnencreme + 50 Armbaender. Neues Set noetig (Freibad mit Rutsche).
+        "id": "vip-pool",
+        "title": "My sister paid for my birthday with her teeth \U0001f9b7",
+        "set": "pool",
+        "about": {
+            "de": "Deine kleine Schwester hat deine ganze Geburtstagsparty im Schwimmbad von ihrem Zahnfee-Geld bezahlt. Dann kauft der "
+                  "reiche Preston alle fünfzig Armbänder, und ihr müsst aus dem Wasser. Du hast zehn Minuten, eine "
+                  "Riesenrutsche und eine Flasche Sonnencreme.",
+            "en": "Your little sister paid for your whole pool party with her tooth fairy money. Then rich kid Preston buys all fifty "
+                  "wristbands and everybody has to get out. You have ten minutes, a giant slide and a bottle "
+                  "of sunscreen."},
+        "music": [(0, "sneaky")],
+        "sfx": [],
+        "cast": {
+            "rich": ("Preston", "rich kid, about 14 - spoiled, loud, secretly scared of heights",
+                     ["own:Bully", "7QN34D2r3hCNwbOYIeK0", "yl2ZDV1MzN4HbQJbMihG"]),
+            "lifeguard": ("Lifeguard", "bored lifeguard who only knows one rule, soft heart at the end",
+                          ["8dEUmyPMdDdK91vboYih", "FrS6cKLB1wg4WYgPa9GW", "AaOhDHYJ1XLZk74lXhdE"]),
+            "sister": ("Mia", "the hero's little sister, 6 - tiny voice, very brave",
+                       ["pPdl9cQBQq4p6mRkZy2Z", "dOfsIKyQVSTh6mnol7Yv", "g7LVvkPWALzPxOQbF6OE"]),
+        },
+        "lines": [
+            # Hook: ein Satz, den man nicht glaubt (elf Woerter), dann die Ungerechtigkeit
+            ("narrator", "My little sister paid for my birthday party with her teeth."),
+            ("narrator", "Every single dollar from the tooth fairy, for one day at the pool. And then a rich kid walked in and bought "
+                         "all the wristbands."),
+            ("narrator", "The lifeguard grabbed my arm and cut mine right off."),
+            ("lifeguard", "[bored] No wristband, no pool. No exceptions."),
+            ("rich", "[smug] All fifty of them. Bye-bye, Birthday Boy."),
+            ("narrator", "Preston pulled every single one onto his own arms, all the way up to his shoulders, and my friends had to get "
+                         "out of the water."),
+            ("narrator", "And that wasn't even the worst part, because the pool closed in ten minutes, and Mia was standing there "
+                         "with her empty piggy bank."),
+            ("sister", "[sad] Did I buy the wrong birthday?"),
+            ("narrator", "I ran to the lifeguard and told him it wasn't fair, but he just tapped the sign."),
+            ("lifeguard", "[bored] No wristband, no pool. Nine minutes."),
+            ("narrator", "Preston lay down on a giant golden duck, all alone in the whole pool, and rubbed sunscreen on his arms until "
+                         "he was shining like a glazed donut."),
+            ("rich", "[laughs] Hey, Birthday Boy! How's the concrete?"),
+            ("narrator", "My friends were already folding their towels, and Mia was trying really hard not to cry. Then I looked at his "
+                         "arms again. And I looked up at the slide."),
+            # die Idee
+            ("narrator", "[casual] It's okay, Mia. He'd never go down the Cannonball anyway."),
+            ("rich", "[offended] Excuse me?"),
+            ("narrator", "The Cannonball was the tallest slide in the park, so steep that grown men climbed back down the ladder. And "
+                         "now everybody was looking at Preston."),
+            ("rich", "[nervous] I'm not scared. I'm... I'm VIP."),
+            ("narrator", "So he climbed up with his knees shaking, and I was counting, because we had two minutes left. He looked down. "
+                         "He turned around. And he grabbed the ladder."),
+            ("sister", "[sweet] Hi, Preston!"),
+            ("narrator", "Mia waved at him. And Preston let go of the ladder to wave back."),
+            # Hoehepunkt
+            ("narrator", "He shot down that tube screaming, and for one second, nothing came out. Then came Preston. And behind him, one "
+                         "by one, came the wristbands."),
+            ("narrator", "All fifty had slipped right off his greasy arms, and they floated across the water like little golden boats, "
+                         "straight to my friends."),
+            ("rich", "[shouts] Hey! Those are mine!"),
+            ("narrator", "But the lifeguard blew his whistle and looked at Preston's empty arms."),
+            ("lifeguard", "[deadpan] No wristband, no pool. No exceptions."),
+            ("rich", "[small] Can I borrow one?"),
+            ("narrator", "[smug] Sorry, Preston. It's VIP only."),
+            ("narrator", "And then the lifeguard climbed up to the big clock, and turned it back one whole hour."),
+        ],
+        "regie": [
+            "HOOK 0-3 s: 1. Bild Mias Riesen-Zahnluecke (Laecheln, nah), 2. sie kippt das Sparschwein aus, Muenzen und ein Zahn kullern auf den Kassentresen, 3. Held kriegt sein Armband. Frage: Mit ihren ZAEHNEN?",
+            "1-2 (bis 11 s): goldene Karte knallt auf den Tresen, Stapel Armbaender verschwindet, Schere schnappt am Arm des Helden zu (gross).",
+            "5-7: Mia mit leerem Sparschwein, alle steigen nass aus dem Wasser. Grosse Freibad-Uhr laeuft mit (10 -> 9 -> 2).",
+            "10-12: Sonnencreme und die 50 Baender GROSS zeigen, danach Blick hoch zur Rutsche: der Zuschauer soll selbst drauf kommen.",
+            "15-17: Kamera von oben die Rutsche runter (Hoehe!), Zittern, Musik steigt.",
+            "19: Winken in Zeitlupe, eine Hand laesst los. 20: eine Sekunde Stille auf das leere Rutschenende.",
+            "21: Baender treiben, Haende greifen zu, alle springen gleichzeitig rein.",
+            "27: Bademeister dreht die Uhr zurueck, Mia jubelt.",
+        ],
+        "shots": [],
+    },
+    {
         # Wunsch 21.12.2026: "bitte eine neue Story". Nach dem Bauplan: Schule + Familie (Papas einziger Anzug), EINE Szene im
         # Klassenzimmer in Echtzeit mit ablaufender Uhr, Klasse als Zeugen, Lehrer hoert nicht zu. Zwei "because if".
         # Gepflanzt: "In my class, everybody stands" (Regel des Lehrers) und "Fancy Pants" (Spitzname vom Gegner) -
@@ -145,6 +366,8 @@ STORIES = [
         "id": "glued-chair",
         "title": "My bully superglued me to my chair \U0001fa91",
         "set": "classroom",
+        "about": {"de": "Chase klebt dich vor dem Referat an deinem Stuhl fest, und du trägst Dads einzigen Anzug. Mit einem Bluff bringst du ihn dazu, sich selbst zu verraten.",
+                  "en": "Chase superglues you to your chair right before your presentation, and you're wearing Dad's only suit. One bluff makes him give himself away."},
         "music": [(0, "school")],
         "sfx": [   # nur echte Geraeusche dessen, was passiert - nichts doppeln, was eine Stimme schon macht
                 (0, 17, "squish", -12), (6, 6, "tick", -14), (7, 3, "classlaugh", -14), (7, 19, "stitch", -8), (9, 0, "tick", -13), (12, 4, "tick", -13),
@@ -271,6 +494,8 @@ STORIES = [
         "id": "christmas-ring",
         "title": "My cousin framed me at Christmas dinner 🎄",
         "set": "christmas",
+        "about": {"de": "Beim Weihnachtsessen schiebt dir Cousin Brad Omas verschwundenen Ring unter. Onkel Joes Metalldetektor findet den echten Dieb.",
+                  "en": "At Christmas dinner, cousin Brad frames you for Grandma's missing ring. Uncle Joe's metal detector finds the real thief."},
         "music": [(0, "christmas")],
         "sfx": [   # nur echte Geraeusche dessen, was passiert - nichts doppeln, was eine Stimme schon macht
                 (6, 17, "familygasp", -12), (14, 2, "rip", -10), (14, 6, "switch", -6), (16, 15, "beep", -14),
@@ -408,6 +633,8 @@ STORIES = [
         "id": "shock-tower",
         "title": "The carnival scammer didn't know I can't feel pain ⚡",
         "set": "fair",
+        "about": {"de": "Ein Betrüger auf dem Jahrmarkt lässt dich an den Elektro-Griff. Er weiß nicht, dass du keinen Schmerz spürst.",
+                  "en": "A carnival scammer puts you on his shock machine. He doesn't know you can't feel pain."},
         "music": [(0, "carnival")],
         "sfx": [   # nur echte Geraeusche dessen, was passiert - nichts doppeln, was die Stimme schon macht (Lachen, Schreien)
                 (0, 17, "zap", -8), (3, 17, "click", -8), (5, 2, "coin", -9), (7, 1, "click", -8), (7, 5, "zap", -8),
@@ -541,6 +768,8 @@ STORIES = [
         "id": "no-pain-neighbor",
         "title": "My neighbor didn't know I can't feel pain 🔥",
         "set": "backyard",
+        "about": {"de": "Der fiese Nachbar will dir eine Lektion erteilen. Er weiß nicht, dass du keinen Schmerz spürst.",
+                  "en": "The mean neighbor wants to teach you a lesson. He doesn't know you can't feel pain."},
         # ein Stueck von Anfang bis Ende (so machen es die Vorbilder), frech und verspielt
         "music": [(0, "sneaky")],
         # Geraeusche: (Zeile, Wort, Name[, dB])
@@ -620,6 +849,8 @@ STORIES = [
         "id": "cookie-trap",
         "title": "My mom set a trap for the cookie thief 🍪",
         "set": "kitchen",
+        "about": {"de": "Mom stellt dem Keksdieb eine Falle. In die Falle geht jemand ganz anderes.",
+                  "en": "Mom sets a trap for the cookie thief, and somebody else walks right into it."},
         "music": [(0, "sneaky")],
         "cast": {
             # stellt die Falle, ist selbst die Diebin - streng, dann ertappt
@@ -678,6 +909,7 @@ STORIES = [
     },
     {
         "id": "report-card-freezer",
+        "hidden": True,      # nie gedreht und zu nah am Vorbild (Rueckmeldung 19.12.: eigene Stories) - nicht mehr anbieten
         "title": "I hid my report card in the freezer 🧊",
         "set": "kitchen",
         # Figuren dieser Story (ausser der Hauptfigur): Name, wer das ist, passende Stimmen (erste = meine Wahl)
@@ -845,7 +1077,7 @@ def status(cfg, story):
     n_clips = len(files)
     if any(f.lower().startswith("take.") for f in files):     # eine Aufnahme der ganzen Story deckt alles ab
         n_clips = len(story.get("shots") or [])
-    video = os.path.join(d, _video_name(story))
+    video = find_video(cfg, story)
     words = os.path.join(d, "words.json")
     dur = None
     if os.path.isfile(words):
@@ -860,12 +1092,138 @@ def status(cfg, story):
             "tempo": story_tempo(cfg, story["id"]),
             "voice_s": dur, "clips": n_clips, "shots": len(story.get("shots") or []),
             "music": os.path.isfile(os.path.join(d, MUSIC_FILE)),
-            "video": video if os.path.isfile(video) else None}
+            "video": video, "video_at": os.path.getmtime(video) if video else None, "job": job_state(cfg, story, video)}
+
+
+# ---------------------------------------------------------------- fertige Videos, Ordnung, Auftrag an Claude
+DONE_DIR = "Finished videos"            # alle fertigen Videos an EINER Stelle (Wunsch 22.12.2026: "in meinen Ordner")
+OLD_DIR = "_old"                        # alte Place-Zwischenstaende
+JOB_FILE = "auftrag.json"
+JOB_STALE = 45 * 60                     # so lange ohne Lebenszeichen: nachfragen, ob noch gearbeitet wird
+
+
+def done_dir(cfg):
+    return os.path.join(base_dir(cfg), DONE_DIR)
+
+
+def find_video(cfg, story):
+    """das neueste fertige Video dieser Story ("Titel.mp4", "Titel v2.mp4" ...), in Finished videos oder im Story-Ordner"""
+    stem = os.path.splitext(_video_name(story))[0]
+    pat = re.compile(re.escape(stem) + r"( v\d+)?\.mp4$", re.I)
+    hits = []
+    for d in (done_dir(cfg), story_dir(cfg, story["id"])):
+        try:
+            hits += [os.path.join(d, f) for f in os.listdir(d) if pat.match(f)]
+        except OSError:
+            pass
+    return max(hits, key=os.path.getmtime) if hits else None
+
+
+def tidy(cfg):
+    """Ordnung im Ordner, nur verschieben, nie loeschen: das neueste fertige Video jeder Story nach "Finished videos",
+    alte Place-Zwischenstaende (name-v7.rbxlx) nach _studio/_old. Gesperrte Dateien bleiben, wo sie sind."""
+    n = 0
+
+    def move(src, dst_dir):
+        dst = os.path.join(dst_dir, os.path.basename(src))
+        if os.path.exists(dst):
+            return 0
+        try:
+            os.makedirs(dst_dir, exist_ok=True)
+            os.rename(src, dst)
+            return 1
+        except OSError:
+            return 0
+    for s in STORIES:
+        v = find_video(cfg, s)
+        if v and os.path.dirname(v) != done_dir(cfg) and time.time() - os.path.getmtime(v) > 60:
+            n += move(v, done_dir(cfg))
+    studio = os.path.join(base_dir(cfg), "_studio")
+    try:
+        old = [f for f in os.listdir(studio) if re.search(r"-v\d+\.rbxlx(\.lock)?$", f, re.I)]
+    except OSError:
+        old = []
+    for f in old:
+        n += move(os.path.join(studio, f), os.path.join(studio, OLD_DIR))
+    return n
+
+
+def _job_path(cfg, sid):
+    return os.path.join(story_dir(cfg, sid), JOB_FILE)
+
+
+def job_read(cfg, sid):
+    try:
+        with open(_job_path(cfg, sid), encoding="utf-8-sig") as f:
+            j = json.load(f)
+        return j if isinstance(j, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def job_start(cfg, sid):
+    """Auftrag anlegen; Claude schreibt in dieselbe Datei seinen Stand (state "arbeitet", step, of, text)"""
+    story_dir(cfg, sid, make=True)
+    j = {"id": sid, "state": "offen", "start": round(time.time())}
+    with open(_job_path(cfg, sid), "w", encoding="utf-8") as f:
+        json.dump(j, f)
+    return j
+
+
+def job_drop(cfg, sid):
+    try:
+        os.remove(_job_path(cfg, sid))
+    except OSError:
+        pass
+
+
+def job_state(cfg, story, video=None):
+    """None = kein Auftrag; sonst {"state": "offen"|"arbeitet"|"fertig", "text", "p", "quiet"}. Fertig ist er, sobald ein Video
+    dieser Story juenger ist als der Auftrag."""
+    j = job_read(cfg, story["id"])
+    if not j:
+        return None
+    try:
+        start = float(j.get("start") or 0)
+    except (TypeError, ValueError):
+        start = 0.0
+    if video and os.path.getmtime(video) > start > 0:
+        return {"state": "fertig", "text": "", "p": 1.0, "quiet": False}
+    try:
+        seen = os.path.getmtime(_job_path(cfg, story["id"]))
+    except OSError:
+        seen = start
+    try:
+        p = max(0.0, min(1.0, float(j.get("step") or 0) / float(j.get("of") or 8)))
+    except (TypeError, ValueError, ZeroDivisionError):
+        p = 0.0
+    st = "arbeitet" if j.get("state") == "arbeitet" else "offen"
+    return {"state": st, "text": str(j.get("text") or "")[:200], "p": p,
+            "quiet": time.time() - seen > (JOB_STALE if st == "arbeitet" else 180)}
+
+
+def order_text(cfg, story):
+    """Der Auftrag, der in Claude vorausgefuellt wird. Kurz halten: Windows reicht Links nur bis ~2000 Zeichen weiter, der
+    ganze Ablauf steht in docs/roblox-video-machen.md im Repo."""
+    title = os.path.splitext(_video_name(story))[0]
+    if lang() == "de":
+        return (f"Mach bitte das Roblox-Video zur Story „{title}“ (Story-ID: {story['id']}) komplett fertig, ohne Rückfragen.\n\n"
+                f"1. Lies im Repo Mavi-05/Snipload (Branch autoclips) zuerst docs/roblox-video-machen.md, da steht der ganze Ablauf.\n"
+                f"2. Die Stimme liegt schon in „{os.path.join(base_dir(cfg), story['id'])}“.\n"
+                f"3. Bau die Szenen in Roblox Studio (über den Roblox-Studio-MCP), nimm auf, prüf alles und schneide es.\n"
+                f"4. Leg das fertige Video als „{title}.mp4“ in „Roblox Stories\\{DONE_DIR}“ und schick es mir hier.")
+    return (f"Please make the Roblox video for the story \"{title}\" (story ID: {story['id']}) from start to finish, no questions.\n\n"
+            f"1. First read docs/roblox-video-machen.md in the repo Mavi-05/Snipload (branch autoclips), it has the whole workflow.\n"
+            f"2. The voice is already in \"{os.path.join(base_dir(cfg), story['id'])}\".\n"
+            f"3. Build the scenes in Roblox Studio (through the Roblox Studio MCP), record, check everything and cut it.\n"
+            f"4. Put the finished video as \"{title}.mp4\" into \"Roblox Stories\\{DONE_DIR}\" and send it to me here.")
 
 
 def listing(cfg):
     out = []
     for s in STORIES:
+        if s.get("hidden"):
+            continue
         cast = cast_for(cfg, s)
         mine = (cfg.get("story_casts") or {}).get(s["id"]) or {}
         chars = []
@@ -873,7 +1231,8 @@ def listing(cfg):
             info = char_info(s, c)
             chars.append({"id": c, "label": _(info["label"]), "desc": info["desc"], "picks": resolve_picks(cfg, info["picks"]),
                           "voice": cast.get(c), "mine": c in mine})
-        out.append({"id": s["id"], "title": s["title"], "words": word_count(s), "est_s": est_seconds(s),
+        about = s.get("about") or {}
+        out.append({"id": s["id"], "title": s["title"], "about": about.get("de" if lang() == "de" else "en") or "", "words": word_count(s), "est_s": est_seconds(s),
                     "roles": roles(s), "chars": chars,
                     "lines": [{"who": w, "text": spoken(t)} for w, t in s["lines"]],
                     "status": status(cfg, s)})

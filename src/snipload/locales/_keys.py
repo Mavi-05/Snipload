@@ -917,4 +917,20 @@ KEYS = [
     'Your name, small and see-through in the video. Leave empty for none.',  # 914
     "Your ElevenLabs key isn't allowed to do this yet ({perm}). In ElevenLabs open API Keys, edit your key and allow “Music Generation” and “Sound Effects” – or create a new key without restrictions.",  # 915
     'The meme starts {n} s later – no facecam can watch that long without looping.',  # 916
+    'Next videos',  # 917
+    'Finished ({n})',  # 918
+    'Less',  # 919
+    'Voices and settings',  # 920
+    'Cut it again',  # 921
+    'Let Claude film it again',  # 922
+    'Claude is working on the video',  # 923
+    'Claude is open. Press Send there and it gets to work.',  # 924
+    'Open Claude again',  # 925
+    'Remove the order',  # 926
+    'No news for a while. Check the chat in Claude.',  # 927
+    'Claude is open with everything filled in. Just press Send.',  # 928
+    'Claude is open in the browser. Send the order in the Claude app on this PC, otherwise it can’t reach Roblox Studio.',  # 929
+    '“{title}” is finished.',  # 930
+    'No new stories right now',  # 931
+    'Ask Claude for new ideas.',  # 932
 ]

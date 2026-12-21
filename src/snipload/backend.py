@@ -13,6 +13,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.parse
 import uuid
 import webbrowser
 
@@ -1098,9 +1099,15 @@ class Backend:
 
     def api_stories(self):
         """Alle Stories mit Stand (Stimme, Aufnahmen, Video), ihren Figuren und Stimmen + ob ElevenLabs verbunden ist."""
+        if not getattr(self, "_story_tidy", False):
+            self._story_tidy = True
+            try:
+                stories.tidy(self.cfg)
+            except Exception:  # noqa - Ordnung ist Beiwerk
+                pass
         roles = {k: {"label": _(v[0]), "desc": _(v[1])} for k, v in stories.ROLES.items()}
         return {"stories": stories.listing(self.cfg), "key": bool(self._story_key()), "main": self._story_main(),
-                "folder": stories.base_dir(self.cfg), "roles": roles, "tempo": self._story_tempo(),
+                "folder": stories.base_dir(self.cfg), "done_folder": stories.done_dir(self.cfg), "roles": roles, "tempo": self._story_tempo(),
                 "tempos": list(stories.TEMPOS), "main_picks": list(stories.MAIN_PICKS),
                 "captions": bool(self.cfg.get("story_captions", True)),
                 "music": bool(self.cfg.get("story_music", True)),
@@ -1305,8 +1312,62 @@ class Backend:
             return {"path": out}
         return self.task("story_cut", run, _("Putting the story together …"))
 
+    def api_story_make(self, id):
+        """Auftrag an Claude: legt auftrag.json in den Story-Ordner und oeffnet Claude mit dem fertig ausgefuellten Auftrag.
+        Abschicken muss der Nutzer selbst (ein Link darf in Claude nichts von allein starten)."""
+        try:
+            story = stories.get(id)
+        except stories.StoryError as e:
+            raise ApiError(str(e))
+        if not stories.status(self.cfg, story)["voice"]:
+            raise ApiError(_("Make the voice first."))
+        text = stories.order_text(self.cfg, story)
+        stories.job_start(self.cfg, id)
+        q = urllib.parse.quote(text, safe="")
+        how = "web"
+        if IS_WIN:
+            try:
+                os.startfile("claude://claude.ai/new?q=" + q)  # noqa
+                how = "app"
+            except OSError:                                     # Claude ist auf diesem PC nicht installiert
+                pass
+        if how == "web":
+            webbrowser.open("https://claude.ai/new?q=" + q)
+        return {"how": how, "text": text, "stories": stories.listing(self.cfg)}
+
+    def api_story_drop(self, id):
+        """Auftrag zuruecknehmen (nur die Anzeige hier; eine laufende Unterhaltung in Claude haelt der Nutzer dort an)."""
+        try:
+            stories.get(id)
+        except stories.StoryError as e:
+            raise ApiError(str(e))
+        stories.job_drop(self.cfg, id)
+        return {"stories": stories.listing(self.cfg)}
+
+    def api_story_thumb(self, id):
+        """kleines Bild aus dem fertigen Video einer Story -> URL"""
+        try:
+            v = stories.find_video(self.cfg, stories.get(id))
+        except stories.StoryError:
+            v = None
+        if not v:
+            return {"url": None}
+        d = os.path.join(os.path.dirname(memes.thumb_path("x")), "stories")
+        p = os.path.join(d, "%s-%d.jpg" % (re.sub(r"[^\w-]", "", str(id)), int(os.path.getmtime(v))))
+        if not os.path.isfile(p):
+            im = tools.grab_frame({"url": v}, 3.0, 360)
+            if im is None:
+                return {"url": None}
+            os.makedirs(d, exist_ok=True)
+            im = im.convert("RGB")
+            im.thumbnail((240, 426))
+            im.save(p, "JPEG", quality=84)
+        if self.server:
+            self.server.allow(d)
+        return {"url": self.media(p)}
+
     def api_story_open(self, id=None):
-        d = stories.story_dir(self.cfg, id, make=True) if id else stories.base_dir(self.cfg)
+        d = stories.story_dir(self.cfg, id, make=True) if id else stories.done_dir(self.cfg)
         os.makedirs(d, exist_ok=True)
         return self.api_open_file(d)
 

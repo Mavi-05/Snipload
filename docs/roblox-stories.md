@@ -185,8 +185,8 @@ Aufrufe (624 Videos): Median 1,6 Mio., 69 ueber 5 Mio., 16 ueber 10 Mio. Familie
 das staerkste Feld: 21 der 69 Videos ueber 5 Mio. Danach Geheimnis/"das ist nicht mein ...", Schule/Lehrer, Essen.
 
 ### Text
-1. **Einstieg: "I was [etwas Normales], when [das Problem]."** 40 von 52 beginnen so oder mit "My X did Y" - mitten
-   in der Szene, Ich-Form, Vergangenheit, ein Satz mit ~19 Woertern. KEINE Vorrede, KEIN Vorgriff, KEINE Rueckblende.
+1. **Einstieg: siehe "Hook" direkt hier drunter** (geaendert 22.12.2026; das alte Muster "I was [etwas Normales], when ..."
+   ist bei den allergroessten Videos die Ausnahme). Mitten in der Szene, Ich-Form, Vergangenheit, KEINE Vorrede.
 2. **Eine Szene, ein Ort, Echtzeit.** Die meistgesehenen spielen an einem Ort ohne Zeitsprung (Etagenbett,
    Haibecken, Turnhalle, Wasserrutsche). Die Story ist EINE Lage, die immer schlimmer wird.
 3. **Der Motor: "X passiert, so I ..., but ...".** Fast jeder Satz ist eine sichtbare Handlung und haengt mit
@@ -205,8 +205,26 @@ das staerkste Feld: 21 der 69 Videos ueber 5 Mio. Danach Geheimnis/"das ist nich
    Genaue Dinge statt allgemeiner: Markenchips, Klemmbrett, gepolsterte Stange, 150-Pfund-Schild.
 10. **Schluss:** ein Satz, Rueckgriff auf den Anfang oder den gepflanzten Spruch. Keine Moral.
 
+### Hook: die ersten 3-5 Sekunden (22.12.2026, auf Wunsch des Users: "es muss die geilste Hook sein")
+Angesehen: 15 der 40 meistgesehenen Shorts von His Story (26-86 Mio. Aufrufe), Anfangssaetze und alle 0,5 s ein Bild.
+1. **Satz 1 = etwas, das man nicht glaubt, und der GRUND fehlt.** 10-15 Woerter, fertig in 3-4 s, starkes Verb ganz vorn. Der
+   Zuschauer muss "Warum?!" denken. Muster (eigene Beispiele): das Verbotene ("... said nobody looks out the window"), das Absurde ("paid for
+   my birthday party with her teeth"), das Unmoegliche ("my tiny grandma bet ... she could beat my giant uncle"), die boese Tat mit
+   gutem Grund, die Drohung mit falscher Reaktion. NICHT: wo ich gerade sass, was ich gerade tat, wie das Fach heisst.
+2. **Der Grund kommt nach 4-10 s und oeffnet sofort eine groessere Frage.** Nie eine Antwort ohne neue Frage.
+3. **5-8 verschiedene Bilder in den ersten 5,5 s.** Jedes Hauptwort ist in dem Moment gross im Bild (Zettel, Schluessel, Messer, Karte).
+   Der wichtigste Gegenstand ist bei Sekunde 1,5-2,5 bildfuellend. Von ganz auf Gesicht in 1-1,5 s, dazwischen Reissschwenks.
+4. Bild 1 ist schon Bewegung (eine Tuer geht auf, jemand greift zu, etwas faellt), nie jemand, der nur dasteht.
+5. Der Einsatz (Geld, Truck, Schwester) steht bis Sekunde 10.
+6. Ein Versprechen vorab ist erlaubt ("I was the only one who knew her secret"), auch ein kurzer Sprung zurueck danach - beides
+   kommt in den Top-Videos vor. (Der alte Satz "kommt bei ihm nicht vor" war falsch.)
+
+**Danach dauernd beschaeftigt halten:** jede Zeile bringt etwas Neues (Gegenstand, Wendung, Witz oder Rueckschlag); alle ~8 s eine neue
+offene Frage; alle ~2 s ein neues Bild; keine zwei Zeilen hintereinander, die nur beschreiben. Pruefung vor dem Drehen: Zeile fuer
+Zeile "Wuerde ich hier wegwischen?" - wenn ja, streichen oder umbauen.
+
 ### Bild (His Story: 3D-Figuren; Gneef: Roblox - fuer uns massgeblich)
-1. **Erstes Bild = Totale.** Ort, Held, Gegner und der wichtige Gegenstand sind schon zu sehen, langsame Fahrt ran.
+1. **Erstes Bild = Bewegung, siehe Hook.** Ort und Figuren trotzdem sofort erkennbar (Totale nur, wenn darin schon etwas passiert).
 2. **Das Bild zeigt, was gerade gesagt wird.** Faellt ein Ding oder eine Person im Satz, ist sie in dem Moment gross
    im Bild ("my teacher" -> Lehrerin, "clipboard" -> Klemmbrett, "the crack" -> der Riss). Neuer Satzteil = neues Bild.
 3. **Bildwechsel alle 1-2,5 s.** Im Haibecken-Video ~14 Bilder in den ersten 12 s. Nur der Hoehepunkt laeuft am Stueck
@@ -227,18 +245,22 @@ das staerkste Feld: 21 der 69 Videos ueber 5 Mio. Danach Geheimnis/"das ist nich
 - "Drei Runden ueber mehrere Tage" - stimmt nur fuer wenige; die Regel ist EINE durchgehende Szene.
 - "Erster Satz fasst die ganze Lage zusammen" - nein, er beginnt mitten in einer Handlung ("I was ... when").
 - Abgehackte Kurzsaetze ("Eight. Nine. Ten.") sind meine Gewohnheit, nicht sein Stil: er verkettet.
-- Vorgriff/Rueckblende ("It started an hour earlier") kommt bei ihm nicht vor.
 
 ### Pruefliste vor "Make the voice"
-Einstieg "I was ... when"? Ein Ort, keine Zeitspruenge? Gegner mit Namen und Spruch? Mindestens zwei "because if"?
+Hook-Regeln 1-6 erfuellt (Satz 1 hoechstens 15 Woerter, Grund fehlt, Einsatz bis Sek. 10)? Ein Ort, keine Zeitspruenge? Gegner mit Namen und Spruch? Mindestens zwei "because if"?
 Idee des Helden bei ~65 %? Spruch kommt zurueck? Gegner am Ende festgesetzt, Zeugen jubeln? 100-120 s, ~10 Woerter
-je Satz? Je ~2 s eine Einstellung, und jede zeigt das gerade Gesagte? Erstes Bild Totale?
+je Satz? Je ~2 s eine Einstellung, und jede zeigt das gerade Gesagte? Erstes Bild in Bewegung?
 
 ### Geschrieben
 - *christmas-ring* (20.12.2026): "My cousin framed me at Christmas dinner" - Weihnachtsessen, Cousin Brad schiebt dem
   Helden Omas leeres Ringkaestchen unter, Idee: Onkel Joes Metalldetektor unterm Baum, Brad landet unter dem Baum.
 - *glued-chair* (21.12.2026): "My bully superglued me to my chair" - Klassenzimmer, Held im einzigen Anzug vom Papa, Idee:
   Bluff ("der Kleber faerbt die Finger gruen"), nur Chase schaut auf seine Haende; er klebt am Ende mit dem Stuhl im Tuerrahmen.
+
+- *fake-substitute* (22.12.2026): "My substitute teacher wasn't a teacher" - falscher Lehrer mit der Klassenkasse, Idee: ein erfundener
+  "Morgentanz" am Fenster, bis die Polizei hinschaut.
+- *grandma-truck* (22.12.2026): "My grandma bet her truck in an arm wrestling match" - Grillfest, Onkel Rick, Geheimnis: das Gurkenglas.
+- *vip-pool* (22.12.2026): "My sister paid for my birthday with her teeth" - Freibad, Preston kauft alle Armbaender, Idee: Sonnencreme + Rutsche.
 
 ### Ideen fuer naechste Stories (eigene Handlung; je EINE Szene, Familie/Schule bevorzugt)
 - *My dad didn't know the fishing rod was glued to the boat* - Angelwette mit dem angeberischen Onkel, alles am Steg.

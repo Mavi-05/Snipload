@@ -1,8 +1,8 @@
 // Snipload – Roblox-Stories: eigene Geschichten im Stil der grossen Story-Shorts. Erzaehler und Figuren spricht
 // ElevenLabs (jede Rolle ihre Stimme, Zeit fuer jedes Wort), die Szenen kommen aus Roblox, Untertitel Wort fuer Wort.
-import { S, api, runTask, t, h, icon, clear, definePage, toast, Btn, Select, Sec, Row, Note, Empty, busy, mediaUrl, pathText } from './core.js';
+import { S, api, runTask, t, h, icon, clear, definePage, toast, Btn, Select, Sec, Row, Note, Empty, busy, mediaUrl, pathText, dateLabel } from './core.js';
 
-const V = { data: null, voices: null, tasks: {}, open: new Set(), cast: new Set(), playing: null };
+const V = { data: null, voices: null, tasks: {}, open: new Set(), cast: new Set(), more: new Set(), playing: null, settings: false, thumbs: {}, poll: 0 };
 const CLONE_HELP = 'https://elevenlabs.io/docs/eleven-creative/voices/voice-cloning/instant-voice-cloning';
 let root;
 
@@ -19,6 +19,27 @@ async function load() {
   }
   if (V.data.key && !V.voices) loadVoices();
   paint();
+  watch();
+}
+
+// solange Claude an einem Video arbeitet: alle 10 s nachsehen (Stand aus auftrag.json, fertiges Video im Ordner)
+const working = st => !!(st.status && st.status.job && st.status.job.state !== 'fertig');
+function watch() {
+  clearTimeout(V.poll);
+  if (!V.data || !(V.data.stories || []).some(working)) return;
+  V.poll = setTimeout(async () => {
+    try {
+      const before = V.data.stories.filter(working).map(x => x.id);
+      const d = await api('stories');
+      const same = JSON.stringify(d.stories) === JSON.stringify(V.data.stories);
+      V.data = d;
+      for (const st of d.stories) {
+        if (before.includes(st.id) && !working(st) && st.status.video) toast(t('“{title}” is finished.', { title: plain(st.title) }), 'success');
+      }
+      if (!same && S.page === 'stories') paint();
+    } catch (_) { /* naechstes Mal */ }
+    watch();
+  }, 10000);
 }
 
 async function loadVoices(fresh) {
@@ -188,45 +209,127 @@ function preview(url) {
 // ------------------------------------------------------------------ Stories
 function secs(s) { return s == null ? '' : `${Math.round(s)} s`; }
 
-function storyCard(st) {
-  const s = st.status || {};
-  const task = V.tasks[st.id];
-  const chips = h('div.hstack', { style: { gap: '6px', flexWrap: 'wrap' } },
-    h('span.tag.soft', t('{n} words', { n: st.words })),
-    h('span.tag.soft', s.voice ? t('Voice ready · {s}', { s: secs(s.voice_s) }) : t('About {s}', { s: secs(st.est_s) })),
-    h('span.tag' + (s.clips ? '' : '.soft'), t('Roblox scenes {n}/{total}', { n: s.clips || 0, total: s.shots || 0 })),
-    s.music ? h('span.tag.soft', t('Music and sounds ready')) : null,
-    s.video ? h('span.tag', icon('circle-check'), ' ', t('Video ready')) : null);
-  const cast = h('div.hint', st.roles.map(r => whoLabel(st, r)).join(' · '));
-  const acts = h('div.hstack', { style: { gap: '8px', marginTop: '10px', flexWrap: 'wrap' } },
-    task ? null : Btn(s.voice ? t('Make the voice again') : t('Make the voice'), {
-      icon: 'audio-lines', kind: s.voice ? 'ghost' : undefined, sm: true,
-      onclick: () => makeVoice(st) }),
+const EMOJI = /\p{Extended_Pictographic}\uFE0F?/gu;
+const plain = title => title.replace(EMOJI, '').trim();
+const face = title => (title.match(EMOJI) || ['🎬'])[0];
+
+// alles, was man selten braucht: Stimme, Musik, Text, Ordner
+function moreActs(st) {
+  const s = st.status || {}, task = V.tasks[st.id];
+  const flip = (set) => () => { if (set.has(st.id)) set.delete(st.id); else set.add(st.id); paint(); };
+  return h('div.hstack', { style: { gap: '8px', marginTop: '10px', flexWrap: 'wrap' } },
+    task ? null : Btn(s.voice ? t('Make the voice again') : t('Make the voice'), { icon: 'audio-lines', kind: 'ghost', sm: true, onclick: () => makeVoice(st) }),
     s.voice ? Btn(V.playing === st.id ? t('Stop') : t('Listen'), { sm: true, kind: 'ghost', icon: V.playing === st.id ? 'pause' : 'play', onclick: () => listen(st) }) : null,
-    !task && s.voice ? Btn(s.music ? t('Make music and sounds again') : t('Make music and sounds'), {
-      icon: 'music', kind: 'ghost', sm: true, onclick: () => makeMusic(st) }) : null,
-    !task && s.voice && s.clips ? Btn(s.video ? t('Make the video again') : t('Make the video'), {
-      icon: 'clapperboard', kind: s.video ? 'ghost' : undefined, sm: true, onclick: () => makeVideo(st) }) : null,
-    (st.chars || []).length ? Btn(V.cast.has(st.id) ? t('Hide the voices') : t('Show the voices'), { sm: true, kind: 'ghost', icon: 'users', onclick: () => { if (V.cast.has(st.id)) V.cast.delete(st.id); else V.cast.add(st.id); paint(); } }) : null,
-    Btn(V.open.has(st.id) ? t('Hide the script') : t('Show the script'), { sm: true, kind: 'ghost', icon: 'file-text', onclick: () => { if (V.open.has(st.id)) V.open.delete(st.id); else V.open.add(st.id); paint(); } }),
-    Btn('', { sm: true, kind: 'ghost', icon: 'folder-open', tip: t('Open the folder'), onclick: () => api('story_open', { id: st.id }).catch(e => toast(e.message, 'error')) }),
-    s.video ? Btn(t('Show the video'), { sm: true, kind: 'ghost', icon: 'film', onclick: () => api('open_file', { path: s.video }).catch(e => toast(e.message, 'error')) }) : null);
-  const prog = task ? h('div.task-row', { style: { marginTop: '10px' } },
-    h('div.hstack', h('span.task-label.grow', task.label || t('Starting…')),
-      Btn(t('Cancel'), { sm: true, kind: 'ghost', onclick: () => {
-        if (task.handle.cancel) task.handle.cancel(); else task.handle.wantCancel = true;
-      } })),
-    h('div.progress', h('i', { style: { width: Math.round((task.progress || 0) * 100) + '%' } }))) : null;
-  const script = V.open.has(st.id) ? h('div.st-script', st.lines.map(l => h('div.st-line',
-    h('span.st-who', whoLabel(st, l.who)), h('span.st-text', l.text)))) : null;
-  const voices = V.cast.has(st.id) ? castPanel(st) : null;
-  const player = V.playing === st.id && V.audioEl ? V.audioEl : null;
-  return h('div.st-card',
-    h('div.st-title', st.title), cast, h('div', { style: { marginTop: '8px' } }, chips), acts, prog, player, voices, script);
+    (st.chars || []).length ? Btn(V.cast.has(st.id) ? t('Hide the voices') : t('Show the voices'), { sm: true, kind: 'ghost', icon: 'users', onclick: flip(V.cast) }) : null,
+    Btn(V.open.has(st.id) ? t('Hide the script') : t('Show the script'), { sm: true, kind: 'ghost', icon: 'file-text', onclick: flip(V.open) }),
+    !task && s.voice ? Btn(s.music ? t('Make music and sounds again') : t('Make music and sounds'), { icon: 'music', kind: 'ghost', sm: true, onclick: () => makeMusic(st) }) : null,
+    !task && s.voice && s.clips ? Btn(t('Cut it again'), { icon: 'clapperboard', kind: 'ghost', sm: true, onclick: () => makeVideo(st) }) : null,
+    s.video ? Btn(t('Let Claude film it again'), { icon: 'wand-sparkles', kind: 'ghost', sm: true, onclick: () => order(st) }) : null,
+    Btn(t('Open the folder'), { sm: true, kind: 'ghost', icon: 'folder-open', onclick: () => api('story_open', { id: st.id }).catch(e => toast(e.message, 'error')) }));
 }
 
-async function makeVoice(st) {
-  if (!V.data.key) { toast(t('Connect ElevenLabs first.'), 'error'); return; }
+function details(st) {
+  const player = V.playing === st.id && V.audioEl ? V.audioEl : null;
+  const script = V.open.has(st.id) ? h('div.st-script', st.lines.map(l => h('div.st-line',
+    h('span.st-who', whoLabel(st, l.who)), h('span.st-text', l.text)))) : null;
+  return [V.more.has(st.id) ? moreActs(st) : null, player, V.cast.has(st.id) ? castPanel(st) : null, script];
+}
+
+function moreBtn(st) {
+  const open = V.more.has(st.id);
+  return Btn(open ? t('Less') : t('More'), { sm: true, kind: 'ghost', icon: open ? 'chevron-up' : 'chevron-down', onclick: () => {
+    if (open) { V.more.delete(st.id); V.open.delete(st.id); V.cast.delete(st.id); } else V.more.add(st.id);
+    paint();
+  } });
+}
+
+// laufende Arbeit: hier im Programm (Stimme, Schnitt) oder bei Claude (Szenen bauen und aufnehmen)
+function progress(st) {
+  const task = V.tasks[st.id], job = st.status && st.status.job;
+  if (task) return h('div.st-job',
+    h('div.hstack', h('span.task-label.grow', task.label || t('Starting…')),
+      Btn(t('Cancel'), { sm: true, kind: 'ghost', onclick: () => { if (task.handle.cancel) task.handle.cancel(); else task.handle.wantCancel = true; } })),
+    h('div.progress', h('i', { style: { width: Math.round((task.progress || 0) * 100) + '%' } })));
+  if (!job || job.state === 'fertig') return null;
+  const open = job.state === 'offen';
+  return h('div.st-job',
+    h('div.hstack', h('span.task-label.grow', open ? t('Claude is open. Press Send there and it gets to work.') : t('Claude is working on the video'))),
+    open ? null : h('div.progress', h('i', { style: { width: Math.max(4, Math.round(job.p * 100)) + '%' } })),
+    job.text ? h('div.hint', { style: { marginTop: '6px' } }, job.text) : null,
+    !open && job.quiet ? h('div.hint', { style: { marginTop: '6px' } }, t('No news for a while. Check the chat in Claude.')) : null,
+    h('div.hstack', { style: { gap: '8px', marginTop: '8px' } },
+      open ? Btn(t('Open Claude again'), { sm: true, kind: 'ghost', icon: 'refresh-cw', onclick: () => order(st) }) : null,
+      Btn(t('Remove the order'), { sm: true, kind: 'ghost', icon: 'x', onclick: () => api('story_drop', { id: st.id })
+        .then(r => { V.data.stories = r.stories; paint(); }).catch(e => toast(e.message, 'error')) })));
+}
+
+// ein Video, das es noch nicht gibt: worum geht es, ein Knopf
+function nextCard(st) {
+  const s = st.status || {}, busyNow = V.tasks[st.id] || working(st);
+  return h('div.st-card.st-next',
+    h('div.st-emoji', face(st.title)),
+    h('div.st-body',
+      h('div.st-title', plain(st.title)),
+      st.about ? h('p.st-about', st.about) : null,
+      st.lines[0] ? h('p.st-hook', '“' + st.lines[0].text + '”') : null,
+      h('div.hint', [t('About {s}', { s: secs(s.voice ? s.voice_s : st.est_s) }), st.roles.map(r => whoLabel(st, r)).join(', ')].join(' · ')),
+      busyNow ? progress(st) : null,
+      h('div.hstack', { style: { gap: '8px', marginTop: '12px', flexWrap: 'wrap' } },
+        busyNow ? null : Btn(t('Make the video'), { kind: 'primary', icon: 'clapperboard', onclick: () => makeAll(st) }),
+        moreBtn(st)),
+      details(st)));
+}
+
+function thumb(st) {
+  const box = h('div.st-thumb', face(st.title));
+  const key = st.id + (st.status.video_at || '');
+  const put = url => { if (url) clear(box, h('img', { src: url, alt: '' })); };
+  if (V.thumbs[key]) put(V.thumbs[key]);
+  else if (V.thumbs[key] === undefined) {
+    V.thumbs[key] = null;
+    api('story_thumb', { id: st.id }).then(r => { V.thumbs[key] = r.url; if (r.url && S.page === 'stories') paint(); }).catch(() => {});
+  }
+  return box;
+}
+
+function doneCard(st) {
+  const s = st.status || {};
+  const show = () => api('open_file', { path: s.video }).catch(e => toast(e.message, 'error'));
+  const pic = thumb(st);
+  pic.addEventListener('click', show);
+  return h('div.st-card.st-done',
+    pic,
+    h('div.st-body',
+      h('div.st-title', plain(st.title)),
+      st.about ? h('p.st-about', st.about) : null,
+      h('div.hint', [dateLabel(s.video_at), s.voice_s ? secs(s.voice_s) : ''].filter(Boolean).join(' · ')),
+      progress(st),
+      h('div.hstack', { style: { gap: '8px', marginTop: '10px', flexWrap: 'wrap' } },
+        Btn(t('Show the video'), { sm: true, icon: 'film', onclick: show }), moreBtn(st)),
+      details(st)));
+}
+
+// "Make the video": fehlt die Stimme, macht ElevenLabs sie zuerst, dann geht der Auftrag an Claude
+async function makeAll(st) {
+  if (!(st.status && st.status.voice)) {
+    if (!await makeVoice(st, true)) return;
+  }
+  await order(st);
+}
+
+async function order(st) {
+  try {
+    const r = await api('story_make', { id: st.id });
+    V.data.stories = r.stories;
+    paint(); watch();
+    toast(r.how === 'app' ? t('Claude is open with everything filled in. Just press Send.')
+      : t('Claude is open in the browser. Send the order in the Claude app on this PC, otherwise it can’t reach Roblox Studio.'), 'success');
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+async function makeVoice(st, quiet) {
+  if (!V.data.key) { toast(t('Connect ElevenLabs first.'), 'error'); return false; }
+  let ok = false;
   const handle = {};
   V.tasks[st.id] = { label: t('ElevenLabs is speaking …'), progress: 0, handle };
   paint();
@@ -237,9 +340,11 @@ async function makeVoice(st) {
       x.label = d.label || x.label; x.progress = d.progress || 0;
       if (S.page === 'stories') paint();
     }, handle);
-    toast(t('The voice is ready ({s}).', { s: secs(r && r.seconds) }), 'success');
+    ok = true;
+    if (!quiet) toast(t('The voice is ready ({s}).', { s: secs(r && r.seconds) }), 'success');
   } catch (e) { if (!e.cancelled) toast(e.message, 'error'); }
-  finally { delete V.tasks[st.id]; load(); }
+  finally { delete V.tasks[st.id]; await load(); }
+  return ok;
 }
 
 async function makeMusic(st) {
@@ -288,11 +393,17 @@ function listen(st) {
 function paint() {
   if (!root || !V.data) return;
   const y = root.scrollTop;
-  const list = (V.data.stories || []).map(storyCard);
+  const all = V.data.stories || [];
+  const next = all.filter(x => !(x.status && x.status.video));
+  const done = all.filter(x => x.status && x.status.video).sort((a, b) => b.status.video_at - a.status.video_at);
   clear(root, h('div.wide', head(),
-    V.data.key ? castBox() : keyBox(),
-    Sec(t('Stories'),
-      h('div.hint', { style: { margin: '-4px 0 10px' } }, t('Saved in {folder}', { folder: pathText(V.data.folder) })),
-      list.length ? h('div.st-list', list) : Empty(t('No stories yet'), null))));
+    V.data.key ? null : keyBox(),
+    Sec(t('Next videos'),
+      next.length ? h('div.st-list', next.map(nextCard)) : Empty(t('No new stories right now'), t('Ask Claude for new ideas.'))),
+    done.length ? Sec(t('Finished ({n})', { n: done.length }), h('div.st-list', done.map(doneCard)),
+      h('div.hint', { style: { margin: '10px 0 0' } }, t('Saved in {folder}', { folder: pathText(V.data.done_folder || V.data.folder) }))) : null,
+    V.data.key ? h('div', { style: { marginTop: '18px' } },
+      Btn(t('Voices and settings'), { kind: 'ghost', icon: V.settings ? 'chevron-up' : 'chevron-down', onclick: () => { V.settings = !V.settings; paint(); } }),
+      V.settings ? castBox() : null) : null));
   root.scrollTop = y;
 }
