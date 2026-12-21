@@ -213,6 +213,9 @@ local FACS_RAW = {
 	strict = {BrowLowerer = 0.6, LipPresser = 0.7, LipCornerDown = 0.3, EyeClosed = 0.15},
 	sheepish = {LipCornerPuller = 0.6, LipStretcher = 0.5, UpperLipRaiser = 0.3, InnerBrowRaiser = 0.8, EyesLookDown = 0.3},
 	chew = {LipsTogether = 0.6, CheekPuff = 0.5, LipCornerPuller = 0.3, EyeClosed = 0.25},
+	wink = {LeftEyeClosed = 1, LeftLipCornerPuller = 1, RightLipCornerPuller = 0.45, LeftCheekRaiser = 0.7, RightOuterBrowRaiser = 0.4},
+	dizzy = {JawDrop = 0.35, EyeClosed = 0.5, InnerBrowRaiser = 0.7, MouthRight = 0.3, LipStretcher = 0.2},
+	determined = {BrowLowerer = 0.55, LipPresser = 0.5, LeftLipCornerPuller = 0.35, ChinRaiser = 0.3},
 }
 local SIDED = {BrowLowerer = true, CheekPuff = true, CheekRaiser = true, Dimpler = true, EyeClosed = true,
 	EyeUpperLidRaiser = true, InnerBrowRaiser = true, LipCornerDown = true, LipCornerPuller = true, LipStretcher = true,
@@ -234,6 +237,9 @@ for name, t in pairs(FACS_RAW) do
 end
 Kit.FACS = FACS
 EXPR.chew = EXPR.chew or {eyes = "arc", brows = {-6, 6, 0.24}, mouth = "Flat"}
+EXPR.wink = EXPR.wink or EXPR.smug
+EXPR.dizzy = EXPR.dizzy or EXPR.confused
+EXPR.determined = EXPR.determined or EXPR.strict
 
 -- Mimik am Dynamic Head: Ausdruck weich anfahren (cur merkt sich die Werte), Mund beim Sprechen (mouth 0..1),
 -- Blinzeln schliesst die Augen ganz.
@@ -514,6 +520,27 @@ AVATARS.Man2 = {head = 11180212350, skin = {196, 148, 108}, torso = {90, 170, 11
 AVATARS.Woman2 = {head = 10725626210, skin = {226, 180, 140}, torso = {170, 120, 240}, pants = 855785499, scale = 1.04,
 	scales = {h = 1, w = 0.9, d = 0.9, head = 1, bt = 0.3, pr = 0.3}, layered = {{"Hair", 140517059711550}}}
 
+-- Weihnachts-Story: Cousin Brad (blond, blauer Weihnachtspulli), Oma (weisser Dutt, Brille, Strickjacke, rosa
+-- Hasen-Pantoffeln), Mama im roten Rentier-Pulli, Onkel Joe (Bart, gruener Pulli, kraeftig)
+AVATARS.Brad = {head = 11180212350, skin = {226, 180, 140}, scale = 1.02,
+	scales = {h = 1, w = 0.92, d = 0.92, head = 1, bt = 0.3, pr = 0.3},
+	layered = {{"Pants", 124835249496687}, {"Sweater", 95637862516308}, {"LeftShoe", 9482987287}, {"RightShoe", 9482991343},
+		{"Hair", 131966463748274}}}
+AVATARS.Grandma = {head = 10725626210, skin = {226, 180, 140}, scale = 0.98,
+	scales = {h = 0.95, w = 0.95, d = 0.95, head = 1, bt = 0.3, pr = 0.3},
+	rigid = {FaceAccessory = "116791714841759"},                    -- Round Glasses
+	layered = {{"DressSkirt", 113635422691447}, {"Sweater", 71719727646425}, -- Red Long Skirt, Cardigan - Beige
+		{"LeftShoe", 110304427838492}, {"RightShoe", 129394463797023}, {"Hair", 134988931540034}}}  -- Cute Grandma Bun White
+AVATARS.MomXmas = {head = 10725626210, skin = {211, 167, 131}, scale = 1.12,
+	scales = {h = 1, w = 0.9, d = 0.9, head = 1, bt = 0.3, pr = 0.3},
+	layered = {{"Pants", 98608710697719}, {"Sweater", 99266303918713}, {"LeftShoe", 9482987287}, {"RightShoe", 9482991343},
+		{"Hair", 140517059711550}}}
+AVATARS.Joe = {head = 11180212350, skin = {214, 160, 120}, scale = 1.2,
+	scales = {h = 1, w = 1.12, d = 1.05, head = 1, bt = 0.3, pr = 0.3},
+	rigid = {FaceAccessory = "87705922618179"},                     -- Brown Beard
+	layered = {{"Pants", 84686856958118}, {"Sweater", 15265453060}, {"LeftShoe", 9482987287}, {"RightShoe", 9482991343},
+		{"Hair", 4903929776}}}
+
 -- Gelenke als Motor6D (neue Avatare kommen mit AnimationConstraints; Transform wirkt dort nicht wie gewohnt)
 local function toMotors(model)
 	for _, ac in ipairs(model:GetDescendants()) do
@@ -785,6 +812,31 @@ local POSES = {
 	lean_counter = {RightShoulder = V(46, 0, 12), RightElbow = V(10), LeftShoulder = V(46, 0, -12), LeftElbow = V(10), Waist = V(-24), Neck = V(-12)},
 	look_hands = {RightShoulder = V(10, 30, -15), RightElbow = V(90), LeftShoulder = V(10, -30, 15), LeftElbow = V(90), Neck = V(-22)},
 	hug = {RightShoulder = V(70, 0, -18), RightElbow = V(40), LeftShoulder = V(70, 0, 18), LeftElbow = V(40), Neck = V(-16)},
+	-- Weihnachts-Story
+	show_left = {LeftShoulder = V(55, -25, 10), LeftElbow = V(95), Neck = V(-12)},           -- schaut auf die leere Hand
+	dig = {Waist = V(-10), Neck = V(-8), RightShoulder = V(45, 0, 5), RightElbow = V(40), LeftShoulder = V(40, 0, -5), LeftElbow = V(45)},
+	forkeat = {RightShoulder = V(35, 15, 0), RightElbow = V(85), LeftShoulder = V(30, -10, 0), LeftElbow = V(45)},   -- Gabel vor der Brust, Gesicht frei
+	hold_lap = {RightShoulder = V(25, 20, 0), RightElbow = V(35), LeftShoulder = V(25, -20, 0), LeftElbow = V(35)},
+	ring_up = {RightShoulder = V(110, 25, 0), RightElbow = V(50)},
+	-- am Tisch: Haende liegen locker auf der Tischkante (Arme weit vor dem Koerper wirken bei diesen Avataren wie Kloetze
+	-- vor dem Gesicht); "sit_fork": rechte Hand mit der Gabel etwas hoeher, Gesicht bleibt frei
+	sit_table = {RightHip = V(90), LeftHip = V(90), RightKnee = V(-90), LeftKnee = V(-90), _sit = 1,
+		RightShoulder = V(18, 10, 0), RightElbow = V(35), LeftShoulder = V(18, -10, 0), LeftElbow = V(35)},
+	sit_fork = {RightHip = V(90), LeftHip = V(90), RightKnee = V(-90), LeftKnee = V(-90), _sit = 1,
+		RightShoulder = V(25, 15, 0), RightElbow = V(60), LeftShoulder = V(18, -10, 0), LeftElbow = V(35)},
+	floor_sit = {RightHip = V(90), LeftHip = V(90), RightKnee = V(-8), LeftKnee = V(-8), _sit = 1},
+	hold_det = {RightShoulder = V(45, 0, 0), RightElbow = V(15)},
+	clap = {RightShoulder = V(40, 35, 0), RightElbow = V(60), LeftShoulder = V(40, -35, 0), LeftElbow = V(60)},   -- Haende vor der Brust
+	hug_box = {RightShoulder = V(35, 25, 0), RightElbow = V(40), LeftShoulder = V(35, -25, 0), LeftElbow = V(40)},  -- Geschenk vor dem Bauch
+	hug_box2 = {RightShoulder = V(20, 30, 0), RightElbow = V(55), LeftShoulder = V(20, -30, 0), LeftElbow = V(55)},
+	sit_box = {RightHip = V(90), LeftHip = V(90), RightKnee = V(-90), LeftKnee = V(-90), _sit = 1,
+		RightShoulder = V(45, 15, 0), RightElbow = V(70), LeftShoulder = V(45, -15, 0), LeftElbow = V(70)},
+	ring_left = {LeftShoulder = V(40, 0, -60), LeftElbow = V(80)},
+	slide = {RightHip = V(55), LeftHip = V(25), RightKnee = V(-10), LeftKnee = V(-30), Waist = V(14), RightShoulder = V(10, 0, 110),
+		LeftShoulder = V(10, 0, -110), RightElbow = V(20), LeftElbow = V(20)},
+	dive = {RightShoulder = V(165, 0, 12), LeftShoulder = V(165, 0, -12), RightElbow = V(10), LeftElbow = V(10), Neck = V(20)},
+	lie_hold = {RightShoulder = V(52, 24, 0), RightElbow = V(48), LeftShoulder = V(52, -24, 0), LeftElbow = V(48), Neck = V(20)},
+	lie_empty = {RightShoulder = V(0, 0, 70), LeftShoulder = V(0, 0, -70), RightElbow = V(30), LeftElbow = V(30), Neck = V(20)},
 }
 Kit.POSES = POSES
 
@@ -934,8 +986,22 @@ function Actor:walkTo(markName, t, dur, arc, back)
 	self.move = {from = self.cf, to = goal, t0 = t, dur = math.max(0.2, dur or 1.0), arc = arc, back = back}
 end
 
+-- "sit+point" usw.: zwei Posen uebereinander (die zweite gewinnt bei gleichen Gelenken)
+local function poseOf(name)
+	if POSES[name] then return POSES[name] end
+	local a, b = tostring(name):match("^([%w_]+)%+([%w_]+)$")
+	if a and POSES[a] and POSES[b] then
+		local out = {}
+		for k, v in pairs(POSES[a]) do out[k] = v end
+		for k, v in pairs(POSES[b]) do out[k] = v end
+		POSES[name] = out
+		return out
+	end
+	return POSES.idle
+end
+
 function Actor:setPose(name, t, dur)
-	local target = POSES[name] or POSES.idle
+	local target = poseOf(name)
 	self.poseFrom = self:currentPose(t)
 	self.pose = target
 	self.poseName = name
@@ -1368,6 +1434,25 @@ local function applyLight(kind)
 	local set = workspace:FindFirstChild("StorySet_Kitchen")
 	-- Belichtung je Stimmung (Tag drinnen ist sonst ueberstrahlt, die dunkle Nacht zu schwarz)
 	Lighting.ExposureCompensation = (kind == "day" and -0.25) or (kind == "dark" and 0.35) or 0
+	if kind == "christmas" then
+		-- Heiligabend: draussen blaue Daemmerung, drinnen warmes Licht von Kronleuchter, Kamin, Kerzen und Baum
+		Lighting.ClockTime = 18.3
+		Lighting.GeographicLatitude = 50
+		Lighting.Brightness = 0.6
+		Lighting.Ambient = rgb(84, 66, 58)
+		Lighting.OutdoorAmbient = rgb(60, 66, 96)
+		Lighting.EnvironmentDiffuseScale = 0.4
+		Lighting.EnvironmentSpecularScale = 0.6
+		Lighting.ExposureCompensation = 0.35
+		local cc = Lighting:FindFirstChild("StoryCC") or Instance.new("ColorCorrectionEffect")
+		cc.Name = "StoryCC"
+		cc.Saturation = 0.1
+		cc.Contrast = 0.08
+		cc.Brightness = 0.02
+		cc.TintColor = rgb(255, 246, 236)
+		cc.Parent = Lighting
+		return
+	end
 	if kind == "fair" then
 		-- Rummel am Tag (wie Gneef): klarer Nachmittag, Sonne schraeg von vorn-links, weiche Schatten, kraeftige Farben
 		Lighting.ClockTime = 14.4
@@ -1487,6 +1572,18 @@ local function runCue(c, t)
 			end
 		end
 		if c.pose then A:setPose(c.pose, t, c.blend) end
+		if c.hideacc then
+			-- Accessoire aus-/einblenden (z. B. der Schuh, der wegfliegt): {Muster = true/false}
+			for pat, hidden in pairs(c.hideacc) do
+				for _, acc in ipairs(A.model:GetChildren()) do
+					if acc:IsA("Accessory") and acc.Name:lower():find(pat:lower(), 1, true) then
+						for _, d in ipairs(acc:GetDescendants()) do
+							if d:IsA("BasePart") then d.LocalTransparencyModifier = hidden and 1 or 0 d.Transparency = hidden and 1 or 0 end
+						end
+					end
+				end
+			end
+		end
 		if c.reach then
 			for key, r in pairs(c.reach) do A:setReach(key, r, t) end
 		end

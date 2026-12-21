@@ -1,10 +1,14 @@
 # Mehrere Aufnahme-Stuecke an den Blitz-Enden ausrichten, auf 9:16 schneiden und zu einer Aufnahme verbinden.
 # Aufruf: stitch.py out.mp4 total video1 start1 video2 start2 video3 start3
+#   start darf "18@20" sein: ab 18 aufgenommen (Vorlauf, damit Licht und Schatten fertig sind), benutzt ab 20
 import subprocess, sys, os
 out, total = sys.argv[1], float(sys.argv[2])
-parts = [(sys.argv[i], float(sys.argv[i + 1])) for i in range(3, len(sys.argv), 2)]
+def _st(a):
+    rec, _, use = a.partition("@")
+    return float(use or rec), float(use or rec) - float(rec)
+parts = [(sys.argv[i], *_st(sys.argv[i + 1])) for i in range(3, len(sys.argv), 2)]
 def flash_end(f):
-    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-t", "14", "-i", f, "-vf", "scale=64:36,format=gray", "-f", "rawvideo", "-"], capture_output=True).stdout
+    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-t", "45", "-i", f, "-vf", "scale=64:36,format=gray", "-f", "rawvideo", "-"], capture_output=True).stdout
     n = len(raw) // 2304
     last = None; inrun = False
     for i in range(n):
@@ -16,9 +20,9 @@ def flash_end(f):
             break
     return (last + 1) / 30.0 if last is not None else 0.0
 tmp = []
-for k, (f, start) in enumerate(parts):
+for k, (f, start, lead) in enumerate(parts):
     end = parts[k + 1][1] if k + 1 < len(parts) else total
-    sync = flash_end(f)
+    sync = flash_end(f) + lead
     seg = f"/tmp/stitch_{k}.mp4"
     cmd = ["ffmpeg", "-loglevel", "error", "-y", "-ss", f"{sync:.3f}", "-i", f, "-t", f"{end - start:.3f}",
            "-vf", "crop=ih*9/16:ih:(iw-ih*9/16)/2:0,scale=1080:1920:flags=lanczos,fps=30,format=yuv420p",

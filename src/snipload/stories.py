@@ -148,8 +148,9 @@ STORIES = [
         "set": "christmas",
         "music": [(0, "christmas")],
         "sfx": [   # nur echte Geraeusche dessen, was passiert - nichts doppeln, was eine Stimme schon macht
-                (6, 17, "familygasp", -10), (14, 2, "rip", -9), (14, 6, "switch", -9), (16, 15, "beep", -10),
-                (18, 19, "beepfast", -9), (19, 19, "treecrash", -6), (20, 16, "tink", -8), (21, 17, "cheer", -9),
+                (6, 17, "familygasp", -12), (14, 2, "rip", -10), (14, 6, "switch", -6), (16, 15, "beep", -14),
+                (18, 2, "beep", -19), (18, 11, "beep", -16), (18, 19, "beepfast", -13), (19, 8, "slip", -13),
+                (19, 16, "treehit", -8), (20, 6, "treecrash", -4), (20, 16, "tink", -10), (21, 17, "cheer", -9),
         ],
         "cast": {
             # Brad, ~15: grinsender Angeber, hat das Kaestchen untergeschoben, am Ende ganz klein
@@ -1513,6 +1514,8 @@ SOUNDS = {
     "beep": ("Metal detector beeping, fast urgent electronic beeps", 1.6),
     "beepfast": ("Metal detector going crazy, very fast continuous high-pitched beeping, getting louder", 1.6),
     "treecrash": ("A Christmas tree crashes to the floor, glass ornaments jingle and clatter, small bells jingle", 1.8),
+    "treehit": ("Someone bumps into a Christmas tree, branches rustle, a few ornaments jingle, short", 0.8),
+    "slip": ("Cartoon slip, someone slips on paper, quick squeaky slide up", 0.5),
     "tink": ("A small metal ring bouncing a few times on a wooden floor, tiny tinks", 0.9),
 }
 SOUND_GAIN = -7.0           # dB unter Vollpegel, wenn die Story nichts anderes sagt

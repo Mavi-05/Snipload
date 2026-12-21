@@ -846,7 +846,326 @@ def _shock():
 SHOCK = _shock()
 
 
-SHEETS = {"report-card-freezer": REPORT_CARD, "cookie-trap": COOKIE, "no-pain-neighbor": PAIN, "shock-tower": SHOCK}
+# --------------------------------------------------------------------------------------------- Weihnachten (christmas-ring)
+XO = (400.0, 0.0, 600.0)   # Ursprung des Weihnachtszimmers (wie in set_christmas.luau)
+
+
+def X(x, y, z):
+    return [round(XO[0] + x, 3), round(XO[1] + y, 3), round(XO[2] + z, 3)]
+
+
+def XP(pos, look, H, **kw):
+    """feste Kamera im Weihnachtszimmer (wie P: H = Bildhoehe in Studs am Blickpunkt, 9:16 ist 0,5625 H breit)"""
+    import math
+    d = math.dist(pos, look)
+    fov = max(14.0, min(88.0, math.degrees(2 * math.atan(H / (2 * d)))))
+    return cam("pos", pos=X(*pos), look=X(*look), fov=round(fov, 1), **kw)
+
+
+# Blickrichtung der Hauptkamera ist +Z (Norden): im Bild ist Osten (+X) LINKS, Westen rechts.
+# Sitzordnung: Nordseite Joe (-3.2), Mama (0), Held (3.2) schauen zur Kamera; Brad am Westende schaut nach Osten,
+# Oma am Ostende nach Westen. Kameras nach dem Bauplan: weit genug weg, Gesichter von vorn, nie jemand davor.
+XCAMS = {
+    "intro": ((2.4, 6.2, -2.6), (1.6, 4.0, 8.2), 8.4),          # Held und Mama beim Essen, Truthahn vorn
+    "grandma": ((1.6, 5.2, 2.4), (6.6, 3.6, 5.0), 5.2),
+    "brad_med": ((-1.6, 5.2, 7.0), (-6.6, 3.8, 5.0), 4.8),
+    "brad_face": ((-2.8, 5.0, 3.4), (-6.55, 4.2, 5.0), 4.4),
+    "kid_face": ((3.8, 5.1, 2.8), (3.2, 4.15, 8.3), 4.4),
+    "mom_face": ((0.3, 5.4, 3.0), (0.0, 4.6, 8.3), 4.4),
+    "joe_face": ((-3.3, 5.7, 3.0), (-3.6, 4.9, 8.3), 4.8),
+    "purse": ((2.4, 5.0, -2.4), (4.4, 3.2, -7.0), 5.0),
+    "presents": ((-5.8, 1.6, 6.2), (-9.2, 1.2, 10.4), 4.0),
+    "stare": ((1.0, 6.2, -2.2), (0.6, 4.3, 8.2), 8.6),
+    "photo": ((4.8, 5.7, 14.4), (5.5, 5.55, 17.75), 2.4),
+    "sofa": ((-1.6, 5.2, -1.6), (-2.0, 3.4, -7.0), 5.6),
+    "show": ((-1.0, 5.8, 1.4), (-2.6, 5.4, -5.2), 7.6),
+    "box_up": ((-2.4, 8.8, -2.8), (-3.42, 6.95, -4.94), 2.2),
+    "tree_mom": ((-4.4, 6.0, 4.2), (-7.4, 4.4, 8.2), 5.6),
+    "give": ((-7.35, 7.2, -3.2), (-7.35, 4.6, 2.0), 5.6),
+    "brad_wink": ((-4.0, 5.6, 2.0), (-8.4, 4.4, 2.4), 5.0),
+    "grandma_box": ((3.6, 4.6, 3.4), (5.8, 3.6, 5.0), 3.2),
+    "box_empty": ((4.2, 5.4, 4.4), (5.1, 3.0, 5.0), 1.8),
+    "room_high": ((11.5, 10.6, -5.5), (-2.0, 3.0, 6.5), 15.0),
+    "foot_low": ((-8.6, 0.6, 1.4), (-7.75, 0.4, 4.7), 2.4),
+    "joebox": ((-11.2, 4.6, 5.0), (-11.2, 1.03, 8.3), 4.2),
+    "kid_tree": ((-15.2, 4.2, 3.0), (-10.6, 2.6, 7.2), 6.6),
+    "det_up": ((-2.6, 5.6, 11.4), (-8.6, 5.2, 7.4), 7.0),
+    "walk": ((8.0, 5.0, 12.4), (-4.0, 4.0, 11.6), 5.2),
+    "behind_mom": ((0.6, 6.2, 0.8), (0.6, 5.0, 9.6), 7.6),
+    "behind_joe": ((-2.6, 6.4, 0.8), (-2.6, 5.2, 9.6), 7.8),
+    "behind_brad": ((-2.2, 6.0, 3.2), (-7.6, 4.6, 5.8), 7.4),
+    "sweep": ((-5.6, 5.0, -1.6), (-8.4, 3.6, 2.0), 5.8),
+    "sweep_low": ((-6.6, 1.0, -0.4), (-8.3, 0.5, 2.0), 3.2),
+    "brad_stand_face": ((-4.0, 5.4, 2.8), (-8.4, 4.6, 2.4), 4.6),
+    "run": ((-8.6, 5.2, 9.2), (-8.8, 3.2, 3.2), 7.4),
+    "slide_low": ((-6.0, 5.8, 11.4), (-9.6, 3.1, 7.3), 8.0),
+    "crash": ((-14.6, 5.0, 2.0), (-10.6, 3.4, 9.0), 9.4),
+    "tree_fall": ((-9.6, 5.6, -7.6), (-11.2, 2.2, 9.0), 19.4),
+    "ring_floor": ((0.0, 1.1, 4.2), (5.6, 0.5, 5.0), 3.0),
+    "brad_lie": ((-11.4, 5.6, 1.9), (-11.4, 0.5, 0.5), 3.6),     # von den Fuessen her: Gesicht steht richtig
+    "family_clap": ((-1.8, 6.6, -1.6), (-1.8, 4.6, 8.4), 9.0),
+    "grandma_ring": ((0.6, 4.9, 5.9), (6.1, 4.3, 5.9), 5.2),
+    "lie_two": ((-12.4, 6.6, 6.4), (-10.4, 3.6, 0.8), 8.0),
+    "kid_over": ((-13.4, 4.8, 0.8), (-9.8, 4.2, 0.6), 4.8),
+    "coal": ((-6.6, 5.0, 3.8), (-11.2, 2.4, -0.6), 7.2),
+}
+
+
+def _xcamfn(key):
+    pos, look, H = XCAMS[key]
+
+    def f(**k):
+        c = XP(pos, look, H, **k)
+        c["cam"]["key"] = key
+        return c
+    return f
+
+
+XC = {k: _xcamfn(k) for k in XCAMS}
+
+
+def XR(x, y, z, **kw):
+    """Greifpunkt im Weihnachtszimmer"""
+    kw["to"] = X(x, y, z)
+    return kw
+
+
+# Metalldetektor (Katalog-Modell, Massstab 0,95): Griff und Spule relativ zum Drehpunkt (Mitte unten)
+DET_GRIP = (0.0, 3.37, -1.235)
+DET_COIL = (0.0, 0.067, 0.73)
+
+
+def det(yaw, coil, up, fwd, **kw):
+    """Held haelt den Detektor so, dass die Spule genau bei coil (Zimmer-Koordinaten) liegt; up/fwd = Richtung
+    Griff -> Spule (hoch, nach vorn) im Koerper des Helden. Liefert act-Argumente: hold mit Versatz + Hand-Ziel."""
+    import math
+    vy, vz = DET_COIL[1] - DET_GRIP[1], DET_COIL[2] - DET_GRIP[2]
+    L = math.hypot(vy, vz)
+    dy, dz = up, -fwd
+    n = math.hypot(dy, dz)
+    dy, dz = dy / n * L, dz / n * L
+    a = math.atan2(dz, dy) - math.atan2(vz, vy)
+    c, s_ = math.cos(a), math.sin(a)
+    gy, gz = DET_GRIP[1] * c - DET_GRIP[2] * s_, DET_GRIP[1] * s_ + DET_GRIP[2] * c
+    off = [0, round(-gy, 3), round(-gz, 3), round(math.degrees(a), 2), 0, 0]
+    fx, fz = -math.sin(math.radians(yaw)), -math.cos(math.radians(yaw))
+    # Spule relativ zur Hand in Weltrichtung: nach vorn -dz, nach oben dy
+    hx = coil[0] - fx * (-dz)
+    hy = coil[1] - dy
+    hz = coil[2] - fz * (-dz)
+    kw.update(hold="Detector", up=True, off=off, reach={"Right": XR(round(hx, 3), round(hy, 3), round(hz, 3), dur=kw.pop("dur", 0.25))})
+    return kw
+
+
+# Kopfdrehung (look): positiv = zur eigenen LINKEN Seite. Wer nach Sueden schaut (Nordseite), hat Osten (+X) rechts.
+LOOK_KID = {"Mom": -45, "Joe": -35, "Grandma": 40, "Brad": -15}     # alle schauen zum Helden
+LOOK_SOFA = {"Mom": 25, "Joe": 20, "Grandma": -35, "Kid": 30}        # alle schauen zu Brad am Sofa (Suedwest)
+FORK_HOLD = dict(hold="Fork", off=[0, -0.35, -0.05, -90, 0, 0])
+# Geschenk: Versatz von der Mitte beider Haende (im Koerper gemessen) - so sitzt es vor dem Bauch, das Gesicht bleibt frei
+PRESENT_STAND = dict(hold="BigPresent", hand="Both", off=[0, -0.1, 0.2, 0, 0, 0])        # Pose hug_box
+PRESENT_SIT = dict(hold="BigPresent", hand="Both", off=[0, -0.02, 0.17, 0, 0, 0])        # Pose sit+hold_lap
+PRESENT_KID = dict(hold="BigPresent", hand="Both", off=[0, -0.08, 0.1, 0, 0, 0])         # Pose hug_box2
+BOX_UP = dict(hold="RingBox", up=True, off=[0, 0.55, 0, 0, 180, 0])
+
+
+def looks(m, **kw):
+    return [act(n, look=v, **kw) for n, v in m.items()]
+
+
+XMAS_WORDS = [
+    # 0 "I was eating Christmas dinner when Grandma screamed that her diamond ring was gone, and my cousin Brad
+    #    pointed his fork straight at me."
+    (0, 0, XC["intro"](push=0.5), act("Kid", pose="sit_fork", face="chew"), act("Mom", pose="sit_table", face="happy"),
+     act("Joe", pose="sit_table", face="happy"), act("Grandma", pose="sit_table", face="happy"),
+     act("Brad", pose="sit_fork", face="calm", **FORK_HOLD), prop("Fork", show=True)),
+    (0, "Grandma", XC["grandma"](push=0.3), act("Grandma", pose="sit+shocked", face="panic")),
+    (0, "her", act("Grandma", pose="sit+show_left", face="shocked")),
+    (0, "and", XC["brad_med"](push=0.3), act("Brad", pose="sit+point", face="angry", look=-15)),
+    (0, "straight", XC["kid_face"](push=0.3), act("Kid", pose="sit_table", face="shocked", look=40)),
+    # 1 Brad: "It was him, Grandma! I saw him by your purse. And everybody knows thieves don't get presents."
+    (1, 0, XC["brad_face"](push=0.3), act("Brad", face="angry", pose="sit+point")),
+    (1, "I", XC["purse"](push=0.25)),
+    (1, "And", XC["brad_face"](push=0.3), act("Brad", face="smug", pose="sit_fork", look=0)),
+    (1, "presents.", XC["presents"](push=0.3)),
+    # 2 "My whole family stopped chewing and stared at me, and Mom's face went white."
+    (2, 0, XC["stare"](push=0.4), *[act(n, pose="sit_table", face="shocked") for n in ("Joe", "Mom", "Grandma")],
+     *looks(LOOK_KID), act("Kid", face="nervous", pose="sit_table", look=0), act("Brad", hold=False, pose="sit_table"),
+     prop("Fork", show=False)),
+    (2, "Mom's", XC["mom_face"](push=0.4), act("Mom", pale=0.45, face="shocked")),
+    # 3 "My stomach dropped, because that ring was the last thing Grandpa ever gave her, and if they believed
+    #    Brad, I wasn't just losing my presents, I was losing Grandma."
+    (3, 0, XC["kid_face"](push=0.4), act("Kid", face="scared"), act("Mom", pale=0)),
+    (3, "that", XC["photo"](push=0.35)),
+    (3, "and", XC["kid_face"](push=0.3), act("Kid", face="sad")),
+    (3, "my", XC["presents"](push=0.3)),
+    (3, 25, XC["grandma"](push=0.3), act("Grandma", face="sad", pose="sit_sad", look=0)),
+    # 4 "I said I never even touched her purse, but Brad was already digging through my backpack on the couch."
+    (4, 0, XC["kid_face"](push=0.3), act("Kid", pose="sit+shrug", face="nervous"),
+     act("Brad", place="XM_BradSofa", pose="sit+dig", face="sly", look=0),
+     act("Brad", hold="Backpack", hand="Both", off=[0, -0.6, -0.4, 0, 180, 0])),
+    (4, "but", XC["sofa"](push=0.3)),
+    # 5 Brad: "Then what's this, Sherlock?"
+    (5, 0, XC["show"](push=0.3), act("Brad", hold=False, hand="Both"), prop("Backpack", to=X(-3.0, 1.43, -7.3), dur=0.01),
+     act("Brad", place="XM_BradShow", pose="wave", face="smug", **BOX_UP), prop("RingBox", show=True), prop("LidOpen", show=False)),
+    # 6 "He held up Grandma's little red ring box so the whole table could see it, and everybody gasped."
+    (6, 0, XC["box_up"](push=0.15)),
+    (6, "so", XC["show"](push=0.3)),
+    (6, "everybody", XC["stare"](shake=0.3), *[act(n, face="shocked", pose="sit+shocked") for n in ("Mom", "Joe", "Grandma")],
+     *looks(LOOK_SOFA), act("Kid", face="panic", pose="sit+shocked")),
+    # 7 Mama: "Oh, honey... how could you?"
+    (7, 0, XC["mom_face"](push=0.3), act("Mom", face="sad", pose="sit_table", look=-15)),
+    # 8 "Mom pulled my big present out from under the tree and handed it straight to Brad, and he winked at me over
+    #    the bow."
+    (8, 0, XC["tree_mom"](push=0.3), act("Mom", place="XM_MomTree", pose="hug_box", face="sad", look=0),
+     act("Mom", hold="BigPresent", hand="Both", off=[0, -0.6, 0.3, 0, 0, 0]),
+     act("Brad", place="XM_BradTake", pose="idle", face="smug", hold=False), prop("RingBox", show=False)),
+    (8, "handed", XC["give"](push=0.15), act("Mom", place="XM_MomGive", pose="hug_box", face="sad"),
+     act("Mom", hold="BigPresent", hand="Both", off=[0, -0.45, 0.35, 0, 0, 0])),
+    (8, "to", act("Mom", hold=False, hand="Both", pose="idle"), act("Brad", pose="hug_box", **PRESENT_STAND)),
+    (8, 16, XC["brad_wink"](push=0.3), act("Brad", face="wink"), act("Mom", place="XM_Mom", pose="sit_sad")),
+    # 9 Brad: "Merry Christmas to me."
+    (9, 0, XC["brad_wink"](push=0.4), act("Brad", face="smug")),
+    # 10 "But when Grandma opened the box, it was empty, and that's when it hit me. Whoever put that box in my bag
+    #     still had the ring, so it had to be somewhere in this room."
+    # das Kaestchen steht vor Oma auf dem Tisch (in den Haenden hielt sie es vors Gesicht)
+    (10, 0, XC["grandma_box"](push=0.3), prop("RingBox", show=True, to=X(5.1, 2.72, 5.0), rot=[0, -90, 0], dur=0.01),
+     prop("LidOpen", show=False), act("Grandma", pose="sit_table", face="sad"),
+     act("Brad", place="XM_Brad", pose="sit+hold_lap", face="blank", **PRESENT_SIT),
+     act("Mom", pose="sit_table", face="sad", look=0), act("Joe", look=0, pose="sit_table"), act("Kid", look=0, pose="sit_table")),
+    (10, "box,", prop("LidClosed", show=False), prop("LidOpen", show=True)),
+    (10, "empty,", XC["box_empty"](push=0.2)),
+    (10, "that's", XC["kid_face"](push=0.4), act("Kid", face="shocked")),
+    (10, "Whoever", act("Kid", face="suspicious")),
+    (10, "so", XC["room_high"](push=0.5)),
+    # 11 "I looked at Brad, and Brad wasn't eating. He was sitting very still, with his left foot tucked way back
+    #     under his chair."
+    (11, 0, XC["kid_face"](push=0.3), act("Kid", look=45, face="suspicious")),
+    (11, "and", XC["brad_med"](push=0.3), act("Brad", face="nervous"), act("Joe", pose="sit_fork", face="chew"),
+     act("Mom", pose="sit_fork", face="chew")),
+    (11, "with", XC["foot_low"](push=0.3), act("Brad", reach={"LeftFoot": XR(-7.7, 0.2, 4.7)})),
+    # 12 "But I couldn't just say it, because if I blamed him without proof, I'd look like a liar trying to save
+    #     himself, and nobody would ever believe me again."
+    (12, 0, XC["kid_face"](push=0.3), act("Kid", look=0, pose="sit_think", face="nervous")),
+    (12, "I'd", XC["stare"](push=0.3), *[act(n, face="strict", pose="sit_table") for n in ("Mom", "Joe")], *looks(LOOK_KID),
+     act("Grandma", face="sad", pose="sit_sad")),
+    (12, "nobody", XC["kid_face"](push=0.3), act("Kid", face="sad", pose="sit_table")),
+    # 13 "That's when I saw the long box under the tree with Uncle Joe's name on it. He'd been bragging about his
+    #     new metal detector all night."
+    (13, 0, XC["kid_face"](push=0.3), act("Kid", look=60, face="sly"), act("Mom", look=0), act("Joe", look=0)),
+    (13, "the", XC["joebox"](push=0.3)),
+    (13, "He'd", XC["joe_face"](push=0.3), act("Joe", pose="sit+shrug", face="laugh",
+     wiggle={"joint": "Waist", "amp": 4, "hz": 3, "dur": 3})),
+    # 14 "So I ripped off the paper, flipped the switch, and started walking around the table."
+    (14, 0, XC["kid_tree"](push=0.3), act("Kid", place="XM_KidTree", pose="crouch", face="determined", look=0),
+     act("Joe", pose="sit_table", face="calm")),
+    (14, "ripped", prop("JoeBox", show=False), prop("JoeBoxOpen", show=True),
+     *[prop("Paper%d" % i, show=True) for i in range(1, 7)]),
+    (14, "flipped", XC["det_up"](push=0.2), prop("Detector", show=True), prop("DetRed", show=False), prop("DetGreen", show=True),
+     act("Kid", place="XM_KidTreeUp", pose="idle", **det(-90, (-7.9, 7.6, 7.4), 3.4, 0.8))),
+    # erst nach hinten hinter die Stuehle, dann hinter allen entlang (sonst laeuft er quer durch Joes Stuhl)
+    # feste Kamera am Ostende, dreht dem Jungen hinterher (er kommt hinter den Stuehlen auf sie zu)
+    (14, "started", cam("pan", actor="Kid", pos=X(8.0, 5.0, 12.4), fov=40, down=1.0, track=True, push=0),
+     act("Kid", walk="XM_KidWalkMid", dur=0.7, face="determined", reach={"Right": False})),
+    (14, "around", act("Kid", walk="XM_KidBehindMom", dur=1.2)),
+    # 15 Oma: "Sweetie, what on earth are you doing?"
+    (15, 0, XC["grandma"](push=0.3), act("Grandma", pose="sit_table", face="confused", hold=False, hand="Both", look=40),
+     prop("RingBox", show=False)),
+    # 16 "It stayed quiet over Mom, quiet over Uncle Joe, but the second it got to Brad, it started screaming."
+    (16, 0, XC["behind_mom"](push=0.3), act("Kid", place="XM_KidBehindMom", face="determined", **det(33, (0.15, 6.2, 8.5), 2.6, 2.2)),
+     act("Mom", face="confused", look=-30), act("Grandma", look=0)),
+    (16, 5, XC["behind_joe"](push=0.3), act("Kid", place="XM_KidBehindJoe", **det(33, (-3.45, 6.6, 8.5), 2.6, 2.2)),
+     act("Joe", face="confused", look=-30), act("Mom", look=0)),
+    (16, "but", XC["behind_brad"](push=0.3), act("Kid", place="XM_KidBehindBrad", **det(-55, (-6.6, 5.8, 5.2), 2.6, 2.2)),
+     act("Joe", look=0)),
+    (16, "Brad,", prop("DetGreen", show=False), prop("DetRed", blink=7), act("Brad", face="panic"), XC["behind_brad"](shake=0.4)),
+    # 17 Brad: "That's my belt buckle, genius!"
+    (17, 0, XC["brad_face"](push=0.3), act("Brad", face="nervous", pose="sit+hold_lap")),
+    # 18 "So I moved it down past his belt and past his knees, and the closer I got to his left shoe, the louder it beeped."
+    (18, 0, XC["sweep"](push=0.3), act("Brad", place="XM_BradStand", pose="hug_box", face="nervous", look=35, reach={"LeftFoot": False}, **PRESENT_STAND),
+     act("Kid", place="XM_KidSweep", pose="idle", face="determined", **det(180, (-8.35, 2.5, 1.6), -0.3, 3.2))),
+    (18, "knees,", act("Kid", **det(180, (-8.35, 1.3, 1.6), -1.5, 3.0, dur=0.5))),
+    (18, "the", XC["sweep_low"](push=0.3), prop("DetRed", blink=14),
+     act("Kid", place="XM_KidSweep2", **det(180, (-8.35, 0.35, 1.7), -2.4, 2.6, dur=0.5))),
+    (18, "louder", XC["brad_stand_face"](shake=0.5), act("Brad", face="panic")),
+    # 19 "Brad jumped up and ran, but his shoes slid on the wrapping paper, and he flew headfirst into the Christmas tree."
+    (19, 0, XC["run"](push=0.3), act("Brad", walk="XM_BradStand", dur=0.35, arc=0.8, pose="shocked", face="panic"),
+     act("Kid", pose="idle", face="shocked", reach={"Right": False}, hold=False), prop("Detector", show=False),
+     prop("DetRed", blink=False)),
+    (19, "ran,", act("Brad", walk="XM_BradRun", dur=0.8, pose="hug_box")),
+    (19, "slid", XC["slide_low"](push=0.2), act("Brad", walk="XM_BradSlide", dur=0.5, pose="slide", face="scared"),
+     act("Brad", hold=False, hand="Both"), prop("BigPresent", to=X(-14.2, 0.75, 1.6), rot=[0, 25, 0], dur=0.7, arc=3.5)),
+    (19, "he", XC["crash"](push=0.2), act("Brad", walk="XM_BradHit", dur=0.45, arc=0.6, back=True, pose="dive", face="panic")),
+    (19, "Christmas", XC["crash"](shake=1.0), prop("Tree", to="XM_TreeWobble", dur=0.12)),
+    (19, "tree.", prop("Tree", to=X(-11.4, 0, 13.2), rot=[0, 0, 0], dur=0.15)),
+    # 20 "The whole tree came down on top of him, his shoe flew off, and Grandma's ring bounced across the floor and
+    #     landed right between her slippers."
+    (20, 0, XC["tree_fall"](push=0.2), act("Brad", walk="XM_BradLie", dur=0.45, arc=2.0, back=True, pose="lie_empty", face="scared"),
+     act("Kid", place="XM_KidEnd", pose="idle", face="shocked")),
+    (20, "came", prop("Tree", to="XM_TreeFallen", dur=0.55)),
+    (20, "him,", XC["tree_fall"](shake=1.2), act("Brad", face="dizzy")),
+    (20, "his", act("Brad", hideacc={"leftshoe": True}), prop("FlyShoe", show=True, to=X(-11.4, 0.4, 4.2), dur=0.01)),
+    (20, "flew", prop("FlyShoe", to=X(-8.6, 0.25, 6.4), rot=[40, 70, 10], dur=0.6, arc=3.0)),
+    (20, "Grandma's", XC["ring_floor"](push=0.1), prop("Ring", show=True, to=X(1.0, 0.02, 4.4), rot=[0, 30, 0], dur=0.01)),
+    (20, "bounced", prop("Ring", to=X(3.0, 0.02, 4.6), rot=[0, 200, 0], dur=0.35, arc=0.7)),
+    (20, "the", prop("Ring", to=X(4.2, 0.02, 4.8), rot=[0, 330, 0], dur=0.3, arc=0.45)),
+    (20, "landed", prop("Ring", to=X(5.3, 0.02, 5.0), rot=[0, 420, 0], dur=0.3, arc=0.25)),
+    # 21 "Brad lay there under the branches with the star stuck on his head, and the whole family started clapping."
+    (21, 0, XC["brad_lie"](push=0.3), prop("HeadStar", show=True),
+     act("Brad", hold="HeadStar", hand="Head", off=[0, 0.75, 0, 0, 0, 0], keep=True),
+     prop("TreeStar", show=False), act("Kid", place="XM_KidOverBrad", pose="idle", face="smug")),
+    (21, "and", XC["family_clap"](push=0.3), *[act(n, pose="sit+clap", face="laugh", look=0,
+     wiggle={"joint": "RightShoulder", "amp": 8, "hz": 5, "dur": 4}) for n in ("Mom", "Joe")],
+     act("Grandma", pose="sit+clap", face="happy", look=0)),
+    # 22 Oma: "That's my little Sherlock!"
+    (22, 0, XC["grandma_ring"](push=0.3), prop("Ring", to=X(0, -50, 0), dur=0.01),
+     act("Grandma", pose="sit+ring_left", face="happy", hold="Ring", hand="LeftHand", up=True, off=[0, 0.25, 0, 0, 0, 0])),
+    # 23 "I took my present back out of his arms and leaned over the tree. Thieves don't get presents, Brad."
+    (23, 0, XC["lie_two"](push=0.15), act("Kid", pose="hug_box2", **PRESENT_KID),
+     act("Brad", hold=False, hand="Both", pose="lie_empty", face="sad")),
+    (23, "leaned", XC["kid_over"](push=0.2), act("Kid", pose="hug_box2+lean_fwd", face="smug")),
+    (23, "Brad.", act("Brad", face="cry")),
+    # 24 "Grandma gave him one anyway. A lump of coal."
+    (24, 0, XC["coal"](push=0.3), act("Grandma", place="XM_GrandmaBrad", pose="hand_out", face="happy", hold=False, look=0),
+     act("Grandma", hold="Coal", off=[0, -0.3, -0.2, 0, 0, 0]), prop("Coal", show=True), act("Kid", place="XM_KidEnd")),
+    (24, "A", XC["brad_lie"](push=0.3), act("Grandma", hold=False),
+     prop("Coal", to=X(-11.4, 1.35, 1.35), rot=[0, 30, 0], dur=0.25, arc=0.4), act("Brad", pose="lie_empty", face="cry")),
+]
+
+
+def _xmas():
+    import os, sys
+    here = os.path.dirname(os.path.abspath(__file__))
+    sys.path.insert(0, os.path.join(here, "..", "src"))
+    from snipload import stories as S
+    st = S.get("christmas-ring")
+    beats = []
+    for line, word, *items in XMAS_WORDS:
+        ws = S.spoken(st["lines"][line][1]).split()
+        if isinstance(word, int):
+            k = word                      # Wortnummer (bei Woertern, die in der Zeile mehrmals vorkommen)
+        else:
+            assert word in ws, (line, word, ws)
+            k = ws.index(word)
+        beats.append((line, k, *items))
+    return {
+        "roles": {"narrator": "Kid", "cousin": "Brad", "grandma": "Grandma", "mom": "Mom"},
+        "say": {23: (14, None)},
+        "actors": [
+            {"name": "Kid", "template": "Me", "place": "XM_Kid", "face": "calm"},
+            {"name": "Mom", "template": "MomXmas", "place": "XM_Mom", "face": "happy"},
+            {"name": "Joe", "template": "Joe", "place": "XM_Joe", "face": "happy"},
+            {"name": "Brad", "template": "Brad", "place": "XM_Brad", "face": "calm"},
+            {"name": "Grandma", "template": "Grandma", "place": "XM_Grandma", "face": "happy"},
+        ],
+        "start": [light("christmas")],
+        "beats": beats,
+    }
+
+
+XMAS = _xmas()
+
+
+SHEETS = {"report-card-freezer": REPORT_CARD, "cookie-trap": COOKIE, "no-pain-neighbor": PAIN, "shock-tower": SHOCK, "christmas-ring": XMAS}
 
 
 def _by_line(words):

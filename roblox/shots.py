@@ -45,7 +45,7 @@ return #times .. " Standbilder, " .. #flashes .. " Blitz"
 
 
 def flash_end(f):
-    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-t", "8", "-i", f, "-vf", "scale=64:36,format=gray", "-f", "rawvideo", "-"],
+    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-t", "45", "-i", f, "-vf", "scale=64:36,format=gray", "-f", "rawvideo", "-"],
                          capture_output=True).stdout
     last, inrun = None, False
     for i in range(len(raw) // 2304):

@@ -249,3 +249,14 @@ je Satz? Je ~2 s eine Einstellung, und jede zeigt das gerade Gesagte? Erstes Bil
 - *The bus driver kicked me off for my brother's prank* - Schulbus, Fahrerin mit Spiegel und eigener Regel.
 - *The hotel kid said the pool was "VIP only"* - Hotelpool, reiches Kind mit Armband, die Ente im Pool.
 - *My uncle cheated at the family bowling night* - Bowlingbahn, Onkel mit "Lucky Ball", die Kugel hat ein Geheimnis.
+
+### Gelernt bei christmas-ring (21.12.2026)
+- Nach dem Start des Spieltests braucht Studio etwa 4 s, bis Licht und Schatten fertig sind: erst ein Standbild schicken,
+  warten, dann aufnehmen. Jedes Stueck 2 s frueher beginnen (stitch.py: "18@20").
+- Der Hoehepunkt braucht eine WEITE Kamera, die das ganze Ereignis zeigt (Baum von der Spitze bis zum Boden), nicht nur
+  das Ergebnis. Standbilder reichen zur Kontrolle nicht: Bewegungen alle 0,3 s aus der echten Aufnahme ansehen.
+- Wer rennt, laeuft auf die Kamera zu (Gesicht sichtbar). Kisten in den Haenden verdecken Gesichter: beim Ausrutschen
+  wegfliegen lassen. Liegende Figuren von schraeg oben filmen.
+- Ton ohne ElevenLabs: roblox/audio_christmas.py (gemeinfreie Melodien, Piepen, Ring, Klatschen selbst erzeugt).
+  Musik real 15-18 dB unter der Stimme messen (Ducking kostet zusaetzlich), Geraeusche mindestens 6 dB darunter.
+- roblox/tlpatch.py kann jetzt auch Hinweise einfuegen und loeschen.
