@@ -147,7 +147,8 @@ STORIES = [
         "set": "classroom",
         "music": [(0, "school")],
         "sfx": [   # nur echte Geraeusche dessen, was passiert - nichts doppeln, was eine Stimme schon macht
-                (6, 6, "tick", -14), (7, 3, "classlaugh", -14), (7, 19, "stitch", -8), (12, 4, "tick", -14),
+                (0, 17, "squish", -12), (6, 6, "tick", -14), (7, 3, "classlaugh", -14), (7, 19, "stitch", -8), (9, 0, "tick", -13), (12, 4, "tick", -13),
+                (14, 11, "tick", -11),
                 (17, 15, "squish", -8), (21, 29, "doorbang", -6), (22, 8, "classlaugh", -13), (24, 12, "pat", -10),
         ],
         "cast": {

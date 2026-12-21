@@ -1177,10 +1177,17 @@ def K(x, y, z):
 # Blickrichtung +Z: im Bild ist +X LINKS. Schueler schauen nach -Z. Gaenge (x = +-1.5..4.5) sind die Kamerakorridore.
 # Regel (User): nichts vor der Figur, Figur meist ganz oder ab Knie, eine klare Bewegung pro Bild.
 KCAMS = {
+    "open": ((8.2, 4.9, -5.2), (0.0, 3.0, -0.35), 9.0),
+    "squeeze": ((4.6, 3.0, -1.5), (-0.5, 2.45, 0.05), 4.1),
+    "chase_glue": ((5.0, 3.6, 4.2), (0.1, 2.6, 5.5), 6.2),
+    "pan_chase": ((4.4, 6.0, -3.2), (6.4, 3.2, 5.6), 7.6),
+    "door_in": ((-6.2, 4.9, -9.0), (-12.0, 3.3, -7.2), 7.6),          # von innen: der Stuhl steckt mit den Beinen im Rahmen
+    "teach_face_r": ((4.3, 6.0, 2.3), (-0.5, 4.7, -3.65), 7.2),
+    "teach_near_r": ((4.6, 6.2, 1.7), (0.2, 4.5, -4.0), 7.4),
     "wide": ((5.0, 7.6, -12.2), (-0.5, 3.2, 2.0), 11.8),
     "side_l": ((8.8, 6.3, -5.4), (0.1, 2.7, 0.0), 7.8),            # ueber Kid1 hinweg: Held von vorn-links, der Stuhl ist zu sehen
     "side_r": ((-8.8, 6.3, -5.4), (-0.1, 2.7, 0.0), 7.8),
-    "glue": ((4.8, 2.7, 1.2), (0.2, 1.55, 0.1), 3.9),
+    "glue": ((4.8, 2.9, 1.0), (0.2, 1.95, 0.0), 5.0),
     "hero": ((1.6, 5.2, -10.2), (0.0, 3.3, 0.0), 6.8),
     "hero_face": ((1.0, 5.1, -10.0), (0.0, 3.95, 0.0), 5.0),
     "hero_r": ((-3.8, 5.2, -9.6), (0.0, 3.3, 0.0), 6.6),
@@ -1191,17 +1198,17 @@ KCAMS = {
     "chase_face": ((2.0, 5.7, -1.4), (0.0, 4.05, 5.6), 4.7),
     "chase_side": ((8.8, 6.3, 0.2), (0.1, 3.0, 5.6), 8.2),
     "chase_side_r": ((6.6, 6.6, -3.6), (0.4, 2.9, 5.4), 8.2),
-    "chase_two": ((3.4, 6.2, -2.0), (1.7, 3.9, 6.0), 8.8),
+    "chase_two": ((3.4, 6.3, -2.4), (1.6, 4.0, 6.4), 9.2),
     "teach_side": ((-3.7, 6.4, -3.0), (2.4, 4.6, 6.4), 7.0),
-    "hall_chase": ((-13.8, 5.4, 1.8), (-16.5, 3.2, -9.8), 10.2),
+    "hall_chase": ((-13.9, 5.6, 1.7), (-16.3, 3.2, -9.2), 10.6),
     "hall_hero": ((-15.8, 3.8, 1.6), (-16.5, 3.0, -9.4), 7.6),
     "dad": ((KD + 1.0, 4.9, -12.0), (KD + 1.0, 3.7, 1.0), 9.6),
     "calendar": ((KD - 3.6, 5.8, -5.0), (KD - 3.0, 6.0, 2.9), 5.4),
     "dad_phone": ((KD - 0.6, 5.6, -8.8), (KD + 0.8, 3.9, 0.2), 7.2),
     "teach_rule": ((2.9, 6.3, 2.2), (4.6, 6.3, -9.8), 9.0),
-    "teach_near": ((0.7, 6.8, 1.6), (2.2, 4.5, -8.0), 7.6),
-    "teach_face": ((0.7, 6.8, 1.6), (2.3, 5.4, -8.0), 5.4),
-    "watch": ((1.2, 6.0, -1.9), (0.83, 5.62, -5.65), 2.7),
+    "teach_near": ((-4.7, 6.2, 1.7), (-0.2, 4.5, -4.0), 7.4),
+    "teach_face": ((-4.7, 6.2, 1.7), (-0.2, 5.0, -4.0), 5.8),
+    "watch": ((-1.3, 6.2, 2.1), (-1.57, 5.88, -1.62), 2.9),
     "paper": ((KD, 9.6, 117.0), (KD, 3.15, 119.9), 4.6),
     "class": ((-4.6, 8.8, -12.2), (0.5, 2.9, 5.0), 14.6),
     "class_r": ((4.6, 8.8, -12.2), (-0.5, 2.9, 5.0), 14.6),
@@ -1209,19 +1216,20 @@ KCAMS = {
     "torn": ((KD + 3.2, 5.2, 73.0), (KD, 1.75, 80.0), 5.2),
     "cap": ((3.0, 4.4, 0.7), (0.85, 2.55, 3.75), 2.0),
     "hero_turn": ((-2.4, 4.5, 9.4), (0.12, 4.45, 0.7), 6.3),
-    "aisle": ((-2.4, 5.0, -6.2), (-3.0, 2.8, 5.2), 9.8),
+    "aisle": ((-2.8, 5.0, -6.2), (-3.4, 2.8, 5.6), 9.8),
     "cross": ((4.6, 4.4, -12.7), (4.4, 2.9, -5.2), 10.2),
     "door": ((-20.0, 4.6, -10.2), (-12.9, 3.6, -7.7), 9.8),
     "door2": ((-20.1, 3.2, -8.6), (-12.9, 3.0, -7.8), 8.6),
     "clip": ((3.0, 6.0, 1.8), (4.6, 4.7, -9.8), 7.2),
-    "kneel": ((0.2, 5.8, -10.6), (-1.6, 2.6, 0.0), 7.9),
-    "zoe": ((-3.0, 5.2, -11.6), (-2.3, 3.8, -1.6), 6.9),
-    "stand": ((3.6, 4.6, -10.8), (3.0, 3.0, -1.0), 7.4),
-    "board": ((-0.4, 7.0, 3.2), (-0.5, 4.6, -10.6), 10.8),
+    "kneel": ((0.9, 5.8, -10.8), (-1.9, 2.5, 0.2), 8.4),
+    "zoe": ((-2.9, 5.3, -11.4), (-2.45, 4.0, -1.2), 7.8),
+    "stand": ((0.9, 5.0, -12.6), (0.4, 3.0, -5.8), 7.6),
+    "board": ((-0.1, 7.0, 3.4), (-0.1, 4.7, -10.6), 11.4),
     "pat": ((-9.8, 5.8, -12.7), (-10.5, 3.3, -6.3), 8.8),
-    "pat_talk": ((-7.6, 5.4, -12.6), (-10.0, 3.6, -5.6), 7.4),
+    "pat_talk": ((-7.6, 5.4, -12.8), (-10.0, 3.5, -5.8), 8.2),
     "jump_up": ((6.6, 7.0, -4.6), (-0.9, 3.0, 5.2), 10.0),
-    "home": ((KD - 6.5, 5.2, -13.5), (KD - 6.75, 3.8, -0.2), 11.6),
+    "two_teach": ((7.4, 5.9, -5.0), (0.0, 3.7, -2.0), 11.2),
+    "home": ((KD - 7.0, 5.6, -14.5), (KD - 7.0, 4.7, -0.2), 14.6),
 }
 
 
@@ -1238,10 +1246,16 @@ def _kcamfn(key):
         if look2:
             c["cam"]["look2"] = K(*look2)
         c["cam"]["key"] = key
+        if key not in STEADY and not pos2:
+            _side[0] = -_side[0]
+            c["cam"]["drift"] = 0.26 * _side[0]          # langsamer Bogen um das Motiv, abwechselnd links und rechts
+            c["cam"]["focusd"] = round(d, 2)
         return c
     return f
 
 
+STEADY = ("paper", "calendar", "seam", "cap", "watch", "door")      # Einschuebe und der Aufprall stehen still
+_side = [1]
 KC = {k: _kcamfn(k) for k in KCAMS}
 ON_HERO = dict(hold="ChairHero", hand="LowerTorso", off=[0, -1.855, 0.05, 0, 0, 0])     # Stuhl klebt am Becken (gemessen)
 ON_CHASE = dict(hold="ChairChase", hand="LowerTorso", off=[0, -1.829, 0.05, 0, 0, 0])
@@ -1250,8 +1264,8 @@ KIDS = ("K1", "K2", "K3", "K4", "K5", "K6", "Zoe")
 TO_HERO = {"K1": 58, "K2": -44, "K3": 44, "K4": -28, "K5": 0, "K6": 28, "Zoe": -58}      # Blick zum Helden (0,0)
 TO_CHASE = {"K1": 80, "K2": -72, "K3": 72, "K4": -44, "K5": 0, "K6": 44, "Zoe": -80}
 # Schleifen {Gelenk, x, y, z, Hz, Phase}
-LAUGH = [["Waist", 5, 0, 0, 3.0, 0], ["Neck", 7, 0, 0, 3.0, 0.2], ["bob", 0.06, 0, 0, 3.0, 0]]
-LAUGH_B = [["Waist", 6, 0, 2, 2.6, 0.4], ["Neck", 6, 0, 0, 2.6, 0.1], ["RightShoulder", 12, 0, 0, 2.6, 0]]
+LAUGH = [["Waist", 3, 0, 1, 3.0, 0], ["Neck", 8, 0, 0, 3.0, 0.2], ["bob", 0.07, 0, 0, 3.0, 0]]
+LAUGH_B = [["Waist", 3, 0, 3, 2.6, 0.4], ["Neck", 8, 0, 4, 2.6, 0.1], ["bob", 0.07, 0, 0, 2.6, 0.3]]
 SHAKE = [["Waist", 1.6, 0, 0, 7.5, 0], ["Neck", 2.0, 0, 0, 7.5, 0.3], ["bob", 0.05, 0, 0, 7.5, 0]]
 TREMBLE = [["Root", 1.6, 0, 1.0, 6.5, 0], ["RightShoulder", 2, 0, 0, 6.5, 0.2], ["LeftShoulder", 2, 0, 0, 6.5, 0.4]]
 PULL = [["Root", -9, 0, 0, 2.2, 0], ["RightKnee", 9, 0, 0, 2.2, 0], ["LeftKnee", 9, 0, 0, 2.2, 0], ["Neck", 5, 0, 0, 2.2, 0.2]]
@@ -1282,162 +1296,205 @@ def KR(x, y, z, **kw):
     return kw
 
 
-WATCH_LOOK = dict(hold="Watch30", up=True, off=[0, 0.72, -0.1, -24, 180, 0])         # er schaut selbst aufs Zifferblatt
-WATCH_OUT = dict(hold="Watch30", up=True, off=[0, 1.0, -0.12, 0, 0, 0])             # Zifferblatt nach vorn
-WATCH_10 = dict(hold="Watch10", up=True, off=[0, 1.0, -0.12, 0, 0, 0])
-TUBE_UP = dict(hold="Tube", up=True, off=[0, 0.42, -0.1, 0, 0, 0])
+WATCH_LOOK = dict(hold="Watch30", up=True, off=[0, 1.2, -0.12, -24, 180, 0])        # er schaut selbst aufs Zifferblatt; steht auf der Faust
+WATCH_OUT = dict(hold="Watch30", up=True, off=[0, 1.24, -0.14, 0, 0, 0])            # Zifferblatt nach vorn
+WATCH_29, WATCH_20, WATCH_19, WATCH_10, WATCH_9, WATCH_3, WATCH_2 = (dict(WATCH_OUT, hold="Watch%d" % h) for h in (29, 20, 19, 10, 9, 3, 2))
+TUBE_UP = dict(hold="Tube", up=True, off=[0, 1.0, -0.12, 0, 0, 0])
+TUBE_DOWN = dict(hold="Tube", up=True, off=[0, -0.72, 0, 0, -90, 180])        # Spitze nach unten, Etikett zur Kamera
+SEAT_Y = 1.21       # Sitzhoehe der Stuehle (set_classroom SEAT)
+
+def tick(line, word, dt, a, b, watch):
+    """die Uhr springt von Requisite a auf b. b wird 0,12 s vorher genau hinter a gehalten - Roblox zeichnet die Schrift erst ein
+    Bild nach dem Einblenden, sonst blitzt ein leeres Zifferblatt auf"""
+    behind = dict(watch, off=[watch["off"][0], watch["off"][1], watch["off"][2] + 0.07, *watch["off"][3:]])
+    return [(line, (word, round(dt - 0.12, 2)), prop(b, show=True), act("Grimes", **behind)),
+            (line, (word, dt), prop(a, show=False), act("Grimes", **watch))]
+
 
 CLASS_WORDS = [
     # 0 "I was about to give my presentation when I tried to stand up and couldn't, because somebody had superglued me to my chair."
-    (0, 0, KC["wide"](push=0.55), act("Kid", pose="sit_desk", face="calm", loop=[["Neck", -9, 0, 0, 0.55, 0], ["RightElbow", 8, 0, 0, 1.1, 0]], **ON_HERO), act("Chase", pose="sit_desk", face="smug"),
-     *klass("calm", laugh=False)),
-    (0, "tried", KC["side_l"](push=0.25), act("K1", place="CL_Off"), act("Kid", pose="stuck", blend=0.55, face="confused", loop=False)),
-    (0, "and", act("Kid", face="shocked", loop=TREMBLE)),
-    (0, "couldn't,", act("Kid", pose="sit_desk", blend=0.2, loop=False, face="shocked")),
-    (0, "because", KC["glue"](push=0.12), act("Kid", pose="stuck", blend=0.3, loop=PULL, face="shocked")),
-    (0, "superglued", KC["hero"](push=0.25), act("K1", place="CL_Kid1"), act("Kid", face="panic", look=0, pose="sit_pull", blend=0.01)),
+    # Einstieg mitten im Problem: im ersten Bild huepft er schon mit dem Stuhl am Hintern; WER es war, bleibt noch offen (nur Hand und Tube)
+    (0, 0, KC["open"](push=0.5), act("K1", place="CL_Off"), act("Kid", pose="sit_push", face="shocked", loop=False, **ON_HERO), act("Chase", pose="sit_desk", face="smug"),
+     *klass("calm", looks=TO_HERO, laugh=False)),
+    (0, (0, 0.03), act("Kid", walk="CL_Hero", dur=0.42, arc=0.75, back=True)),
+    (0, "give", act("Kid", face="confused", look=28)),
+    (0, ("presentation", -0.05), act("Kid", walk="CL_Hero", dur=0.5, arc=1.15, back=True, face="panic", look=0)),
+    (0, "tried", KC["glue"](push=0.3), act("Kid", pose="sit_push", blend=0.3, loop=PULL, face="shocked", look=0)),
+    (0, "couldn't,", KC["hero"](push=0.25), act("K1", place="CL_Kid1"), act("Kid", pose="sit_desk", blend=0.2, loop=False, face="shocked", look=30)),
+    (0, "because", KC["squeeze"](push=0.35), act("Kid", place="CL_Off", look=0, **OFF_HERO), act("K2", place="CL_Off"), act("Zoe", place="CL_Off"),
+     act("Chase", place="CL_Sneak", pose="side_down", face="smug", look=0, reach={"Right": KR(-0.15, SEAT_Y + 1.98, -0.1)}, **TUBE_DOWN), prop("Tube", show=True)),
+    (0, ("somebody", 0.12), prop("Squirt", show=True)),
+    (0, "me", KC["hero_face"](push=0.45), prop("Squirt", show=False), prop("Tube", show=False), act("K2", place="CL_Kid2"), act("Zoe", place="CL_Zoe"),
+     act("Chase", place="CL_Chase", pose="sit_desk", hold=False, reach={"Right": False}), act("Kid", place="CL_Hero", face="panic", look=0, pose="sit_pull", loop=PULL, **ON_HERO)),
     # 1 "Behind me, Chase was biting his sleeve so he wouldn't laugh, and I knew exactly who did it."
     (1, 0, KC["chase_l"](push=0.25), act("Kid", pose="sit_desk", loop=False), act("Chase", pose="sit_bite", face="laugh", loop=SHAKE, reach={"Right": KR(0.3, 3.45, 4.62, dur=0.12)})),
     (1, "and", KC["two_l"](push=0.2), act("Kid", pose="sit_desk", face="suspicious", look=0)),
     (1, "knew", act("Kid", look=-50, pose="sit_lean")),
     # 2 Chase: "What's wrong, Fancy Pants? Scared?"
-    (2, 0, KC["chase_r"](push=0.3), act("Chase", pose="sit_lean", face="smug", loop=False, reach={"Right": False}), act("Kid", look=0, pose="sit_desk")),
-    (2, "Scared?", act("Chase", look=14, face="laugh")),
+    (2, 0, KC["chase_r"](push=0.25), act("Chase", pose="sit_lean", face="smug", loop=False, reach={"Right": False}), act("Kid", look=0, pose="sit_desk")),
+    (2, "Fancy", act("Chase", pose="sit_point", blend=0.25)),
+    (2, "Scared?", act("Chase", pose="sit_palms", blend=0.25, look=12, face="laugh", loop=[["RightShoulder", 0, 0, 7, 3.2, 0], ["LeftShoulder", 0, 0, -7, 3.2, 0], ["Neck", 0, 0, 6, 1.6, 0]])),
     # 3 "He'd been calling me that all day, because I was wearing my dad's only suit. ..."
     (3, 0, KC["hall_chase"](push=0.3), act("Kid", place="CL_HallHero0", walk="CL_HallHero1", dur=1.9, keep=True, pose="side_down", face="sad", look=0, **OFF_HERO),
      act("Chase", place="CL_HallChase1", pose="point_left", face="laugh", look=0, loop=LAUGH)),
     (3, "because", KC["hall_hero"](look2=(-16.5, 3.9, -9.4), pos2=(-15.8, 4.6, -0.4), dur=1.8), act("Chase", place="CL_Off", loop=False),
      act("Kid", place="CL_HallHero", pose="side_down", face="sad")),
-    (3, "dad's", act("Kid", pose="arms_show", blend=0.5)),
-    (3, "And", KC["hero_face"](push=0.35), act("Kid", place="CL_Hero", pose="sit_desk", face="nervous", **ON_HERO),
+    (3, "dad's", act("Kid", pose="arms_show", blend=0.5, loop=[["Neck", -8, 0, 0, 0.6, 0]])),
+    (3, "And", KC["hero_face"](push=0.35), act("Kid", place="CL_Hero", pose="sit_desk", face="nervous", loop=False, **ON_HERO),
      act("Chase", place="CL_Chase", pose="sit_desk", face="smug", loop=False)),
-    (3, "dropped,", act("Kid", face="scared")),
-    (3, "because", KC["hero"](push=0.2), act("Kid", pose="sit_hands", face="sad")),
+    (3, "dropped,", act("Kid", face="scared", look=14)),
+    (3, "because", KC["hero"](push=0.2), act("Kid", pose="sit_hands", face="sad", look=0)),
+    (3, "ripped,", act("Kid", pose="sit_self", blend=0.3, face="scared")),
     (3, "Dad", KC["dad"](push=0.3), act("Dad", place="CL_Dad", pose="side_down", face="sad", look=0)),
     (3, "nothing", act("Dad", look=-42, pose="arms_show", blend=0.4)),
     (3, "his", KC["calendar"](push=0.5), act("Dad", place="CL_Off")),
-    (3, "and", KC["dad_phone"](push=0.25), act("Dad", place="CL_Dad", look=0, pose="phone", face="sad", hold="Phone", up=True, off=[0, 0.5, -0.1, 20, 0, 0]), prop("Phone", show=True)),
-    (3, "whole", act("Dad", face="calm")),
+    (3, "and", KC["dad_phone"](push=0.25), act("Dad", place="CL_Dad", look=0, pose="phone", face="sad", hold="Phone", up=True, off=[0, 0.5, -0.62, 14, 0, 0]), prop("Phone", show=True)),
+    (3, "whole", act("Dad", face="calm", loop=[["Neck", -6, 0, 0, 0.5, 0]])),
     # 4 Mr. Grimes: "We're waiting. In my class, everybody stands."
-    (4, 0, KC["teach_rule"](push=0.3), act("Grimes", place="CL_TeachBoard", pose="folded", face="strict", look=0)),
+    (4, 0, KC["teach_rule"](push=0.3), act("Dad", place="CL_Off"), prop("Phone", show=False), act("Grimes", place="CL_TeachBoard", pose="folded", face="strict", look=0)),
     (4, "In", act("Grimes", pose="rule_point", blend=0.35)),
+    (4, "stands.", act("Grimes", pose="g_up2", blend=0.25)),
     # 5 "I told Mr. Grimes I was glued to my chair, but he didn't even look up from his stopwatch."
-    (5, 0, KC["hero_r"](push=0.25), act("Kid", pose="sit_down_point", face="nervous",
-     loop=[["RightShoulder", 9, 0, 0, 2.2, 0]]), *klass("calm", laugh=False)),
-    (5, "but", KC["teach_near"](push=0.25), prop("Watch30", show=True), act("Grimes", place="CL_TeachFront", pose="watch", face="strict", **WATCH_LOOK)),
+    (5, 0, KC["two_teach"](push=0.25), act("K1", place="CL_Off"), prop("Watch30", show=True), act("Grimes", place="CL_TeachHero", pose="watch", face="strict", look=0, **WATCH_LOOK),
+     act("Kid", pose="sit_open", face="nervous", look=0, loop=[["RightElbow", 8, 0, 0, 2.4, 0], ["LeftElbow", 8, 0, 0, 2.4, 0.5]]), *klass("calm", laugh=False)),
+    (5, "glued", act("Kid", pose="sit_down_point", blend=0.25, loop=[["RightShoulder", 9, 0, 0, 2.4, 0]])),
+    (5, "but", KC["teach_near"](push=0.25), act("K1", place="CL_Kid1"), act("Grimes", pose="watch", loop=[["Neck", 0, 5, 0, 1.2, 0]])),
     # 6 Mr. Grimes: "And I'm glued to my schedule. Thirty seconds, or you get a zero."
-    (6, 0, KC["teach_face"](push=0.2), act("Grimes", face="strict", look=0)),
-    (6, "Thirty", KC["watch"](push=0.15), act("Grimes", pose="watch_out", blend=0.25, **WATCH_OUT)),
+    (6, 0, KC["teach_face_r"](push=0.3), act("K1", place="CL_Off"), act("Kid", loop=False), act("Grimes", pose="watch_tap", face="strict", look=0, loop=[["LeftElbow", 10, 0, 0, 2.6, 0]])),
+    (6, "Thirty", KC["watch"](push=0.15), act("K1", place="CL_Kid1"), act("Grimes", pose="watch_out", blend=0.22, loop=False, **WATCH_OUT)),
+    *tick(6, "Thirty", 0.45, "Watch30", "Watch29", WATCH_29),
     (6, "or", KC["paper"](push=0.35), prop("Zero", show=False)),
     (6, "zero.", prop("Zero", show=True), KC["paper"](push=0.2, shake=0.25)),
     # 7 "The whole class burst out laughing, so I pushed myself up, just a little, and heard the first stitch pop."
-    (7, 0, KC["class"](push=0.4), prop("Watch30", show=False), act("Grimes", place="CL_Off", hold=False), *klass(looks=TO_HERO),
+    (7, 0, KC["class"](push=0.4), prop("Watch29", show=False), act("Grimes", place="CL_Off", hold=False), *klass(looks=TO_HERO),
      act("Chase", pose="sit_laugh2", face="laugh", loop=LAUGH_B), act("Kid", pose="sit_desk", face="sad", loop=False)),
-    (7, "so", KC["side_l"](push=0.3), act("K1", place="CL_Off"), act("Kid", pose="stuck", blend=1.0, face="determined")),
+    (7, "so", KC["side_l"](push=0.3), act("K1", place="CL_Off"), act("Kid", pose="sit_push", blend=1.0, face="determined")),
     (7, "just", act("Kid", loop=TREMBLE, face="nervous")),
     (7, "and", KC["seam"](push=0.12), act("K1", place="CL_Kid1"), prop("SeamL", to=K(KD + 2.07, 6, 40), dur=0.8), prop("SeamR", to=K(KD - 2.07, 6, 40), dur=0.8)),
     (7, "pop.", prop("Stitch3", to=K(KD + 0.5, 4.6, 38.2), rot=[30, 40, 160], dur=0.6, arc=0.8),
      prop("SeamL", to=K(KD + 2.2, 6, 40), dur=0.12), prop("SeamR", to=K(KD - 2.2, 6, 40), dur=0.12)),
-    (7, ("pop.", 0.55), KC["hero_face"](push=0.1), act("Kid", face="shocked", loop=False)),
+    (7, ("pop.", 0.55), KC["hero_face"](push=0.1), act("Kid", face="shocked", loop=False, pose="sit_desk")),
     # 8 Chase: "Come on, Fancy Pants. Everybody stands!"
     (8, 0, KC["chase_l"](push=0.2), act("Chase", pose="sit_up_arms", face="laugh", loop=[["RightShoulder", 0, 0, 20, 1.9, 0], ["LeftShoulder", 0, 0, -20, 1.9, 0]])),
     (8, "Everybody", KC["class_r"](push=0.35)),
     # 9 "My heart was pounding, because if I stayed down, I'd fail the class, but if I stood up, half of Dad's suit would stay on that chair."
-    (9, 0, KC["hero_face"](push=0.4), act("Kid", pose="sit_desk", face="panic", loop=BREATHE, look=0), *klass("calm", laugh=False),
-     act("Chase", pose="sit_desk", face="smug", loop=False)),
-    (9, "because", KC["hero_r"](push=0.2), act("Kid", pose="sit_hands", face="sad", loop=False)),
+    (9, 0, KC["watch"](push=0.15), prop("Watch20", show=True), act("Grimes", place="CL_TeachHero", pose="watch_out", face="strict", look=0, loop=False, **WATCH_20),
+     act("Kid", pose="sit_desk", face="panic", loop=BREATHE, look=0), *klass("calm", laugh=False), act("Chase", pose="sit_desk", face="smug", loop=False)),
+    *tick(9, 0, 0.3, "Watch20", "Watch19", WATCH_19),
+    (9, ("was", 0.1), KC["hero_face"](push=0.8), prop("Watch19", show=False), act("Grimes", place="CL_Off", hold=False)),
+    (9, "because", KC["hero_r"](push=0.2), act("Kid", pose="sit_down_point", face="sad", loop=False)),
     (9, "I'd", KC["paper"](push=0.4)),
-    (9, "but", KC["side_r"](push=0.25), act("Zoe", place="CL_Off"), act("Kid", pose="stuck", blend=0.5, face="nervous", loop=TREMBLE)),
+    (9, "but", KC["side_r"](push=0.25), act("Zoe", place="CL_Off"), act("Kid", pose="sit_push", blend=0.5, face="nervous", loop=TREMBLE)),
     (9, "half", KC["torn"](push=0.5), act("Zoe", place="CL_Zoe")),
     # 10 "So I pointed at Chase and said he did it, but he just held up his empty hands and put on his angel face."
     (10, 0, KC["two_r"](push=0.25), act("Kid", pose="sit_desk", face="angry", loop=False), act("Chase", face="smug")),
     (10, "pointed", act("Kid", pose="sit_point_back", blend=0.25, look=36, reach={"Left": KR(-2.3, 3.15, 1.7, dur=0.25)}), act("Chase", face="shocked")),
-    (10, "but", KC["chase_l"](push=0.2), act("Kid", reach={"Left": False}, pose="sit_desk", look=0), act("Chase", pose="sit_palms", face="sheepish", loop=[["RightShoulder", 0, 0, 5, 1.4, 0], ["LeftShoulder", 0, 0, -5, 1.4, 0]])),
+    (10, "but", KC["chase_l"](push=0.2), act("Kid", reach={"Left": False}, pose="sit_desk", look=0), act("Chase", pose="sit_palms", face="sheepish", loop=[["RightShoulder", 0, 0, 5, 1.4, 0], ["LeftShoulder", 0, 0, -5, 1.4, 0], ["Neck", 0, 9, 0, 1.4, 0]])),
     (10, "and", KC["chase_face"](push=0.2), prop("Halo", show=True), act("Chase", pose="sit_desk", face="proud", loop=[["Neck", 0, 0, 8, 0.8, 0]]),
      act("Chase", hold="Halo", hand="Head", off=[0, 1.2, 0, -24, 0, 0])),
     # 11 Chase: "Me? I was just reading, sir."
-    (11, 0, KC["chase_r"](push=0.25), prop("Halo", show=False), prop("Book", show=True), act("Chase", hold=False, hand="Head"),
-     act("Chase", pose="sit_book", face="sheepish", loop=False, hold="Book", hand="Both", off=[0, 0.0, -0.2, -20, -8, 0]), act("Kid", pose="sit_desk", look=0)),
+    (11, 0, KC["chase_r"](push=0.25), prop("Halo", show=False), act("Chase", hold=False, hand="Head"), act("Chase", pose="sit_self", face="sheepish", loop=False)),
+    (11, "just", prop("Book", show=True), act("Chase", pose="sit_book", blend=0.2, hold="Book", hand="Both", off=[0, 0.2, -0.35, -20, -8, 0], reach={"Right": KR(0.8, 3.5, 4.1, dur=0.2), "Left": KR(-0.8, 3.5, 4.1, dur=0.2)}), act("Kid", pose="sit_desk", look=0)),
+    (11, "sir.", act("Chase", face="fakesmile", loop=[["Neck", 5, 0, 0, 2.2, 0]])),
     # 12 Mr. Grimes: "No proof, no excuses. Ten seconds."
-    (12, 0, KC["teach_near"](push=0.25), prop("Book", show=False), act("Chase", hold=False, hand="Both", pose="sit_desk"),
-     act("Grimes", place="CL_TeachFront", pose="folded", face="strict", look=0)),
-    (12, "Ten", KC["watch"](push=0.15), prop("Watch10", show=True), act("Grimes", pose="watch_out", blend=0.22, **WATCH_10)),
+    (12, 0, KC["teach_near_r"](push=0.25), act("K1", place="CL_Off"), prop("Book", show=False), act("Chase", hold=False, hand="Both", pose="sit_desk", loop=False, reach={"Right": False, "Left": False}),
+     act("Grimes", place="CL_TeachHero", pose="g_wag", face="strict", look=0, loop=[["RightElbow", 0, 0, 16, 2.6, 0], ["Neck", 0, 9, 0, 1.3, 0]])),
+    (12, "no", act("Grimes", pose="g_cut", blend=0.22, loop=False)),
+    (12, "Ten", KC["watch"](push=0.15), act("K1", place="CL_Kid1"), prop("Watch10", show=True), act("Grimes", pose="watch_out", blend=0.22, **WATCH_10)),
+    *tick(12, "Ten", 0.5, "Watch10", "Watch9", WATCH_9),
     # 13 "That's when it hit me. I couldn't prove it, but Chase didn't know that."
-    (13, 0, KC["hero_face"](push=0.3), prop("Watch10", show=False), act("Grimes", place="CL_Off", hold=False), act("Kid", pose="sit_desk", face="sad", look=0, loop=False)),
-    (13, "hit", act("Kid", face="excited")),
-    (13, "I", KC["hero"](push=0.2), act("Kid", face="calm")),
-    (13, "but", KC["chase_l"](push=0.2), act("Chase", pose="sit_back", face="proud", loop=[["Waist", 2.5, 0, 0, 0.9, 0]])),
-    (13, "know", KC["hero_face"](push=0.2), act("Kid", face="sly")),
+    (13, 0, KC["hero_face"](push=0.3), prop("Watch9", show=False), act("Grimes", place="CL_Off", hold=False), act("Kid", pose="sit_desk", face="sad", look=0, loop=False)),
+    (13, "hit", act("Kid", face="excited", look=8)),
+    (13, "I", KC["hero"](push=0.2), act("Kid", face="calm", look=0, pose="sit_open", blend=0.3, loop=[["Neck", 0, 11, 0, 1.3, 0]])),
+    (13, "but", KC["chase_l"](push=0.2), act("Chase", pose="sit_back", face="proud", loop=[["Waist", 2.5, 0, 0, 0.9, 0], ["Neck", 0, 7, 0, 0.7, 0]])),
+    (13, "know", KC["hero_face"](push=0.2), act("Kid", face="sly", pose="sit_desk", loop=False, look=-22)),
     # 14 Held: "That's fine, sir. This glue turns your fingers bright green after five minutes anyway."
-    (14, 0, KC["hero_r"](push=0.2), act("Kid", pose="sit_back", blend=0.4, face="calm")),
+    (14, 0, KC["hero_r"](push=0.2), act("Kid", pose="sit_back", blend=0.4, face="calm", look=0)),
+    (14, "sir.", act("Kid", pose="sit_open", blend=0.3)),
     (14, "This", KC["hero"](push=0.25), act("Kid", pose="sit_fingers", blend=0.3, face="sly", loop=[["RightWrist", 0, 0, 22, 1.8, 0], ["RightElbow", 7, 0, 0, 1.8, 0.2]])),
-    (14, "green", KC["chase_face"](push=0.3), act("Chase", pose="sit_desk", face="shocked", loop=False)),
+    (14, "bright", KC["chase_face"](push=0.45), act("Chase", pose="sit_desk", face="shocked", loop=False)),
+    (14, "five", KC["watch"](push=0.2), prop("Watch3", show=True), act("Grimes", place="CL_TeachHero", pose="watch_out", face="strict", look=0, loop=False, **WATCH_3)),
+    *tick(14, "five", 0.5, "Watch3", "Watch2", WATCH_2),
     # 15 "It doesn't. I made that up. But the whole class looked at me, and only one kid looked at his hands."
-    (15, 0, KC["hero_face"](push=0.2), act("Kid", pose="sit_desk", face="calm", loop=False)),
-    (15, "doesn't.", act("Kid", face="wink")),
-    (15, "But", KC["class"](push=0.35), *klass("confused", looks=TO_HERO, laugh=False), act("Kid", pose="sit_back", face="calm"),
-     act("Chase", pose="sit_hands", face="scared")),
-    (15, "and", KC["chase_l"](push=0.3), act("Chase", pose="sit_hands", face="scared",
-     loop=[["RightElbow", 14, 0, 0, 1.3, 0], ["LeftElbow", 14, 0, 0, 1.3, 0.5], ["Neck", 0, 14, 0, 1.3, 0.25]])),
+    (15, 0, KC["hero_face"](push=0.45), prop("Watch2", show=False), act("Grimes", place="CL_Off", hold=False), act("Kid", pose="sit_desk", face="calm", loop=False)),
+    (15, "doesn't.", act("Kid", face="wink", look=10)),
+    (15, "made", act("Kid", face="smug", look=-6)),
+    (15, "But", KC["class"](push=0.35), *klass("confused", looks=TO_HERO, laugh=False), act("Kid", pose="sit_back", face="calm", look=0),
+     act("Chase", pose="sit_desk", face="nervous", look=0)),
+    # die Kamera sucht die Reihe ab und findet den einen, der auf seine Haende schaut
+    (15, "and", KC["pan_chase"](pos2=(3.2, 5.7, -1.2), look2=(0.0, 3.4, 5.6), dur=0.85, push=0.0)),
+    (15, "looked", act("Chase", pose="sit_hands", blend=0.3, face="scared",
+     loop=[["RightElbow", 10, 0, 0, 1.3, 0], ["LeftElbow", 10, 0, 0, 1.3, 0.5], ["Neck", 0, 14, 0, 1.3, 0.25]])),
     # 16 Mr. Grimes: "Chase? What are you looking at?"
-    (16, 0, KC["teach_near"](push=0.35), act("Grimes", place="CL_TeachFront", pose="side_down", face="suspicious", look=-10)),
-    (16, "looking", act("Grimes", pose="lean_fwd")),
+    (16, 0, KC["teach_near"](push=0.35), act("Grimes", place="CL_TeachHero", pose="side_down", face="suspicious", look=0)),
+    (16, "What", act("Grimes", pose="g_point", blend=0.25)),
     # 17 "Chase went pale. He jumped up, stuffed the glue into his back pocket, and dropped back into his seat like nothing happened. ..."
     (17, 0, KC["chase_face"](push=0.3), act("Chase", pose="sit_desk", face="scared", pale=0.45, loop=False)),
-    (17, "He", KC["chase_side"](push=0.2), act("K3", place="CL_Off"), prop("Tube", show=True), act("Chase", walk="CL_ChaseUp", dur=0.3, arc=0.35, pose="hold_front", blend=0.2, face="panic", **TUBE_UP),
+    (17, "pale.", act("Chase", look=38)),
+    (17, "He", KC["chase_side"](push=0.2), prop("Cap", show=True), act("K3", place="CL_Off"), prop("Tube", show=True), act("Chase", look=0, walk="CL_ChaseUp", dur=0.3, arc=0.35, pose="hold_front", blend=0.2, face="panic", **TUBE_UP),
      act("Grimes", place="CL_Off"), *klass("confused", looks=TO_CHASE, laugh=False)),
-    (17, "stuffed", act("Chase", pose="pocket", blend=0.4)),
-    (17, "pocket,", prop("Tube", show=False), act("Chase", hold=False)),
-    (17, "dropped", act("Chase", walk="CL_Chase", dur=0.3, arc=0.3, pose="sit_desk", blend=0.25)),
+    (17, "stuffed", act("Chase", pose="pocket", blend=0.4, look=-30)),
+    (17, ("stuffed", 0.28), prop("Tube", show=False), act("Chase", hold=False)),
+    (17, "pocket,", act("Chase", look=30)),
+    (17, "dropped", act("Chase", walk="CL_Chase", dur=0.3, arc=0.3, pose="sit_desk", blend=0.25, look=0)),
     (17, "seat", act("Chase", face="whisper", **ON_CHASE), prop("GlueChase", show=True)),
-    (17, "like", KC["chase_l"](push=0.2), act("K3", place="CL_Kid3"), act("Chase", face="whisper", pose="sit_back", look=30, pale=0.15, loop=[["Neck", 0, 0, 7, 1.6, 0], ["Waist", 0, 0, 3, 1.6, 0.2]])),
-    (17, "But", KC["cap"](push=0.25), prop("Cap", show=True)),
+    (17, "like", KC["chase_glue"](push=0.25), act("Chase", face="whisper", pose="sit_desk", look=-38, pale=0.15, loop=[["Neck", 0, 0, 7, 1.6, 0], ["Waist", 0, 0, 3, 1.6, 0.2]])),
+    (17, "But", KC["cap"](push=0.35), act("K3", place="CL_Kid3")),
     # 18 Mr. Grimes: "Stand up, Chase."
-    (18, 0, KC["chase_two"](push=0.25), act("Grimes", place="CL_TeachChase", pose="folded", face="strict", look=24),
+    (18, 0, KC["chase_two"](push=0.25), act("Grimes", place="CL_TeachChase", pose="g_up", face="strict", look=24),
      act("Chase", pose="sit_desk", face="nervous", look=-34, loop=False)),
+    (18, "up,", act("Grimes", pose="g_up2", blend=0.22)),
+    (18, "Chase.", act("Grimes", pose="folded", blend=0.3), act("Chase", face="scared")),
     # 19 Chase: "I... I can't."
     (19, 0, KC["chase_side_r"](push=0.25), act("K1", place="CL_Off"), act("Chase", pose="sit_pull", blend=0.25, face="panic", look=0, loop=PULL, pale=0.3)),
+    (19, "can't.", act("Chase", pose="sit_push", blend=0.3, loop=TREMBLE)),
     # 20 Held: "But Chase, in this class, everybody stands."
     (20, 0, KC["hero_turn"](push=0.35), act("Chase", place="CL_Off"), act("Grimes", place="CL_Off"), act("Kid", place="CL_HeroTurn", pose="sit_back", face="smug", look=-14)),
-    (20, "everybody", act("Kid", pose="sit_palms", blend=0.35)),
+    (20, "in", act("Kid", pose="sit_down_point", blend=0.3)),
+    (20, "everybody", act("Kid", pose="sit_palms", blend=0.3, look=0)),
     # 21 "So he jumped up and ran for the door, but the chair came with him. It hung off his butt like a turtle shell, and all four legs got jammed in the door frame."
-    (21, 0, KC["jump_up"](push=0.1), act("Chase", place="CL_Chase"), act("Grimes", place="CL_TeachChase"), act("Kid", place="CL_Off", pose="sit_back", face="laugh", look=40), act("Chase", face="panic")),
-    (21, "jumped", act("Chase", walk="CL_Run0", dur=0.55, arc=1.0, back=True, pose="turtle", blend=0.35, loop=False)),
-    (21, "ran", act("K1", place="CL_Kid1"), KC["aisle"](pos2=(-2.4, 5.0, -12.7), look2=(-3.0, 2.8, -4.8), dur=2.15, lin=True),
+    (21, 0, KC["jump_up"](push=0.1), act("Chase", place="CL_Chase", pose="sit_push", face="panic", loop=False), act("Grimes", place="CL_TeachChase", pose="folded"), act("Kid", place="CL_Off", look=0, **OFF_HERO)),
+    (21, "jumped", act("Chase", walk="CL_Run0", dur=0.55, arc=1.5, back=True, pose="turtle", blend=0.5)),
+    (21, "ran", act("K1", place="CL_Kid1"), KC["aisle"](pos2=(-2.8, 5.0, -12.7), look2=(-3.4, 2.8, -4.6), dur=2.15, lin=True),
      act("Chase", place="CL_Run0", walk="CL_Run1", dur=2.15, run=True, keep=True, pose="turtle", face="panic"),
-     act("Grimes", place="CL_TeachChase", pose="folded", face="shocked", look=0), act("Kid", place="CL_Off"), *klass(looks=TO_HERO)),
-    (21, "It", act("Kid", place="CL_Hero", pose="sit_laugh", blend=0.01, look=0), KC["cross"](pos2=(-8.2, 4.4, -12.7), look2=(-8.4, 2.9, -5.2), dur=1.85, lin=True),
+     act("Grimes", place="CL_TeachChase", pose="folded", face="shocked", look=0), *klass(looks=TO_HERO)),
+    (21, "It", act("Kid", place="CL_Hero", pose="sit_laugh", look=0, loop=LAUGH, **ON_HERO), KC["cross"](pos2=(-8.2, 4.4, -12.7), look2=(-8.4, 2.9, -5.2), dur=1.85, lin=True),
      act("Chase", place="CL_RunA", walk="CL_RunB", dur=1.85, run=True, keep=True)),
-    (21, "and", KC["door"](push=0.1), act("Chase", place="CL_RunB", walk="CL_Jam0", dur=0.2, run=True, keep=True)),
-    (21, "legs", act("Chase", walk="CL_Jam", dur=0.46, arc=0.9, back=True, pose="hang", blend=0.3, face="shocked")),
-    (21, "jammed", KC["door"](push=0.15, shake=1.1), act("Chase", face="dizzy", loop=[["RightHip", 10, 0, 0, 3, 0], ["LeftHip", 10, 0, 0, 3, 0.5]])),
+    (21, "and", KC["door"](push=0.1), act("Chase", place="CL_RunB", walk="CL_Jam0", dur=0.25, run=True, keep=True)),
+    (21, "four", act("Chase", walk="CL_Jam1", dur=0.32, arc=0.5, back=True, pose="dive", blend=0.2, face="shocked")),
+    (21, ("four", 0.33), act("Chase", walk="CL_Jam", dur=0.24, back=True, pose="hang", blend=0.22)),
+    (21, "jammed", KC["door"](push=0.15, shake=1.1), act("Chase", face="dizzy", loop=[["RightHip", 8, 0, 0, 3, 0], ["LeftHip", 8, 0, 0, 3, 0.5]])),
     # 22 "He hung there kicking like a beetle, and the whole class was crying with laughter, and even Mr. Grimes had to hide behind his clipboard."
-    (22, 0, KC["door2"](push=0.25), act("Chase", face="panic", loop=KICK)),
+    (22, 0, KC["door_in"](push=0.3), act("Chase", face="panic", loop=KICK)),
     (22, "and", KC["class_r"](push=0.4), *klass(looks={}), act("Kid", pose="sit_laugh2", face="laugh", loop=LAUGH_B),
      act("Grimes", place="CL_Off")),
     (22, 15, KC["clip"](push=0.25), prop("Clipboard", show=True), act("Grimes", place="CL_TeachBoard", pose="folded", face="laugh", look=0, loop=SHAKE)),
-    (22, "hide", act("Grimes", pose="clip_face", blend=0.3, hold="Clipboard", hand="Both", off=[0, -0.3, -0.25, -8, 0, 0])),
+    (22, "hide", act("Grimes", pose="clip_face", blend=0.3, hold="Clipboard", hand="Both", off=[0, 0.12, -0.66, -8, 0, 0])),
     # 23 "Then Zoe got me loose with her nail polish remover, without one scratch on the suit, and I gave my whole presentation standing up."
     (23, 0, KC["kneel"](push=0.25), prop("Clipboard", show=False), act("Grimes", place="CL_Off", hold=False, hand="Both"),
-     act("Zoe", place="CL_ZoeKneel", pose="kneel", face="happy", look=-18, loop=[["RightShoulder", 9, 0, 7, 2.2, 0], ["Waist", 3, 0, 0, 2.2, 0.2]]),
-     act("Kid", pose="sit_down_point", face="happy", look=30, loop=False)),
-    (23, "nail", KC["zoe"](push=0.25), prop("Bottle", show=True), act("Zoe", place="CL_ZoeShow", pose="show_side", face="happy", loop=[["Neck", 0, 0, 5, 1.1, 0]], look=0,
-     hold="Bottle", up=True, off=[0.0, 0.62, -0.15, 0, 0, 0])),
+     act("Zoe", place="CL_ZoeKneel", pose="kneel", face="happy", look=34, loop=[["Waist", 4, 0, 0, 2.2, 0]], reach={"Right": KR(-1.45, 1.55, 0.35, jit=0.14, hz=2.4)}),
+     act("Kid", pose="sit_desk", face="happy", look=34, loop=False)),
+    (23, "nail", KC["zoe"](push=0.25), prop("Bottle", show=True), act("Kid", place="CL_Off", look=0, **OFF_HERO), act("Zoe", reach={"Right": False}, place="CL_ZoeShow", pose="show_side", face="happy", loop=[["Neck", 0, 0, 5, 1.1, 0], ["RightElbow", 0, 0, 7, 1.4, 0]], look=0,
+     hold="Bottle", up=True, off=[0.0, 0.95, -0.15, 0, 0, 0])),
     (23, "without", KC["stand"](push=0.2), act("Zoe", place="CL_Zoe", pose="sit_desk", hold=False, loop=False), prop("Bottle", show=False),
      act("Kid", place="CL_HeroStand", walk="CL_HeroStand2", dur=1.0, blend=0.01, pose="arms_show", face="happy", look=0, **OFF_HERO)),
     (23, "and", KC["board"](push=0.4), prop("Show", show=True), act("Kid", place="CL_HeroBoard", pose="present_r", face="happy", blend=0.3,
      loop=[["LeftElbow", 14, 0, 0, 1.5, 0], ["RightShoulder", 0, 0, 5, 1.1, 0]])),
+    (23, "standing", act("Kid", pose="g_open", blend=0.3)),
     # 24 "On my way out I had to squeeze past Chase, so I patted him on the chair."
     (24, 0, KC["pat"](push=0.25), prop("Show", show=False), act("Kid", place="CL_Pat0", walk="CL_Pat", dur=1.7, pose="side_down", face="smug", loop=False),
-     act("Chase", face="cry", loop=[["RightHip", 9, 0, 0, 1.4, 0], ["LeftHip", 9, 0, 0, 1.4, 0.5]])),
+     act("Chase", face="cry", loop=[["RightHip", 7, 0, 0, 1.4, 0], ["LeftHip", 7, 0, 0, 1.4, 0.5]])),
     (24, "so", act("Kid", pose="pat", blend=0.3, look=-24, reach={"Right": KR(-10.95, 4.45, -7.25, dur=0.3)})),
     (24, "patted", act("Kid", reach={"Right": KR(-10.95, 4.3, -7.25, dur=0.05, jit=0.32, hz=3.0)})),
     # 25 Held: "Nice pants, Fancy Pants."
     (25, 0, KC["pat_talk"](push=0.25), act("Kid", reach={"Right": False}, place="CL_PatTalk", pose="point_side", blend=0.35, face="smug", look=0, loop=False)),
-    # 26 "And Dad? He wore that suit the next day, and he got the job."
-    (26, 0, KC["home"](push=0.35), act("DadS", place="CL_DadDoor", pose="side_down", face="happy", look=0), act("Kid", place="CL_DadKid", pose="side_down", face="happy", look=-20)),
-    (26, "got", act("DadS", walk="CL_DadDoor", dur=0.5, arc=0.9, pose="hold_letter", blend=0.2, face="excited", hold="Hired", hand="Both", off=[0, -0.05, -0.5, 0, 0, 0]),
-     prop("Hired", show=True), act("Kid", pose="cheer", blend=0.25, face="excited", loop=[["bob", 0.35, 0, 0, 2.2, 0]])),
+    (25, "Fancy", act("Kid", pose="g_open", blend=0.3, look=16)),
+    # 26 "And Dad? He wore that suit the next day, and he got the job."   (nur Papa im Anzug: es gibt nur einen)
+    (26, 0, KC["home"](push=0.35), prop("Calendar", show=False), act("DadS", place="CL_DadDoor", pose="side_down", face="happy", look=0), act("Son", place="CL_DadKid", pose="side_down", face="happy", look=-24)),
+    (26, "He", act("DadS", pose="suit_show", blend=0.4, loop=[["Neck", -10, 0, 0, 0.6, 0]])),
+    (26, "suit", act("Son", look=-40)),
+    (26, "got", act("DadS", walk="CL_DadDoor", dur=0.5, arc=0.9, pose="hold_letter", blend=0.2, face="excited", loop=False, hold="Hired", hand="Both", off=[0, 0.05, -0.62, 0, 0, 0]),
+     prop("Hired", show=True), act("Son", pose="cheer", blend=0.25, face="excited", loop=[["bob", 0.35, 0, 0, 2.2, 0]])),
 ]
 
 
@@ -1480,6 +1537,7 @@ GLUED = {
         *[{"name": "K%d" % i, "template": "Kid" + "ABCDEF"[i - 1], "place": "CL_Kid%d" % i, "face": "calm"} for i in range(1, 7)],
         {"name": "Dad", "template": "DadHome", "place": "CL_Dad", "face": "sad"},
         {"name": "DadS", "template": "DadSuit", "place": "CL_Off", "face": "happy"},
+        {"name": "Son", "template": "MeCasual", "place": "CL_Off", "face": "happy"},      # der Held am naechsten Tag, ohne den Anzug
     ],
     "start": [light("class")],
     "beats": _words_to_beats("glued-chair", CLASS_WORDS),

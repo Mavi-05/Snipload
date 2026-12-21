@@ -283,3 +283,26 @@ je Satz? Je ~2 s eine Einstellung, und jede zeigt das gerade Gesagte? Erstes Bil
 - **Untertitel (User 21.12.):** Rand und Schatten satt schwarz wie bei Gneef (STYLE in storycut.py).
 - **Eigene Stimmen des Users:** "Lady" fuer ein paar Frauen, "Bully" fuer freche Jungs - in `cast` als `own:Lady` / `own:Bully` nach
   vorn stellen. Weitere kommen. Hauptfigur bleibt immer "Martin 2.0".
+
+### Rueckmeldung zu glued-chair, Fassung 1 (User 21.12.2026, 23:10 und 23:26) - gilt ab jetzt immer
+"besser, auf jeden Fall gut", aber: mehr wie His Story (in Roblox), mehr Feinschliff, und man ist noch nicht "richtig drinne" - man will
+nicht unbedingt wissen, was als Naechstes passiert.
+- **Hook = offene Fragen, nicht nur Handlung.** Vor "Make the voice" je Zeile aufschreiben: Welche Frage ist gerade offen? Nach jeder
+  Antwort muss sofort die naechste offen sein; nie laenger als ~8 s ohne offene Frage. Was auf dem Spiel steht, muss vor Sekunde 10
+  gesagt UND gezeigt sein (hier erst bei 17 s: zu spaet). Wer es war, nicht sofort verraten: erst Hand/Rueckseite zeigen.
+- **Erstes Bild = das Seltsame selbst, in Bewegung** (Held huepft mit dem Stuhl am Hintern), nicht die ruhige Totale vorher.
+- **Eine Bedrohung laeuft sichtbar mit** und kommt immer wieder kurz ins Bild (Stoppuhr 30 -> 20 -> 10 -> 3 -> 2, die Naht, der Akku ...).
+  Die Musik steigt mit (Halbton hoeher, schneller) und setzt kurz vor jeder Entscheidung fast aus ("stop" in audio_school.py).
+- **Der Zuschauer weiss mehr als der Gegner** (Leim quillt unter Chase hervor, waehrend er pfeift; danach erst die Kappe).
+- **Aufloesungen suchen statt zeigen:** Schwenk ueber die Klasse, der beim Schuldigen landet, statt Schnitt auf ihn.
+- **Nach dem Hoehepunkt hoechstens ~15 s** bis zum letzten Satz (hier 29 s: zu lang, naechstes Mal kuerzer schreiben).
+- **Logik je Einstellung pruefen: wer traegt/hat was?** Es gibt nur EINEN Anzug -> am Ende traegt ihn nur Papa, der Held seine eigenen
+  Sachen (Vorlage `MeCasual`). Gegenstaende, Kleidung, Uhrzeiten, wer sitzt wo - einmal ganz durchgehen, bevor aufgenommen wird.
+- **Nichts geht durch Waende, Tische, andere Figuren:** vor jeder Aufnahme `require(RS.ClipCheck)(0, dauer, 0.4, 0.2)` im Client
+  (roblox/clipcheck.luau). Gaenge mindestens 3,8 breit. Ein Stuhl passt nicht durch die Tuer -> er verkeilt sich davor.
+- **Wie His Story spielt:** Figuren schauen einander an, nicht in die Kamera; Zweier-Einstellungen; beim Reden alle 1-2 s eine neue
+  Geste (zeigen, Haende auf, abwinken) und klare Gesichter; Haende fassen Dinge wirklich an; Kamera immer leicht in Bewegung (`drift`).
+- **Hand nie vor dem Gesicht:** die redende Hand auf die kameraferne Seite, sonst Kamera auf die andere Seite stellen.
+- **Bewegungen am Requisit:** Schrift auf Schildern erscheint erst ein Bild nach dem Einblenden - neues Teil 0,12 s vorher hinter dem
+  alten halten (`tick()` in timeline.py). Hemdaermel/Haende: `look()`-Kopien in der Kit, sonst faerbt Roblox ganze Arme ein.
+- `Kit.play` bricht aeltere Laeufe selbst ab (`Kit.gen`); vorher haben schnelle Standbilder die Kamera wegfahren lassen.

@@ -632,6 +632,10 @@ AVATARS.KidF = flat({head = 11180212350, skin = {206, 154, 112}, torso = {246, 1
 -- Papa: zu Hause im T-Shirt, am Ende im weissen Anzug der Hauptfigur
 AVATARS.DadHome = flat({head = 11180212350, skin = {211, 167, 131}, torso = {150, 176, 200}, sleeves = {150, 176, 200}, short = true, scale = 1.16,
 	legs = {92, 84, 78}, shoes = {70, 60, 56}, rigid = {FaceAccessory = "4995497755"}, layered = {{"Hair", HAIR_M}}})
+-- die Hauptfigur ohne den Anzug (glued-chair: es gibt nur EINEN Anzug, am Ende traegt ihn Papa)
+AVATARS.MeCasual = flat({head = 10725826963, skin = {211, 167, 131}, torso = {70, 74, 86}, sleeves = {70, 74, 86}, short = true,
+	scales = {h = 0.98, w = 0.86, d = 0.93, head = 1, bt = 0.4, pr = 0.42}, legs = {58, 92, 150}, shoes = {240, 240, 240},
+	rigid = {FaceAccessory = "14976500219"}, layered = {{"Hair", 91257853194406}}})
 AVATARS.DadSuit = {head = 11180212350, skin = {211, 167, 131}, scale = 1.16, scales = {h = 0.98, w = 0.86, d = 0.93, head = 1, bt = 0.4, pr = 0.42},
 	shirt = 855779323, pants = 855785499, rigid = {FaceAccessory = "4995497755"}, layered = {{"Jacket", 12730748589}, {"Hair", HAIR_M}}}
 
@@ -643,7 +647,28 @@ local function flatParts(model, a)
 		local bc = model:FindFirstChildOfClass("BodyColors")
 		if bc then bc:Destroy() end
 	end
-	if a.shoes then col({"LeftFoot", "RightFoot"}, a.shoes) end
+	-- Roblox faerbt bei Figuren mit Humanoid den ganzen Arm wie den Oberarm und den Fuss wie das Bein (alle hatten Klotz-Arme ohne
+	-- Haende, 21.12.2026). Darum: Unterarm, Hand und Schuh als eigene, anders benannte Kopie, das Original unsichtbar.
+	local function look(n, c)
+		local p = P(n)
+		if not p then return end
+		local q = p:Clone()
+		q:ClearAllChildren()
+		q.Name = "Look_" .. n
+		q.Size = p.Size * 1.004
+		q.TextureID = ""
+		q.Material = Enum.Material.SmoothPlastic
+		q.Color = rgb(c[1], c[2], c[3])
+		q.CFrame = p.CFrame
+		q.Parent = model
+		weldTo(q, p)
+		p.Transparency = 1
+	end
+	for _, sd in ipairs({"Left", "Right"}) do
+		if a.short then look(sd .. "LowerArm", a.skin) end
+		if a.sleeves then look(sd .. "Hand", a.skin) end
+		if a.shoes then look(sd .. "Foot", a.shoes) end
+	end
 	local ut = P("UpperTorso")
 	local function add(name, size, off, c)
 		local b = block(model, name, size, ut.CFrame * off, rgb(c[1], c[2], c[3]))
@@ -916,20 +941,20 @@ local function onSit(t) for _, j in ipairs({"RightHip", "LeftHip"}) do t[j] = t[
 POSES.stuck = onSit({Root = V(-24), RightKnee = V(-64), LeftKnee = V(-64), _sit = 0.7, Neck = V(16),
 	RightShoulder = V(46, 0, 10), RightElbow = V(8), LeftShoulder = V(46, 0, -10), LeftElbow = V(8)})
 POSES.sit_back = onSit({Waist = V(10), Neck = V(-4), RightShoulder = V(4, 0, 22), RightElbow = V(18), LeftShoulder = V(4, 0, -22), LeftElbow = V(18)})
-POSES.sit_down_point = onSit({RightShoulder = V(18, 0, 28), RightElbow = V(4), LeftShoulder = V(18, -10, 0), LeftElbow = V(35), Neck = V(-10)})
-POSES.sit_point_back = onSit({Waist = V(0, 38, 0), LeftShoulder = V(-62, 0, -38), LeftElbow = V(4), RightShoulder = V(18, 10, 0), RightElbow = V(35)})
-POSES.sit_lean = onSit({Waist = V(-16), Neck = V(12), RightShoulder = V(26, 12, 0), RightElbow = V(42), LeftShoulder = V(26, -12, 0), LeftElbow = V(42)})
-POSES.sit_bite = onSit({RightShoulder = V(30, 40, 0), RightElbow = V(80), LeftShoulder = V(32, -8, 0), LeftElbow = V(44), Waist = V(-8), Neck = V(-4)})
-POSES.sit_laugh = onSit({Waist = V(8), Neck = V(12), RightShoulder = V(6, 40, 0), RightElbow = V(66), LeftShoulder = V(6, -40, 0), LeftElbow = V(66)})
-POSES.sit_laugh2 = onSit({Waist = V(-14), Neck = V(6), RightShoulder = V(34, 6, 4), RightElbow = V(34), LeftShoulder = V(6, -40, 0), LeftElbow = V(66)})
+POSES.sit_down_point = onSit({RightShoulder = V(14, 0, 30), RightElbow = V(4), LeftShoulder = V(38, -6, 0), LeftElbow = V(52), Neck = V(-10)})
+POSES.sit_point_back = onSit({Waist = V(0, 30, 0), LeftShoulder = V(-62, 0, -38), LeftElbow = V(4), RightShoulder = V(40, -20, 0), RightElbow = V(54)})
+POSES.sit_lean = onSit({Waist = V(-10), Neck = V(8), RightShoulder = V(48, 8, 0), RightElbow = V(54), LeftShoulder = V(48, -8, 0), LeftElbow = V(54)})
+POSES.sit_bite = onSit({RightShoulder = V(30, 40, 0), RightElbow = V(80), LeftShoulder = V(38, -6, 0), LeftElbow = V(52), Waist = V(-2), Neck = V(-4)})
+POSES.sit_laugh = onSit({Waist = V(8), Neck = V(12), RightShoulder = V(14, 44, 0), RightElbow = V(82), LeftShoulder = V(14, -44, 0), LeftElbow = V(82)})
+POSES.sit_laugh2 = onSit({Waist = V(-8), Neck = V(8), RightShoulder = V(48, 4, 4), RightElbow = V(50), LeftShoulder = V(14, -44, 0), LeftElbow = V(90)})
 POSES.sit_palms = onSit({RightShoulder = V(6, 0, 56), RightElbow = V(88), LeftShoulder = V(6, 0, -56), LeftElbow = V(88)})
 POSES.sit_up_arms = onSit({RightShoulder = V(20, 0, 78), RightElbow = V(52), LeftShoulder = V(20, 0, -78), LeftElbow = V(52), Waist = V(4)})
 POSES.sit_book = onSit({RightShoulder = V(26, 18, 0), RightElbow = V(58), LeftShoulder = V(26, -18, 0), LeftElbow = V(58), Neck = V(-4)})
-POSES.sit_hands = onSit({RightShoulder = V(8, 14, 0), RightElbow = V(70), LeftShoulder = V(8, -14, 0), LeftElbow = V(70), Neck = V(-24), Waist = V(-6)})
+POSES.sit_hands = onSit({RightShoulder = V(20, 14, 0), RightElbow = V(88), LeftShoulder = V(20, -14, 0), LeftElbow = V(88), Neck = V(-24), Waist = V(-2)})
 POSES.sit_cool = onSit({Waist = V(9), RightShoulder = V(-18, 0, 96), RightElbow = V(128), LeftShoulder = V(-18, 0, -96), LeftElbow = V(128)})
 POSES.sit_pull = onSit({Root = V(-16), _sit = 0.82, RightKnee = V(-74), LeftKnee = V(-74), Neck = V(14), RightShoulder = V(-6, 0, 16), RightElbow = V(6), LeftShoulder = V(-6, 0, -16), LeftElbow = V(6)})
 POSES.pocket = {RightShoulder = V(-34, 0, 14), RightElbow = V(34), LeftShoulder = V(4, 0, -10), LeftElbow = V(12), Neck = V(0, 0, 0)}
-POSES.turtle = {Root = V(-74), RightHip = V(74), LeftHip = V(74), Neck = V(58), RightShoulder = V(66, 0, 26), RightElbow = V(24), LeftShoulder = V(66, 0, -26), LeftElbow = V(24)}
+POSES.turtle = {Root = V(-74), RightHip = V(74), LeftHip = V(74), Neck = V(58), RightShoulder = V(70, 0, 4), RightElbow = V(20), LeftShoulder = V(70, 0, -4), LeftElbow = V(20)}
 POSES.hang = {Root = V(-70), RightHip = V(50), LeftHip = V(50), RightKnee = V(-24), LeftKnee = V(-24), Neck = V(56),
 	RightShoulder = V(96, 0, 34), RightElbow = V(18), LeftShoulder = V(96, 0, -34), LeftElbow = V(18)}
 POSES.watch = {RightShoulder = V(0, 22, 0), RightElbow = V(70), LeftShoulder = V(-6, 0, -6), LeftElbow = V(22), Neck = V(-22)}
@@ -944,9 +969,9 @@ POSES.kneel = {RightHip = V(88), RightKnee = V(-90), LeftHip = V(4), LeftKnee = 
 POSES.pat = {RightShoulder = V(76, 0, 16), RightElbow = V(10), LeftShoulder = V(2, 0, -9), LeftElbow = V(12)}
 POSES.phone = {RightShoulder = V(22, 22, 0), RightElbow = V(78), LeftShoulder = V(2, 0, -9), LeftElbow = V(10), Neck = V(-20)}
 POSES.point_fwd = {RightShoulder = V(84, 0, 4), RightElbow = V(4), LeftShoulder = V(8, 0, -30), LeftElbow = V(70), Waist = V(6)}
-POSES.sit_desk = onSit({RightShoulder = V(32, 8, 0), RightElbow = V(44), LeftShoulder = V(32, -8, 0), LeftElbow = V(44), Waist = V(2)})
-POSES.sit_slap = onSit({Waist = V(-8), Neck = V(8), RightShoulder = V(44, 0, 8), RightElbow = V(48), LeftShoulder = V(32, -8, 0), LeftElbow = V(44)})
-POSES.sit_fingers = onSit({RightShoulder = V(8, 0, 40), RightElbow = V(118), LeftShoulder = V(40, 0, -8), LeftElbow = V(50), Waist = V(4)})
+POSES.sit_desk = onSit({RightShoulder = V(38, 6, 0), RightElbow = V(52), LeftShoulder = V(38, -6, 0), LeftElbow = V(52), Waist = V(2)})
+POSES.sit_slap = onSit({Waist = V(-4), Neck = V(8), RightShoulder = V(52, 0, 6), RightElbow = V(56), LeftShoulder = V(38, -6, 0), LeftElbow = V(52)})
+POSES.sit_fingers = onSit({RightShoulder = V(8, 0, 40), RightElbow = V(118), LeftShoulder = V(38, -6, 0), LeftElbow = V(52), Waist = V(4)})
 POSES.rule_point = {RightShoulder = V(26, 18, 0), RightElbow = V(78), LeftShoulder = V(0, 0, -146), LeftElbow = V(4), Neck = V(4)}
 POSES.present_r = {RightShoulder = V(10, 0, 98), RightElbow = V(6), LeftShoulder = V(16, -20, 0), LeftElbow = V(62)}
 POSES.show_side = {RightShoulder = V(18, 0, 34), RightElbow = V(104), LeftShoulder = V(2, 0, -9), LeftElbow = V(10)}
@@ -954,8 +979,23 @@ POSES.cheer = {RightShoulder = V(10, 0, 152), RightElbow = V(16), LeftShoulder =
 POSES.arms_show = {RightShoulder = V(10, 0, 42), RightElbow = V(22), LeftShoulder = V(10, 0, -42), LeftElbow = V(22), Neck = V(-6)}
 POSES.point_left = {LeftShoulder = V(14, 0, -86), LeftElbow = V(4), RightShoulder = V(6, 50, 0), RightElbow = V(68), Waist = V(4)}
 POSES.point_side = {LeftShoulder = V(12, 0, -84), LeftElbow = V(4), RightShoulder = V(2, 0, 9), RightElbow = V(12), Neck = V(3)}
+POSES.suit_show = {RightShoulder = V(12, 0, 14), RightElbow = V(34), LeftShoulder = V(12, 0, -14), LeftElbow = V(34), Neck = V(-6)}
 POSES.hold_letter = {RightShoulder = V(30, 10, 0), RightElbow = V(56), LeftShoulder = V(30, -10, 0), LeftElbow = V(56), Neck = V(3)}
 POSES.hold_front = {RightShoulder = V(24, 6, 0), RightElbow = V(52), LeftShoulder = V(24, 0, -14), LeftElbow = V(30)}
+-- Gesten zum Reden (His Story: alle 1-2 s eine neue Geste, nie eine Pose halten). g_ = im Stehen, sit_ = am Pult
+POSES.sit_point = onSit({RightShoulder = V(76, -4, 0), RightElbow = V(6), LeftShoulder = V(38, -6, 0), LeftElbow = V(52), Waist = V(-4), Neck = V(4)})
+POSES.sit_self = onSit({RightShoulder = V(2, 48, 0), RightElbow = V(88), LeftShoulder = V(38, -6, 0), LeftElbow = V(52), Neck = V(4, 0, 6)})
+POSES.sit_open = onSit({RightShoulder = V(26, 0, 30), RightElbow = V(74), LeftShoulder = V(26, 0, -30), LeftElbow = V(74), Waist = V(3)})
+POSES.sit_thumb = onSit({RightShoulder = V(-6, 0, 58), RightElbow = V(124), LeftShoulder = V(4, 0, -14), LeftElbow = V(20), Waist = V(4), Neck = V(4, 0, -6)})
+POSES.sit_push = onSit({Root = V(-24), RightKnee = V(-64), LeftKnee = V(-64), _sit = 0.7, Neck = V(16), RightShoulder = V(62, 0, 8), RightElbow = V(40), LeftShoulder = V(62, 0, -8), LeftElbow = V(40)})
+POSES.g_open = {RightShoulder = V(14, 0, 26), RightElbow = V(70), LeftShoulder = V(14, 0, -26), LeftElbow = V(70)}
+POSES.g_point = {RightShoulder = V(80, -4, 0), RightElbow = V(6), LeftShoulder = V(4, 0, -12), LeftElbow = V(24), Waist = V(-6), Neck = V(4)}
+POSES.g_wag = {RightShoulder = V(30, -6, 10), RightElbow = V(100), LeftShoulder = V(2, 0, -26), LeftElbow = V(66)}
+POSES.g_up = {RightShoulder = V(38, 0, 16), RightElbow = V(84), LeftShoulder = V(2, 0, -9), LeftElbow = V(10), Neck = V(4)}
+POSES.g_up2 = {RightShoulder = V(66, 0, 22), RightElbow = V(92), LeftShoulder = V(2, 0, -9), LeftElbow = V(10), Neck = V(8)}
+POSES.g_cut = {RightShoulder = V(16, 0, 44), RightElbow = V(34), LeftShoulder = V(16, 0, -44), LeftElbow = V(34), Neck = V(4)}
+POSES.watch_tap = {RightShoulder = V(0, 22, 0), RightElbow = V(70), LeftShoulder = V(10, -52, 0), LeftElbow = V(96), Neck = V(-6)}
+POSES.dive = {Root = V(-78), RightHip = V(30), LeftHip = V(30), RightKnee = V(-20), LeftKnee = V(-20), Neck = V(56), RightShoulder = V(150, 0, -6), RightElbow = V(6), LeftShoulder = V(150, 0, 6), LeftElbow = V(6)}
 POSES.thumbs = {RightShoulder = V(34, 0, 26), RightElbow = V(70), LeftShoulder = V(8, 0, -30), LeftElbow = V(92)}
 Kit.POSES = POSES
 
@@ -1950,6 +1990,11 @@ local function update(t, dt)
 			cf = CFrame.lookAt(p, l)
 			sh.focus = l                      -- Schaerfe faehrt mit (sonst wird die laufende Figur unscharf)
 		end
+		if sp.drift then
+			-- wie von Hand gefuehrt: langsam seitlich um den Blickpunkt (His Story), das Motiv bleibt in der Mitte
+			local tgt = cf.Position + cf.LookVector * (sp.focusd or 9)
+			cf = CFrame.lookAt(cf.Position + cf.RightVector * (sp.drift * (age - 0.8)), tgt)
+		end
 		cf = cf * CFrame.new(0, 0, -sh.push * math.min(age, 4))
 		-- Ruck-Zoom: startet weiter weg (snap > 0) oder naeher (snap < 0) und schnappt in 0,22 s auf die Einstellung
 		if sp.snap and age < 0.22 then
@@ -1957,7 +2002,7 @@ local function update(t, dt)
 			cf = cf * CFrame.new(0, 0, sp.snap * 3 * k * k)
 		end
 		-- Schraeglage und Handkamera (leichtes Schwanken, immer an)
-		local hand = sp.hand or (Kit.clean and 0.1 or 0.35)
+		local hand = sp.hand or (Kit.clean and 0.2 or 0.35)
 		cf = cf * CFrame.Angles(rad(hand * 0.5 * math.sin(t * 2.3)), rad(hand * 0.6 * math.sin(t * 1.7 + 2)), rad((sp.roll or 0) + hand * 0.4 * math.sin(t * 1.3 + 1)))
 		-- Reissschwenk: die ersten 0,16 s vom letzten Bild herueberziehen
 		if sp.whip and sh.from and age < 0.16 then
@@ -2054,6 +2099,9 @@ end
 function Kit.play(json, startAt, freeze)
 	-- freeze = true: Standbild bei startAt (zum Pruefen einzelner Einstellungen), laeuft bis zum naechsten play()
 	if Kit.conn then Kit.conn:Disconnect() Kit.conn = nil end
+	-- schnell hintereinander gestartete Laeufe (Pruefung) duerfen nicht weiterlaufen: jeder Lauf hat eine Nummer
+	Kit.gen = (Kit.gen or 0) + 1
+	local gen = Kit.gen
 	local data = HttpService:JSONDecode(json)
 	Kit.clean = data.clean == true        -- saubere Bewegungen (seit glued-chair); aeltere Stories bleiben, wie sie sind
 	-- Posen und Marken duerfen auch in der Zeitleiste stehen (zum Feilen ohne Neustart): poses = {name = {Gelenk = {x, y, z}}},
@@ -2137,6 +2185,7 @@ function Kit.play(json, startAt, freeze)
 	-- Blitz zum Ausrichten, dann los
 	gui.Flash.Visible = true
 	task.wait(0.25)
+	if gen ~= Kit.gen then return end
 	gui.Flash.Visible = false
 	local t0 = os.clock() - startAt
 	local dur = data.dur or 60
@@ -2144,6 +2193,7 @@ function Kit.play(json, startAt, freeze)
 	Kit.playing = true
 	local conn
 	conn = RunService.RenderStepped:Connect(function(dt)
+		if gen ~= Kit.gen then conn:Disconnect() return end
 		local t = freeze and startAt or (os.clock() - t0)
 		local ok, err = pcall(function()
 			while i <= #cues and cues[i].t <= t do

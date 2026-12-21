@@ -210,7 +210,7 @@ end
 rule(at(4.6, 8.85, Z0 + 0.1), 4.0, 2.9)          -- haengt ueber dem Kopf des Lehrers (Marke CL_TeachBoard)
 
 -- Lehrerpult
-local TD = at(9.1, 0, -9.6)
+local TD = at(9.4, 0, -9.7)
 part(room, "TDeskTop", Vector3.new(5.4, 0.25, 2.6), TD * CFrame.new(0, 3.1, 0), rgb(150, 94, 56), M.Wood)
 for _, sx in ipairs({-1, 1}) do part(room, "TDeskSide", Vector3.new(1.3, 3, 2.3), TD * CFrame.new(sx * 1.95, 1.5, 0), rgb(168, 108, 64), M.Wood) end
 part(room, "TDeskFront", Vector3.new(5.2, 2.2, 0.16), TD * CFrame.new(0, 1.9, 1.1), rgb(168, 108, 64), M.Wood)
@@ -293,14 +293,15 @@ local function desk(x, z, book)
 		for _, sz in ipairs({-1, 1}) do part(room, "DeskLeg", Vector3.new(0.14, TT - 0.2, 0.14), cf * CFrame.new(sx * 1.35, (TT - 0.2) / 2, sz * 0.7), METAL) end
 	end
 	if book then
-		part(room, "DeskBook", Vector3.new(0.8, 0.14, 1.0), cf * CFrame.new(-0.95, TT + 0.07, -0.2) * CFrame.Angles(0, math.rad(8), 0), PC[book])
-		part(room, "Pencil", Vector3.new(0.07, 0.07, 0.8), cf * CFrame.new(1.05, TT + 0.04, -0.1) * CFrame.Angles(0, math.rad(-24), 0), rgb(255, 196, 60))
+		part(room, "DeskBook", Vector3.new(0.8, 0.14, 1.0), cf * CFrame.new(-0.15, TT + 0.07, -0.32) * CFrame.Angles(0, math.rad(8), 0), PC[book])
+		part(room, "Pencil", Vector3.new(0.07, 0.07, 0.8), cf * CFrame.new(0.5, TT + 0.04, -0.4) * CFrame.Angles(0, math.rad(-24), 0), rgb(255, 196, 60))
 	end
 end
 local ROWS = {0, 5.6, 11.2}
+local COL = 6.8          -- Gaenge 3,8 breit: eine Figur mit Armen (3,4) kommt durch, ohne in Tische zu greifen
 local n = 0
 for r, z in ipairs(ROWS) do
-	for _, x in ipairs({-6, 0, 6}) do
+	for _, x in ipairs({-COL, 0, COL}) do
 		n += 1
 		desk(x, z, x ~= 0 and r > 1 and (n % 6 + 1))
 		if not (x == 0 and r < 3) then chairAt(room, at(x, 0, z + 0.05)) end
@@ -350,16 +351,25 @@ cyl(cap, "CapTip", 0.14, 0.14, CP * CFrame.new(0, 0.42, 0), rgb(222, 40, 40))
 for k = 0, 7 do part(cap, "Rib", Vector3.new(0.03, 0.3, 0.05), CP * CFrame.Angles(0, math.rad(k * 45), 0) * CFrame.new(0, 0.18, 0.13), rgb(180, 26, 30)) end
 ball(cap, "Dribble", Vector3.new(0.34, 0.05, 0.26), CP * CFrame.new(0.26, 0.02, 0.1), rgb(255, 246, 190), nil, {Transparency = 0.1, Reflectance = 0.12})
 cap.WorldPivot = CP
+-- Leimstrahl aus der Tube auf den (noch leeren) Stuhl des Helden: Rueckblende "somebody had superglued me"
+local sq = prop("Squirt", true)
+local SQ = at(-0.15, SEAT, -0.1)
+cyl(sq, "Jet", 0.96, 0.09, SQ * CFrame.new(0, 0.52, 0), rgb(255, 246, 190), nil, {Transparency = 0.08, CastShadow = false})
+ball(sq, "Blob", Vector3.new(0.9, 0.16, 0.7), SQ * CFrame.new(0, 0.07, 0), rgb(255, 246, 190), nil, {Transparency = 0.08, Reflectance = 0.12})
+ball(sq, "Blob2", Vector3.new(0.5, 0.12, 0.4), SQ * CFrame.new(0.42, 0.05, 0.28), rgb(255, 246, 190), nil, {Transparency = 0.08, Reflectance = 0.12})
+sq.WorldPivot = SQ
 -- Stoppuhren (30 und 10 Sekunden): Zifferblatt schaut nach -Z
-for _, s in ipairs({"30", "10"}) do
+for _, s in ipairs({"30", "29", "20", "19", "10", "9", "3", "2"}) do
 	local w = prop("Watch" .. s, true)
 	local R = CFrame.Angles(math.rad(90), 0, 0)
 	cyl(w, "Case", 0.24, 1.15, OFF * R, rgb(190, 196, 206), nil, {Reflectance = 0.15})
 	cyl(w, "Rim", 0.27, 1.0, OFF * R, rgb(44, 46, 54))
+	cyl(w, "Back", 0.02, 1.02, OFF * CFrame.new(0, 0, 0.14) * R, rgb(176, 182, 192), nil, {Reflectance = 0.1})      -- Rueckseite: Metall statt schwarz
+	cyl(w, "Back2", 0.02, 0.7, OFF * CFrame.new(0, 0, 0.15) * R, rgb(150, 156, 166))
 	local fc = part(w, "FaceP", Vector3.new(0.92, 0.92, 0.02), OFF * CFrame.new(0, 0, -0.145), rgb(255, 255, 255), nil, {Transparency = 1})
 	fc:SetAttribute("BaseT", 1)
 	cyl(w, "Dial", 0.02, 0.9, OFF * CFrame.new(0, 0, -0.14) * R, rgb(255, 255, 252))
-	txt(fc, Enum.NormalId.Front, s, s == "10" and rgb(222, 34, 34) or rgb(30, 32, 40))
+	txt(fc, Enum.NormalId.Front, s, tonumber(s) <= 10 and rgb(222, 34, 34) or rgb(30, 32, 40))
 	cyl(w, "Knob", 0.22, 0.2, OFF * CFrame.new(0, 0.68, 0), rgb(222, 44, 44))
 	for _, sx in ipairs({-1, 1}) do cyl(w, "Knob2", 0.16, 0.13, OFF * CFrame.Angles(0, 0, math.rad(sx * 36)) * CFrame.new(0, 0.64, 0), rgb(150, 156, 166)) end
 	w.WorldPivot = OFF
@@ -455,9 +465,9 @@ part(room, "LeafGlass", Vector3.new(0.24, 1.8, 1.2), at(HX - 0.35, 5.4, -10.9), 
 
 -- ------------------------------------------------------------------ Papas Flur (Buehne bei x = 60, Kamera schaut nach +Z)
 local DX = -70
-part(room, "DFloor", Vector3.new(22, 0.2, 16), at(DX, -0.1, -2), rgb(196, 146, 98), M.WoodPlanks)
-part(room, "DWall", Vector3.new(22, 11, 0.4), at(DX, 5.5, 3.2), rgb(160, 198, 214))
-part(room, "DBase", Vector3.new(22, 0.6, 0.2), at(DX, 0.3, 2.95), TRIM)
+part(room, "DFloor", Vector3.new(36, 0.2, 16), at(DX, -0.1, -2), rgb(196, 146, 98), M.WoodPlanks)
+part(room, "DWall", Vector3.new(36, 22, 0.4), at(DX, 11, 3.2), rgb(160, 198, 214))
+part(room, "DBase", Vector3.new(36, 0.6, 0.2), at(DX, 0.3, 2.95), TRIM)
 -- Garderobe: Stange mit einem einzigen leeren Buegel
 for _, sx in ipairs({-1, 1}) do part(room, "RackP", Vector3.new(0.18, 6.8, 0.18), at(DX + 2.9 + sx * 1.6, 3.4, 2.2), METAL) end
 part(room, "RackB", Vector3.new(3.4, 0.16, 0.16), at(DX + 2.9, 6.7, 2.2), METAL)
@@ -465,15 +475,17 @@ for _, sx in ipairs({-1, 1}) do part(room, "HangerA", Vector3.new(1.0, 0.1, 0.1)
 part(room, "HangerB", Vector3.new(1.8, 0.09, 0.09), at(DX + 2.9, 5.76, 2.2), rgb(222, 170, 110), M.Wood)
 part(room, "HangerH", Vector3.new(0.06, 0.5, 0.06), at(DX + 2.9, 6.38, 2.2), rgb(200, 204, 212))
 -- Kalender
-local cal = part(room, "Cal", Vector3.new(2.6, 3.0, 0.1), at(DX - 3.0, 6.0, 2.92), rgb(255, 255, 252))
-local ct = part(room, "CalTop", Vector3.new(2.6, 0.8, 0.12), at(DX - 3.0, 7.1, 2.91), rgb(214, 52, 48))
+local calP = prop("Calendar")
+local cal = part(calP, "Cal", Vector3.new(2.6, 3.0, 0.1), at(DX - 3.0, 6.0, 2.92), rgb(255, 255, 252))
+local ct = part(calP, "CalTop", Vector3.new(2.6, 0.8, 0.12), at(DX - 3.0, 7.1, 2.91), rgb(214, 52, 48))
 txt(ct, Enum.NormalId.Front, "TOMORROW", rgb(255, 255, 255))
-local cx = part(room, "CalTx", Vector3.new(1.7, 1.2, 0.02), at(DX - 3.0, 5.6, 2.86), rgb(255, 255, 252))
+local cx = part(calP, "CalTx", Vector3.new(1.7, 1.2, 0.02), at(DX - 3.0, 5.6, 2.86), rgb(255, 255, 252))
 txt(cx, Enum.NormalId.Front, "JOB\nINTERVIEW!", rgb(36, 40, 52))
 for k = 0, 23 do
 	local a = math.rad(k * 15)
-	part(room, "CalRing", Vector3.new(0.34, 0.09, 0.03), at(DX - 3.0 + math.cos(a) * 1.18, 5.6 + math.sin(a) * 0.95, 2.84) * CFrame.Angles(0, 0, a + math.rad(90)), rgb(222, 34, 34))
+	part(calP, "CalRing", Vector3.new(0.34, 0.09, 0.03), at(DX - 3.0 + math.cos(a) * 1.18, 5.6 + math.sin(a) * 0.95, 2.84) * CFrame.Angles(0, 0, a + math.rad(90)), rgb(222, 34, 34))
 end
+calP.WorldPivot = at(DX - 3.0, 6, 2.9)
 -- Haustuer
 part(room, "FDoorFr", Vector3.new(4.2, 8.0, 0.3), at(DX - 7.6, 4.0, 2.95), TRIM)
 part(room, "FDoor", Vector3.new(3.6, 7.6, 0.3), at(DX - 7.6, 3.8, 2.85), rgb(206, 70, 58))
@@ -541,38 +553,41 @@ end
 mark("CL_Off", 0, -40, -60, 0)
 mark("CL_Hero", 0, LIFT, 0, 0)
 mark("CL_HeroTurn", 0, LIFT, 0.7, 160)              -- mit dem Stuhl zu Chase umgedreht (Regel-Plakat hinter ihm)
-mark("CL_HeroStand", 3.0, 0, -1.0, -70)
-mark("CL_HeroStand2", 3.0, 0, -1.0, 14)
+mark("CL_HeroStand", 0.4, 0, -5.8, -70)
+mark("CL_HeroStand2", 0.4, 0, -5.8, 10)
 mark("CL_HeroBoard", 1.3, 0, -9.8, 176)
 mark("CL_Chase", 0, LIFT, 5.6, 0)
+mark("CL_Sneak", -2.35, 0, 0.15, -90)                -- vor der Stunde neben dem leeren Stuhl des Helden (Rueckblende)
 mark("CL_ChaseUp", 0, 0, 5.75, 0)
-mark("CL_Zoe", -6, LIFT, 0, 0)
-mark("CL_ZoeKneel", -3.1, 0, 0.3, -30)
-mark("CL_ZoeShow", -3.0, 0, -1.6, -8)
-for i, s in ipairs({{6, 0}, {-6, 5.6}, {6, 5.6}, {-6, 11.2}, {0, 11.2}, {6, 11.2}}) do mark("CL_Kid" .. i, s[1], LIFT, s[2], 0) end
-mark("CL_TeachBoard", 4.6, 0, -9.8, 180)            -- unter dem Regel-Plakat, schaut zur Klasse
+mark("CL_Zoe", -COL, LIFT, 0, 0)
+mark("CL_ZoeKneel", -3.1, 0, 0.5, -72)
+mark("CL_ZoeShow", -3.4, 0, -1.2, -6)
+for i, s in ipairs({{COL, 0}, {-COL, 5.6}, {COL, 5.6}, {-COL, 11.2}, {0, 11.2}, {COL, 11.2}}) do mark("CL_Kid" .. i, s[1], LIFT, s[2], 0) end
+mark("CL_TeachBoard", 4.2, 0, -9.8, 180)            -- unter dem Regel-Plakat, schaut zur Klasse
 mark("CL_TeachNear", 3.0, 0, -4.6, 148)             -- neben dem Pult des Helden, schaut zu ihm
+mark("CL_TeachHero", 0, 0, -4.0, 180)               -- direkt vor dem Pult des Helden, schaut ihn an
 mark("CL_TeachFront", 2.4, 0, -8.0, 176)            -- vor der Tafel, dem Helden gegenueber
-mark("CL_TeachChase", 3.1, 0, 6.3, 12)              -- neben Chase, halb zur Kamera
+mark("CL_TeachChase", 3.2, 0, 7.5, 16)              -- neben Chase, halb zur Kamera
 -- Chases Lauf: aus der Bank, den Gang (x = -3) nach vorn, quer zur Tuer
-mark("CL_Run0", -3, 0, 5.2, 0)
-mark("CL_Run1", -3, 0, -4.8, 0)
+mark("CL_Run0", -3.4, 0, 5.6, 0)
+mark("CL_Run1", -3.4, 0, -4.6, 0)
 mark("CL_RunA", 5.4, 0, -5.2, 90)
 mark("CL_RunB", -7.4, 0, -5.2, 90)
 mark("CL_Jam0", -7.4, 0, -7.6, 90)
-mark("CL_Jam", -11.9, 0.95, -7.62, 90, 0, 32)
+mark("CL_Jam1", -11.4, 0.7, -7.3, 90, 0, 58)            -- im Sprung quer durch den Rahmen (Schultern sind breiter als die Tuer)
+mark("CL_Jam", -11.9, 0.95, -7.2, 90, 0, 22)            -- verkeilt: der Stuhl beruehrt beide Pfosten
 -- der Held neben der Tuer (Klassenseite)
-mark("CL_Pat0", -7.7, 0, -6.4, 80)
+mark("CL_Pat0", -8.6, 0, -6.1, 80)
 mark("CL_Pat", -9.7, 0, -5.9, 58)
-mark("CL_PatTalk", -9.5, 0, -5.7, -16)
+mark("CL_PatTalk", -8.7, 0, -5.9, -12)
 -- im Flur
-mark("CL_HallHero0", -14.7, 0, -13.6, 180)
-mark("CL_HallHero1", -14.7, 0, -8.8, 180)
+mark("CL_HallHero0", -15.1, 0, -9.0, 180)
+mark("CL_HallHero1", -14.9, 0, -5.2, 180)
 mark("CL_HallHero", -16.4, 0, -9.4, 180)
 mark("CL_HallChase", -18.7, 0, -14.4, -150)
-mark("CL_HallChase1", -19.0, 0, -11.2, 168)
+mark("CL_HallChase1", -17.9, 0, -11.6, 168)
 -- Papa
 mark("CL_Dad", DX + 0.4, 0, 0.2, 0)
-mark("CL_DadDoor", DX - 5.5, 0, -0.2, 0)
-mark("CL_DadKid", DX - 8.9, 0, -0.4, -8)
+mark("CL_DadDoor", DX - 5.0, 0, -0.2, 0)
+mark("CL_DadKid", DX - 9.6, 0, -0.4, 6)
 return "Klassenzimmer gebaut: " .. #room:GetDescendants() .. " Teile, " .. #set.Marks:GetChildren() .. " Marken"

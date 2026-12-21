@@ -46,6 +46,7 @@ def main():
     tl = open(timeline, encoding="utf-8").read()
     rs = item("ReplicatedStorage", "ReplicatedStorage", "",
               script("ModuleScript", "StoryKit", os.path.join(here, "storykit.luau"))
+              + script("ModuleScript", "ClipCheck", os.path.join(here, "clipcheck.luau"))
               + item("StringValue", "StoryTimeline", f'<string name="Value">{cdata(tl)}</string>')
               + item("StringValue", "StoryCommand", '<string name="Value"></string>'))
     sps = item("StarterPlayer", "StarterPlayer", "",

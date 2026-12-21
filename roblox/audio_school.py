@@ -57,7 +57,11 @@ def add(t, x, g=1, pan=0):
 
 
 # Abschnitte (Sekunden aus der Zeitleiste): frech, Papa, Uhr laeuft, Trick, gestellt, Jagd, gut
-SECT = [(0, "cheeky"), (12.9, "sad"), (23.5, "clock"), (59.9, "sly"), (73.7, "tense"), (87.2, "chase"), (100.9, "bright"), (999, "")]
+# "clock" steigt dreimal um einen Halbton und wird schneller (die Uhr laeuft); "stop" = fast nur Herzschlag: kurz bevor sich etwas entscheidet
+# (wer schaut auf seine Haende? / Chase kann nicht aufstehen), danach setzt die Musik wieder ein. {Beginn, Art, Halbtoene, Tempo, Lautstaerke}
+SECT = [(0, "cheeky", 0, 112, 1), (12.9, "sad", 0, 84, .85), (23.5, "clock", 0, 112, .8), (34.7, "clock", 1, 120, .95), (43.7, "clock", 2, 128, 1.1),
+        (54.9, "clock", 3, 134, 1.2), (59.9, "sly", 0, 104, 1), (70.05, "stop", 0, 100, .62), (71.9, "tense", 0, 96, .95), (82.2, "stop", 0, 112, .62),
+        (84.2, "sly", 0, 104, .9), (87.2, "chase", 0, 152, 1.12), (100.9, "bright", 0, 116, 1), (999, "", 0, 0, 0)]
 PROG = {  # Bass, Akkord
     "cheeky": [(36, (60, 63, 67)), (43, (59, 62, 67)), (36, (60, 63, 67)), (44, (60, 63, 68))],
     "sad": [(44, (60, 63, 68)), (43, (58, 62, 67)), (41, (56, 60, 65)), (43, (59, 62, 67))],
@@ -67,12 +71,11 @@ PROG = {  # Bass, Akkord
     "chase": [(36, (60, 63, 67)), (44, (60, 63, 68)), (41, (60, 65, 68)), (43, (59, 62, 67))],
     "bright": [(36, (60, 64, 67)), (45, (60, 64, 69)), (41, (60, 65, 69)), (43, (59, 62, 67))],
 }
-BPM = {"cheeky": 108, "sad": 84, "clock": 112, "sly": 104, "tense": 96, "chase": 152, "bright": 116}
 for si in range(len(SECT) - 1):
-    t0, name = SECT[si]; t1 = min(T, SECT[si + 1][0]); q = 60 / BPM[name]
+    t0, name, up, bpm, _ = SECT[si]; t1 = min(T, SECT[si + 1][0]); q = 60 / bpm
     bars = max(1, round((t1 - t0) / (4 * q))); q = (t1 - t0) / bars / 4                       # Takte gehen genau auf
     for b in range(bars):
-        B = t0 + b * 4 * q; root, ch = PROG[name][b % 4]; last = b == bars - 1
+        B = t0 + b * 4 * q; root, ch = PROG.get(name, PROG["tense"])[b % 4]; root += up; ch = tuple(m + up for m in ch); last = b == bars - 1
         if name == "cheeky":
             for k, m in enumerate((root, root + 7, root + 12, root + 7)): add(B + k * q, bass(m), .55)
             for k in (.5, 1.5, 2.5, 3.5): add(B + k * q, sum(pizz(m, .3) for m in ch), .15, -.2)
@@ -84,13 +87,13 @@ for si in range(len(SECT) - 1):
             add(B, bass(root, 1.6), .45)
             for p, m in ((0, ch[2] + 12), (1, ch[1] + 12), (2, ch[0] + 12), (3, ch[1] + 12)): add(B + p * q, pizz(m, .7), .24, .2)
         elif name == "clock":
-            grow = .6 + .4 * b / bars
+            grow = .75 + .25 * b / bars; late = t0 > 34
             for k in range(8): add(B + k * q / 2, wood(2100 if k % 2 == 0 else 1650), .22 * grow, .3)
             for k in range(4): add(B + k * q, bass(root + (0, 7, 0, 10)[k]), .5 * grow)
             for k in (.5, 1.5, 2.5, 3.5): add(B + k * q, sum(pizz(m, .28) for m in ch), .14 * grow, -.2)
             if b % 2:
-                for p, m in ((0, 79), (.5, 78), (1, 79), (2, 75), (3, 74)): add(B + p * q, pizz(m, .35), .22, .25)
-            if b > bars * .45:
+                for p, m in ((0, 79), (.5, 78), (1, 79), (2, 75), (3, 74)): add(B + p * q, pizz(m + up, .35), .22, .25)
+            if late or b > bars * .45:
                 for m in ch: add(B, pad(m, 4 * q + .2), .06, -.1)
                 add(B, kick(), .5); add(B + 2 * q, kick(), .4)
         elif name == "sly":
@@ -98,6 +101,9 @@ for si in range(len(SECT) - 1):
             for k in (1, 3): add(B + k * q, snap(), .3, .15)
             mel = [(.5, 75, .5), (1, 74, .5), (1.5, 72, .5), (2.5, 70, .5), (3, 72, .9)] if b % 2 == 0 else [(.5, 67, .5), (1, 70, .5), (1.5, 72, .5), (2, 75, .5), (2.5, 74, 1)]
             for p, m, d in mel: add(B + p * q, clar(m, d * q), .24, .2)
+        elif name == "stop":
+            for k in range(4): add(B + k * q, kick(), 1.0); add(B + (k + .28) * q, kick(), .6)          # Herzschlag
+            add(B, pad(84, 4 * q + .2), .05, .2); add(B, pad(85, 4 * q + .2), .04, -.2)                  # duenner, schiefer Ton
         elif name == "tense":
             for m in ch: add(B, pad(m - 12, 4 * q + .25), .11, 0)
             for k in range(8): add(B + k * q / 2, pizz(ch[k % 3] + (12 if k % 4 == 3 else 0), .3), .17, .2)
@@ -121,7 +127,7 @@ ir = np.stack([bp(ir[:, 0], 250, 7000), bp(ir[:, 1], 250, 7000)], 1); ir /= np.s
 out = np.stack([L + .18 * fftconvolve(L, ir[:, 0])[:len(L)], R + .18 * fftconvolve(R, ir[:, 1])[:len(R)]], 1)[:N]
 # Abschnitte gleich laut (sonst springt die Musik)
 for si in range(len(SECT) - 1):
-    a, b = int(SECT[si][0] * SR), min(N, int(SECT[si + 1][0] * SR)); r = np.sqrt((out[a:b] ** 2).mean()); out[a:b] *= .1 / r
+    a, b = int(SECT[si][0] * SR), min(N, int(SECT[si + 1][0] * SR)); r = np.sqrt((out[a:b] ** 2).mean()); out[a:b] *= .1 * SECT[si][4] / r
 f = int(.5 * SR); out[-f:] *= np.linspace(1, 0, f)[:, None]
 out = np.tanh(out * 1.6) / 1.6
 wav(OUT + "music.mp3", out)
