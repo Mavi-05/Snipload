@@ -18,7 +18,8 @@ from .util import NO_WINDOW, clean_env
 
 W, H, FPS = 1080, 1920, 30
 TAIL = 0.6            # nach dem letzten Wort steht das Bild noch so lange
-MUSIC_UNDER = 15.0    # so viele dB liegt die Musik unter der Stimme (grosse Story-Kanaele: etwa 12-16)
+MUSIC_UNDER = 5.0     # Abstand VOR dem Ducken; das Ducken nimmt nochmal ~11 dB -> gemessen 15-17 dB unter der Stimme
+                      # (grosse Story-Kanaele: etwa 12-16; mit 15.0 waren es real 25 dB, kaum hoerbar - 21.12.2026)
 MUSIC_DUCK = "threshold=0.02:ratio=2.5:attack=15:release=450"    # waehrend gesprochen wird, noch etwas leiser
 LEAD = 0.06           # Schnitt so viel vor dem ersten Wort der Zeile (wirkt im Takt)
 SKIP = 0.25           # so viel vom Anfang jeder Aufnahme weglassen (Roblox braucht einen Moment)
@@ -31,7 +32,7 @@ STYLE = dict(captions.DEFAULT_STYLE, preset="story", font="Montserrat ExtraBold"
 PAIR_MAX = 11         # zwei kurze Woerter zusammen ("I was", "in my", "a giant"), wenn zusammen hoechstens so lang
 
 
-WATERMARK = "StoryBlox"      # Name des Kanals, klein und halb durchsichtig im Bild (privater Zweig; in den Einstellungen aenderbar)
+WATERMARK = ""      # kein Wasserzeichen: "StoryBlox" im Bild hat ihn gestoert (20.12.2026). Name hier = klein, halb durchsichtig
 MARK_SPOTS = ((0.20, 0.105), (0.79, 0.43), (0.23, 0.63))     # wandert alle paar Sekunden: schwer wegzuschneiden
 MARK_EVERY = 11.0
 

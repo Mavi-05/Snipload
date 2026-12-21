@@ -237,6 +237,8 @@ je Satz? Je ~2 s eine Einstellung, und jede zeigt das gerade Gesagte? Erstes Bil
 ### Geschrieben
 - *christmas-ring* (20.12.2026): "My cousin framed me at Christmas dinner" - Weihnachtsessen, Cousin Brad schiebt dem
   Helden Omas leeres Ringkaestchen unter, Idee: Onkel Joes Metalldetektor unterm Baum, Brad landet unter dem Baum.
+- *glued-chair* (21.12.2026): "My bully superglued me to my chair" - Klassenzimmer, Held im einzigen Anzug vom Papa, Idee:
+  Bluff ("der Kleber faerbt die Finger gruen"), nur Chase schaut auf seine Haende; er klebt am Ende mit dem Stuhl im Tuerrahmen.
 
 ### Ideen fuer naechste Stories (eigene Handlung; je EINE Szene, Familie/Schule bevorzugt)
 - *My dad didn't know the fishing rod was glued to the boat* - Angelwette mit dem angeberischen Onkel, alles am Steg.

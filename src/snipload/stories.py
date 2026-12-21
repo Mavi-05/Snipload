@@ -136,6 +136,130 @@ TEMPO_MAX = 1.15                        # schneller klingt es gehetzt ("der rapp
 # Einstellungen: was die Kamera in Roblox zeigt, ab welcher Zeile (Kuerzel siehe roblox_shots.lua).
 STORIES = [
     {
+        # Wunsch 21.12.2026: "bitte eine neue Story". Nach dem Bauplan: Schule + Familie (Papas einziger Anzug), EINE Szene im
+        # Klassenzimmer in Echtzeit mit ablaufender Uhr, Klasse als Zeugen, Lehrer hoert nicht zu. Zwei "because if".
+        # Gepflanzt: "In my class, everybody stands" (Regel des Lehrers) und "Fancy Pants" (Spitzname vom Gegner) -
+        # beides kommt zurueck. Die IDEE ist ein Bluff: "der Kleber faerbt die Finger gruen" - nur der Schuldige schaut auf
+        # seine Haende. Der Gegner klebt sich selbst fest und bleibt mit dem Stuhl am Hintern im Tuerrahmen stecken.
+        # Der weisse Anzug der Hauptfigur (sein eigener Avatar) ist hier Teil der Geschichte.
+        "id": "glued-chair",
+        "title": "My bully superglued me to my chair \U0001fa91",
+        "set": "classroom",
+        "music": [(0, "school")],
+        "sfx": [   # nur echte Geraeusche dessen, was passiert - nichts doppeln, was eine Stimme schon macht
+                (7, 3, "classlaugh", -14), (7, 18, "stitch", -8), (17, 18, "squish", -8), (21, 29, "doorbang", -6),
+                (22, 10, "classlaugh", -13),
+        ],
+        "cast": {
+            # Chase, ~14: grinst, spielt den Engel, am Ende zappelt er im Tuerrahmen
+            "bully": ("Bully", "Chase, about 14 - class clown who superglued the hero to his chair",
+                      ["hxPRa8HUuKYsm1kiWDEi", "x8xv0H8Ako6Iw3cKXLoC", "yl2ZDV1MzN4HbQJbMihG"]),
+            # die Stimme vom Nachbarn: "kannst du immer wieder gerne benutzen" (19.12.2026)
+            "teacher": ("Teacher", "Mr. Grimes - strict teacher with a stopwatch who never listens",
+                        ["IRHApOXLvnW57QJPQH2P", "fnYMz3F5gMEDGMWcH1ex", "FrS6cKLB1wg4WYgPa9GW"]),
+        },
+        "lines": [
+            ("narrator", "I was about to give my presentation when I tried to stand up and couldn't, because somebody had "
+                          "superglued me to my chair."),
+            ("narrator", "Behind me, Chase was biting his sleeve so he wouldn't laugh, and I knew exactly who did it."),
+            # Spitzname wird gepflanzt
+            ("bully", "[smug] What's wrong, Fancy Pants? Scared?"),
+            # because if 1
+            ("narrator", "He'd been calling me that all day, because I was wearing my dad's only suit. And my stomach "
+                          "dropped, because if this suit ripped, Dad had nothing to wear to his job interview tomorrow, and "
+                          "he'd been waiting a whole year for that call."),
+            # Regel wird gepflanzt
+            ("teacher", "[stern] We're waiting. In my class, everybody stands."),
+            ("narrator", "I told Mr. Grimes I was glued to my chair, but he didn't even look up from his stopwatch."),
+            ("teacher", "[annoyed] And I'm glued to my schedule. Thirty seconds, or you get a zero."),
+            ("narrator", "The whole class burst out laughing, so I pushed myself up, just a little, and heard the first "
+                          "stitch pop."),
+            ("bully", "[laughs] Come on, Fancy Pants. Everybody stands!"),
+            # because if 2
+            ("narrator", "My heart was pounding, because if I stayed down, I'd fail the class, but if I stood up, half of "
+                          "Dad's suit would stay on that chair."),
+            ("narrator", "So I pointed at Chase and said he did it, but he just held up his empty hands and put on his "
+                          "angel face."),
+            ("bully", "[innocent] Me? I was just reading, sir."),
+            ("teacher", "[annoyed] No proof, no excuses. Ten seconds."),
+            # die Idee
+            ("narrator", "That's when it hit me. I couldn't prove it, but Chase didn't know that."),
+            ("narrator", "[casual] That's fine, sir. This glue turns your fingers bright green after five minutes anyway."),
+            ("narrator", "It doesn't. I made that up. But the whole class looked at me, and only one kid looked at his "
+                          "hands."),
+            ("teacher", "[suspicious] Chase? What are you looking at?"),
+            ("narrator", "Chase went pale. He jumped up, stuffed the glue into his back pocket, and dropped back into his "
+                          "seat like nothing happened. But he forgot to put the cap on."),
+            ("teacher", "[stern] Stand up, Chase."),
+            ("bully", "[nervous] I... I can't."),
+            # Regel kommt zurueck
+            ("narrator", "[smug] But Chase, in this class, everybody stands."),
+            ("narrator", "So he jumped up and ran for the door, but the chair came with him. It hung off his butt like a "
+                          "turtle shell, and all four legs got jammed in the door frame."),
+            # Gegner festgesetzt, Zeugen lachen
+            ("narrator", "He hung there kicking like a beetle, and the whole class was crying with laughter, and even "
+                          "Mr. Grimes had to hide behind his clipboard."),
+            ("narrator", "Then Zoe got me loose with her nail polish remover, without one scratch on the suit, and I gave "
+                          "my whole presentation standing up."),
+            ("narrator", "On my way out I had to squeeze past Chase, so I patted him on the chair."),
+            # Spitzname kommt zurueck
+            ("narrator", "[smug] Nice pants, Fancy Pants."),
+            ("narrator", "And Dad? He wore that suit the next day, and he got the job."),
+        ],
+        "shots": [
+            {"line": 0, "shot": "wide_class", "do": "ESTABLISH: bright classroom, blackboard, rows of desks, hero in his white suit at a front desk, Chase right behind him, Mr. Grimes at the board. Slow push-in."},
+            {"line": 0, "at": 0.4, "shot": "knee_hero", "do": "hero tries to stand up, the chair lifts with him, he drops back"},
+            {"line": 0, "at": 0.75, "shot": "insert_seat", "do": "shiny glue threads between the white trousers and the wooden seat"},
+            {"line": 1, "shot": "knee_bully", "do": "Chase at the desk behind bites his sleeve, shoulders shaking"},
+            {"line": 1, "at": 0.65, "shot": "face_hero", "do": "hero turns his head back, eyebrows down"},
+            {"line": 2, "shot": "low_bully", "do": "Chase leans forward over his desk, grinning"},
+            {"line": 3, "shot": "full_hero", "do": "hero in the white suit, clean and too fancy for a classroom"},
+            {"line": 3, "at": 0.35, "shot": "face_hero", "do": "slow push-in, his face drops"},
+            {"line": 3, "at": 0.55, "shot": "insert_photo", "do": "thought picture: Dad in a worn T-shirt looks at a calendar, JOB INTERVIEW circled"},
+            {"line": 3, "at": 0.8, "shot": "knee_hero", "do": "hero looks down at the suit, hands off the fabric"},
+            {"line": 4, "shot": "low_teacher", "do": "Mr. Grimes from below, stopwatch in hand, rule on the board behind him: EVERYBODY STANDS"},
+            {"line": 5, "shot": "knee_hero", "do": "hero points down at his chair, talking"},
+            {"line": 5, "at": 0.55, "shot": "insert_stopwatch", "do": "the stopwatch in Mr. Grimes' hand, big and readable"},
+            {"line": 6, "shot": "knee_teacher", "do": "Mr. Grimes, unmoved, clicks the stopwatch"},
+            {"line": 7, "shot": "wide_class", "do": "whole class laughs"},
+            {"line": 7, "at": 0.35, "shot": "full_hero", "do": "hero pushes himself up from the desk, the chair hangs on"},
+            {"line": 7, "at": 0.75, "shot": "insert_seat", "do": "a seam on the white trousers opens by one stitch"},
+            {"line": 8, "shot": "knee_bully", "do": "Chase waves his arms up like a conductor: stand up"},
+            {"line": 9, "shot": "face_hero", "do": "push-in, sweating"},
+            {"line": 9, "at": 0.35, "shot": "insert_paper", "do": "grade sheet with a big red 0 waiting"},
+            {"line": 9, "at": 0.65, "shot": "insert_seat", "do": "trousers stretched between him and the seat"},
+            {"line": 10, "shot": "full_hero", "do": "hero points back at Chase"},
+            {"line": 10, "at": 0.5, "shot": "knee_bully", "do": "Chase shows both empty hands, sweet smile"},
+            {"line": 11, "shot": "knee_bully", "do": "Chase holds a book up - upside down"},
+            {"line": 12, "shot": "low_teacher", "do": "Mr. Grimes holds the stopwatch right in front of the hero"},
+            {"line": 13, "shot": "face_hero", "do": "slow push-in, his worried face turns into a tiny smile"},
+            {"line": 14, "shot": "knee_hero", "do": "hero leans back in his chair, totally relaxed, talks to Mr. Grimes"},
+            {"line": 15, "shot": "face_hero", "do": "hero winks into the camera"},
+            {"line": 15, "at": 0.35, "shot": "wide_class", "do": "every head in class is turned to the hero"},
+            {"line": 15, "at": 0.7, "shot": "knee_bully", "do": "only Chase stares down at his own two hands"},
+            {"line": 16, "shot": "low_teacher", "do": "Mr. Grimes slowly lowers the stopwatch and looks at Chase"},
+            {"line": 17, "shot": "knee_bully", "do": "Chase goes pale"},
+            {"line": 17, "at": 0.12, "shot": "full_bully", "do": "he jumps up and pushes a glue tube into his back pocket"},
+            {"line": 17, "at": 0.5, "shot": "full_bully", "do": "he drops back into his seat, whistling"},
+            {"line": 17, "at": 0.75, "shot": "insert_cap", "do": "the little red cap of the glue tube lies on his desk"},
+            {"line": 18, "shot": "low_teacher", "do": "Mr. Grimes, arms crossed, right next to Chase"},
+            {"line": 19, "shot": "knee_bully", "do": "Chase pulls, the chair does not let go"},
+            {"line": 20, "shot": "knee_hero", "do": "hero turns around, arm over the backrest, smiling; the rule on the board is visible behind him"},
+            {"line": 21, "shot": "full_bully", "do": "Chase runs towards the camera with the chair on his butt"},
+            {"line": 21, "at": 0.45, "shot": "full_bully", "do": "from the side: the chair on his back like a turtle shell"},
+            {"line": 21, "at": 0.75, "shot": "wide_door", "do": "he hits the door frame, all four chair legs jam, his feet leave the floor"},
+            {"line": 22, "shot": "wide_door", "do": "Chase hangs in the door frame, legs kicking"},
+            {"line": 22, "at": 0.35, "shot": "wide_class", "do": "whole class bent over laughing"},
+            {"line": 22, "at": 0.7, "shot": "knee_teacher", "do": "Mr. Grimes hides behind his clipboard, shoulders shaking"},
+            {"line": 23, "shot": "knee_zoe", "do": "Zoe holds a little pink bottle, kneels at the hero's chair"},
+            {"line": 23, "at": 0.4, "shot": "full_hero", "do": "hero stands up, the suit is spotless"},
+            {"line": 23, "at": 0.7, "shot": "wide_class", "do": "hero at the board, standing, the class listens"},
+            {"line": 24, "shot": "wide_door", "do": "hero squeezes past Chase and pats the chair"},
+            {"line": 25, "shot": "knee_hero", "do": "hero straightens his jacket, smirks"},
+            {"line": 26, "shot": "full_dad", "do": "Dad in the white suit at the front door, thumbs up, hero next to him"},
+        ],
+    },
+    {
         # ~112 s, 440 Woerter. Wunsch 20.12.2026 abends: "die naechste Story ... ein bisschen interessanter machen". Nach dem
         # Bauplan (docs/roblox-stories.md): Familie ist das staerkste Feld, dazu ein Geheimnis und eine Ungerechtigkeit.
         # EINE Szene (Weihnachtsessen im Wohn-/Esszimmer), Echtzeit, Einstieg "I was ... when ...", zwei "because if",
@@ -1352,6 +1476,8 @@ MOODS = {
     "scary": "Creepy suspense: dark low drones, slow eerie music box, sparse hits, uneasy, around 80 bpm.",
     "christmas": "Cheeky Christmas comedy underscore: sleigh bells, pizzicato strings, celesta and glockenspiel over a "
                  "sneaky bouncing bass, light brushed drums, mischievous and warm, slowly building, around 105 bpm.",
+    "school": "Cheeky classroom comedy underscore: pizzicato strings, clarinet and xylophone over a sneaky walking bass, a "
+              "ticking clock feel in the light percussion, mischievous and slowly building, around 108 bpm.",
     "carnival": "Cheeky fairground underscore: playful calliope organ and pizzicato strings over a sneaky bouncing "
                 "bass line, light brushed drums, mischievous and slowly building, around 105 bpm.",
 }
@@ -1514,6 +1640,10 @@ SOUNDS = {
     "beep": ("Metal detector beeping, fast urgent electronic beeps", 1.6),
     "beepfast": ("Metal detector going crazy, very fast continuous high-pitched beeping, getting louder", 1.6),
     "treecrash": ("A Christmas tree crashes to the floor, glass ornaments jingle and clatter, small bells jingle", 1.8),
+    "classlaugh": ("A classroom of kids bursts out laughing together, short", 1.8),
+    "stitch": ("Fabric seam tears open by one stitch, tiny sharp rip and pop", 0.5),
+    "squish": ("Wet squish, someone sits down on an open tube of glue, short and funny", 0.6),
+    "doorbang": ("A wooden chair slams into a door frame and jams, loud wooden bang with a short rattle", 0.9),
     "treehit": ("Someone bumps into a Christmas tree, branches rustle, a few ornaments jingle, short", 0.8),
     "slip": ("Cartoon slip, someone slips on paper, quick squeaky slide up", 0.5),
     "tink": ("A small metal ring bouncing a few times on a wooden floor, tiny tinks", 0.9),
