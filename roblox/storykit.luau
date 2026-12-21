@@ -603,6 +603,77 @@ end
 AVATARS.Neighbor = {head = 10725826963, skin = {196, 148, 108}, torso = {34, 34, 38}, pants = 855785499, scale = 1.2,
 	scales = {h = 1, w = 1.05, d = 1, head = 1, bt = 0.3, pr = 0.3}}
 
+-- Klassenzimmer-Story: flache eckige Figuren wie bei Gneef (Kleidung = Farbe, kurze Aermel, keine aufgepufften Stoffe).
+-- legs/shoes = Farbe, short = kurze Aermel, tie/vest/skirt = duenne angeschweisste Teile
+local function flat(o)
+	o.scales = o.scales or {h = 1, w = 0.88, d = 0.92, head = 1, bt = 0.3, pr = 0.3}
+	return o
+end
+local HAIR_M, HAIR_W, HAIR_BLOND, HAIR_MESSY = 4903929776, 140517059711550, 131966463748274, 91257853194406
+AVATARS.Chase = flat({head = 11180212350, skin = {238, 190, 150}, torso = {226, 74, 52}, sleeves = {226, 74, 52}, short = true,
+	legs = {52, 62, 92}, shoes = {240, 240, 240}, stripe = {255, 214, 74}, layered = {{"Hair", HAIR_BLOND}}})
+AVATARS.Grimes = flat({head = 11180212350, skin = {222, 176, 140}, torso = {236, 236, 230}, sleeves = {236, 236, 230}, scale = 1.2,
+	legs = {74, 62, 56}, shoes = {40, 34, 32}, vest = {96, 112, 84}, tie = {150, 38, 44},
+	rigid = {FaceAccessory = "116791714841759"}, layered = {{"Hair", HAIR_M}}, hairColor = {150, 150, 154}})
+AVATARS.Zoe = flat({head = 10725626210, skin = {196, 144, 104}, torso = {150, 98, 220}, sleeves = {150, 98, 220}, short = true,
+	legs = {60, 60, 78}, shoes = {255, 160, 200}, layered = {{"Hair", HAIR_W}}, hairColor = {54, 38, 34}})
+AVATARS.KidA = flat({head = 10725826963, skin = {150, 100, 68}, torso = {62, 150, 230}, sleeves = {62, 150, 230}, short = true,
+	legs = {70, 70, 76}, shoes = {230, 80, 60}, layered = {{"Hair", HAIR_M}}, hairColor = {30, 24, 22}})
+AVATARS.KidB = flat({head = 10725626210, skin = {240, 196, 160}, torso = {255, 196, 60}, sleeves = {255, 196, 60}, short = true,
+	legs = {66, 110, 190}, shoes = {250, 250, 250}, layered = {{"Hair", HAIR_W}}, hairColor = {214, 120, 50}})
+AVATARS.KidC = flat({head = 11180212350, skin = {226, 178, 138}, torso = {72, 176, 104}, sleeves = {72, 176, 104}, short = true,
+	legs = {54, 58, 70}, shoes = {60, 60, 66}, layered = {{"Hair", HAIR_MESSY}}, hairColor = {60, 40, 28}})
+AVATARS.KidD = flat({head = 10725626210, skin = {120, 80, 56}, torso = {240, 120, 170}, sleeves = {240, 120, 170}, short = true,
+	legs = {90, 70, 130}, shoes = {250, 250, 250}, layered = {{"Hair", HAIR_W}}, hairColor = {28, 22, 22}})
+AVATARS.KidE = flat({head = 10725826963, skin = {240, 200, 166}, torso = {44, 190, 196}, sleeves = {44, 190, 196}, short = true,
+	legs = {120, 92, 62}, shoes = {240, 240, 240}, layered = {{"Hair", HAIR_BLOND}}})
+AVATARS.KidF = flat({head = 11180212350, skin = {206, 154, 112}, torso = {246, 142, 54}, sleeves = {246, 142, 54}, short = true,
+	legs = {50, 56, 90}, shoes = {40, 40, 44}, layered = {{"Hair", HAIR_M}}})
+-- Papa: zu Hause im T-Shirt, am Ende im weissen Anzug der Hauptfigur
+AVATARS.DadHome = flat({head = 11180212350, skin = {211, 167, 131}, torso = {150, 176, 200}, sleeves = {150, 176, 200}, short = true, scale = 1.16,
+	legs = {92, 84, 78}, shoes = {70, 60, 56}, rigid = {FaceAccessory = "4995497755"}, layered = {{"Hair", HAIR_M}}})
+AVATARS.DadSuit = {head = 11180212350, skin = {211, 167, 131}, scale = 1.16, scales = {h = 0.98, w = 0.86, d = 0.93, head = 1, bt = 0.4, pr = 0.42},
+	shirt = 855779323, pants = 855785499, rigid = {FaceAccessory = "4995497755"}, layered = {{"Jacket", 12730748589}, {"Hair", HAIR_M}}}
+
+local function flatParts(model, a)
+	local function P(n) return model:FindFirstChild(n) end
+	local function col(names, c) for _, n in ipairs(names) do local p = P(n) if p then p.Color = rgb(c[1], c[2], c[3]) p.Material = Enum.Material.SmoothPlastic end end end
+	if a.legs then
+		col({"LowerTorso", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg"}, a.legs)
+		local bc = model:FindFirstChildOfClass("BodyColors")
+		if bc then bc:Destroy() end
+	end
+	if a.shoes then col({"LeftFoot", "RightFoot"}, a.shoes) end
+	local ut = P("UpperTorso")
+	local function add(name, size, off, c)
+		local b = block(model, name, size, ut.CFrame * off, rgb(c[1], c[2], c[3]))
+		b.Material = Enum.Material.SmoothPlastic
+		weldTo(b, ut)
+	end
+	local sz = ut and ut.Size
+	if a.stripe then add("Stripe", Vector3.new(sz.X * 1.015, sz.Y * 0.2, sz.Z * 1.02), CFrame.new(0, sz.Y * 0.02, 0), a.stripe) end
+	if a.vest then
+		for _, sx in ipairs({-1, 1}) do add("Vest", Vector3.new(sz.X * 0.36, sz.Y * 0.98, sz.Z * 1.04), CFrame.new(sx * sz.X * 0.33, -sz.Y * 0.01, 0), a.vest) end
+	end
+	if a.tie then
+		add("Tie", Vector3.new(sz.X * 0.13, sz.Y * 0.72, 0.07), CFrame.new(0, -sz.Y * 0.04, -sz.Z * 0.5), a.tie)
+		add("Knot", Vector3.new(sz.X * 0.17, sz.Y * 0.11, 0.12), CFrame.new(0, sz.Y * 0.36, -sz.Z * 0.5), a.tie)
+	end
+	if a.hairColor then
+		for _, acc in ipairs(model:GetChildren()) do
+			if acc:IsA("Accessory") and (acc.AccessoryType == Enum.AccessoryType.Hair or acc.Name:lower():find("hair")) then
+				for _, d in ipairs(acc:GetDescendants()) do
+					if d:IsA("SurfaceAppearance") then
+						pcall(function() d.Color = rgb(a.hairColor[1], a.hairColor[2], a.hairColor[3]) end)
+					elseif d:IsA("MeshPart") then
+						d.TextureID = "" d.Color = rgb(a.hairColor[1], a.hairColor[2], a.hairColor[3])
+					end
+				end
+			end
+		end
+	end
+end
+
 local function buildAvatar(name, a)
 	local d = Instance.new("HumanoidDescription")
 	for k, v in pairs(R6BODY) do d[k] = v end
@@ -637,13 +708,14 @@ local function buildAvatar(name, a)
 	if a.sleeves then
 		-- Hemdaermel: Ober- und Unterarm in Hemdfarbe, die Haende bleiben Haut (nackte Arme wirken im Bild wie Kloetze)
 		local c = rgb(a.sleeves[1], a.sleeves[2], a.sleeves[3])
-		for _, n in ipairs({"LeftUpperArm", "LeftLowerArm", "RightUpperArm", "RightLowerArm"}) do
+		for _, n in ipairs(a.short and {"LeftUpperArm", "RightUpperArm"} or {"LeftUpperArm", "LeftLowerArm", "RightUpperArm", "RightLowerArm"}) do
 			local p = model:FindFirstChild(n)
 			if p then p.Color = c end
 		end
 		local bc = model:FindFirstChildOfClass("BodyColors")
 		if bc then bc:Destroy() end
 	end
+	if a.legs then assemble(model) flatParts(model, a) end
 	model.Parent = nil
 	assemble(model)
 	return model
@@ -838,6 +910,53 @@ local POSES = {
 	lie_hold = {RightShoulder = V(52, 24, 0), RightElbow = V(48), LeftShoulder = V(52, -24, 0), LeftElbow = V(48), Neck = V(20)},
 	lie_empty = {RightShoulder = V(0, 0, 70), LeftShoulder = V(0, 0, -70), RightElbow = V(30), LeftElbow = V(30), Neck = V(20)},
 }
+-- Klassenzimmer-Story. Sitzen am Pult = sit_table; "stuck" = am Stuhl festgeklebt hochdruecken (Becken kippt, der Stuhl geht
+-- mit); "turtle" = vorgebeugt mit dem Stuhl auf dem Ruecken (Oberkoerper fast waagerecht, Beine senkrecht)
+local function onSit(t) for _, j in ipairs({"RightHip", "LeftHip"}) do t[j] = t[j] or V(90) end for _, j in ipairs({"RightKnee", "LeftKnee"}) do t[j] = t[j] or V(-90) end t._sit = t._sit or 1 return t end
+POSES.stuck = onSit({Root = V(-24), RightKnee = V(-64), LeftKnee = V(-64), _sit = 0.7, Neck = V(16),
+	RightShoulder = V(46, 0, 10), RightElbow = V(8), LeftShoulder = V(46, 0, -10), LeftElbow = V(8)})
+POSES.sit_back = onSit({Waist = V(10), Neck = V(-4), RightShoulder = V(4, 0, 22), RightElbow = V(18), LeftShoulder = V(4, 0, -22), LeftElbow = V(18)})
+POSES.sit_down_point = onSit({RightShoulder = V(18, 0, 28), RightElbow = V(4), LeftShoulder = V(18, -10, 0), LeftElbow = V(35), Neck = V(-10)})
+POSES.sit_point_back = onSit({Waist = V(0, 38, 0), LeftShoulder = V(-62, 0, -38), LeftElbow = V(4), RightShoulder = V(18, 10, 0), RightElbow = V(35)})
+POSES.sit_lean = onSit({Waist = V(-16), Neck = V(12), RightShoulder = V(26, 12, 0), RightElbow = V(42), LeftShoulder = V(26, -12, 0), LeftElbow = V(42)})
+POSES.sit_bite = onSit({RightShoulder = V(30, 40, 0), RightElbow = V(80), LeftShoulder = V(32, -8, 0), LeftElbow = V(44), Waist = V(-8), Neck = V(-4)})
+POSES.sit_laugh = onSit({Waist = V(8), Neck = V(12), RightShoulder = V(6, 40, 0), RightElbow = V(66), LeftShoulder = V(6, -40, 0), LeftElbow = V(66)})
+POSES.sit_laugh2 = onSit({Waist = V(-14), Neck = V(6), RightShoulder = V(34, 6, 4), RightElbow = V(34), LeftShoulder = V(6, -40, 0), LeftElbow = V(66)})
+POSES.sit_palms = onSit({RightShoulder = V(6, 0, 56), RightElbow = V(88), LeftShoulder = V(6, 0, -56), LeftElbow = V(88)})
+POSES.sit_up_arms = onSit({RightShoulder = V(20, 0, 78), RightElbow = V(52), LeftShoulder = V(20, 0, -78), LeftElbow = V(52), Waist = V(4)})
+POSES.sit_book = onSit({RightShoulder = V(26, 18, 0), RightElbow = V(58), LeftShoulder = V(26, -18, 0), LeftElbow = V(58), Neck = V(-4)})
+POSES.sit_hands = onSit({RightShoulder = V(8, 14, 0), RightElbow = V(70), LeftShoulder = V(8, -14, 0), LeftElbow = V(70), Neck = V(-24), Waist = V(-6)})
+POSES.sit_cool = onSit({Waist = V(9), RightShoulder = V(-18, 0, 96), RightElbow = V(128), LeftShoulder = V(-18, 0, -96), LeftElbow = V(128)})
+POSES.sit_pull = onSit({Root = V(-16), _sit = 0.82, RightKnee = V(-74), LeftKnee = V(-74), Neck = V(14), RightShoulder = V(-6, 0, 16), RightElbow = V(6), LeftShoulder = V(-6, 0, -16), LeftElbow = V(6)})
+POSES.pocket = {RightShoulder = V(-34, 0, 14), RightElbow = V(34), LeftShoulder = V(4, 0, -10), LeftElbow = V(12), Neck = V(0, 0, 0)}
+POSES.turtle = {Root = V(-74), RightHip = V(74), LeftHip = V(74), Neck = V(58), RightShoulder = V(66, 0, 26), RightElbow = V(24), LeftShoulder = V(66, 0, -26), LeftElbow = V(24)}
+POSES.hang = {Root = V(-70), RightHip = V(50), LeftHip = V(50), RightKnee = V(-24), LeftKnee = V(-24), Neck = V(56),
+	RightShoulder = V(96, 0, 34), RightElbow = V(18), LeftShoulder = V(96, 0, -34), LeftElbow = V(18)}
+POSES.watch = {RightShoulder = V(0, 22, 0), RightElbow = V(70), LeftShoulder = V(-6, 0, -6), LeftElbow = V(22), Neck = V(-22)}
+POSES.watch_out = {RightShoulder = V(66, 4, 0), RightElbow = V(12), LeftShoulder = V(-6, 0, -6), LeftElbow = V(22)}
+POSES.watch_point = {RightShoulder = V(20, 18, 0), RightElbow = V(74), LeftShoulder = V(0, 0, -96), LeftElbow = V(6)}
+POSES.folded = {RightShoulder = V(8, 60, 0), RightElbow = V(84), LeftShoulder = V(2, -60, 0), LeftElbow = V(80)}
+POSES.clip_face = {RightShoulder = V(38, 12, 0), RightElbow = V(64), LeftShoulder = V(38, -12, 0), LeftElbow = V(64), Waist = V(-8), Neck = V(6)}
+POSES.side_down = {RightShoulder = V(2, 0, 9), RightElbow = V(10), LeftShoulder = V(2, 0, -9), LeftElbow = V(10)}
+POSES.lapel = {RightShoulder = V(4, 30, 0), RightElbow = V(72), LeftShoulder = V(4, -30, 0), LeftElbow = V(72), Neck = V(4)}
+POSES.present = {LeftShoulder = V(0, 0, -92), LeftElbow = V(8), RightShoulder = V(16, 20, 0), RightElbow = V(62)}
+POSES.kneel = {RightHip = V(88), RightKnee = V(-90), LeftHip = V(4), LeftKnee = V(-88), _sit = 0.92, RightShoulder = V(40, 0, 4), RightElbow = V(26), LeftShoulder = V(10, 0, -8), LeftElbow = V(16)}
+POSES.pat = {RightShoulder = V(76, 0, 16), RightElbow = V(10), LeftShoulder = V(2, 0, -9), LeftElbow = V(12)}
+POSES.phone = {RightShoulder = V(22, 22, 0), RightElbow = V(78), LeftShoulder = V(2, 0, -9), LeftElbow = V(10), Neck = V(-20)}
+POSES.point_fwd = {RightShoulder = V(84, 0, 4), RightElbow = V(4), LeftShoulder = V(8, 0, -30), LeftElbow = V(70), Waist = V(6)}
+POSES.sit_desk = onSit({RightShoulder = V(32, 8, 0), RightElbow = V(44), LeftShoulder = V(32, -8, 0), LeftElbow = V(44), Waist = V(2)})
+POSES.sit_slap = onSit({Waist = V(-8), Neck = V(8), RightShoulder = V(44, 0, 8), RightElbow = V(48), LeftShoulder = V(32, -8, 0), LeftElbow = V(44)})
+POSES.sit_fingers = onSit({RightShoulder = V(8, 0, 40), RightElbow = V(118), LeftShoulder = V(40, 0, -8), LeftElbow = V(50), Waist = V(4)})
+POSES.rule_point = {RightShoulder = V(26, 18, 0), RightElbow = V(78), LeftShoulder = V(0, 0, -146), LeftElbow = V(4), Neck = V(4)}
+POSES.present_r = {RightShoulder = V(10, 0, 98), RightElbow = V(6), LeftShoulder = V(16, -20, 0), LeftElbow = V(62)}
+POSES.show_side = {RightShoulder = V(18, 0, 34), RightElbow = V(104), LeftShoulder = V(2, 0, -9), LeftElbow = V(10)}
+POSES.cheer = {RightShoulder = V(10, 0, 152), RightElbow = V(16), LeftShoulder = V(10, 0, -152), LeftElbow = V(16), Neck = V(8)}
+POSES.arms_show = {RightShoulder = V(10, 0, 42), RightElbow = V(22), LeftShoulder = V(10, 0, -42), LeftElbow = V(22), Neck = V(-6)}
+POSES.point_left = {LeftShoulder = V(14, 0, -86), LeftElbow = V(4), RightShoulder = V(6, 50, 0), RightElbow = V(68), Waist = V(4)}
+POSES.point_side = {LeftShoulder = V(12, 0, -84), LeftElbow = V(4), RightShoulder = V(2, 0, 9), RightElbow = V(12), Neck = V(3)}
+POSES.hold_letter = {RightShoulder = V(30, 10, 0), RightElbow = V(56), LeftShoulder = V(30, -10, 0), LeftElbow = V(56), Neck = V(3)}
+POSES.hold_front = {RightShoulder = V(24, 6, 0), RightElbow = V(52), LeftShoulder = V(24, 0, -14), LeftElbow = V(30)}
+POSES.thumbs = {RightShoulder = V(34, 0, 26), RightElbow = V(70), LeftShoulder = V(8, 0, -30), LeftElbow = V(92)}
 Kit.POSES = POSES
 
 ------------------------------------------------------------------------------------------------ Regisseur
@@ -977,13 +1096,14 @@ function Actor:place(markName)
 	self.move = nil
 end
 
-function Actor:walkTo(markName, t, dur, arc, back)
+function Actor:walkTo(markName, t, dur, arc, back, run, keep)
 	local mk = findMark(markName)
 	if not mk then return end
 	local goal = CFrame.new(mk.Position + Vector3.new(0, self.hipY, 0)) * (mk.CFrame - mk.CFrame.Position)
 	-- arc > 0: Sprung (Bogen nach oben, Beine angezogen) statt Gehen
 	-- back: rueckwaerts (geschleudert) - die Figur dreht sich nicht in Laufrichtung
-	self.move = {from = self.cf, to = goal, t0 = t, dur = math.max(0.2, dur or 1.0), arc = arc, back = back}
+	-- run: rennen (gleichmaessig, grosse Schritte); keep: Schritte nicht ausklingen lassen (laeuft aus dem Bild)
+	self.move = {from = self.cf, to = goal, t0 = t, dur = math.max(0.2, dur or 1.0), arc = arc, back = back, run = run, keep = keep}
 end
 
 -- "sit+point" usw.: zwei Posen uebereinander (die zweite gewinnt bei gleichen Gelenken)
@@ -1009,8 +1129,16 @@ function Actor:setPose(name, t, dur)
 	self.poseDur = dur or 0.22
 end
 
+-- schnell rein, minimal drueber, zurueck (wie von Hand animiert) statt gleichfoermig
+local function springy(x)
+	x = clamp(x, 0, 1)
+	local c = 1.1
+	return 1 + (c + 1) * (x - 1) ^ 3 + c * (x - 1) ^ 2
+end
+
 function Actor:currentPose(t)
-	local a = smooth((t - self.poseT0) / math.max(0.01, self.poseDur))
+	local x = (t - self.poseT0) / math.max(0.01, self.poseDur)
+	local a = Kit.clean and springy(x) or smooth(x)
 	local out = {}
 	for joint in pairs(JOINTS) do
 		local from = self.poseFrom[joint] or V()
@@ -1130,6 +1258,12 @@ function Actor:solveReach(key, r, t)
 	C.Transform = C.Transform:Lerp(CFrame.new(), w)
 end
 
+function Actor:lookNow(t)
+	local L = self.lookMove
+	if not L then return self.lookYaw end
+	return L.from + (L.to - L.from) * smooth((t - L.t0) / 0.2)
+end
+
 function Actor:update(t, dt)
 	-- Position (Gehen)
 	local walking = false
@@ -1144,7 +1278,7 @@ function Actor:update(t, dt)
 		elseif a >= 0 then
 			local jumping = mv.arc and mv.arc > 0
 			walking = not jumping
-			local e = jumping and a or smooth(a)
+			local e = (jumping or mv.run) and a or smooth(a)
 			local pos = mv.from.Position:Lerp(mv.to.Position, e)
 			if jumping then pos = pos + Vector3.new(0, mv.arc * math.sin(math.pi * a), 0) end
 			local dir = (mv.to.Position - mv.from.Position) * Vector3.new(1, 0, 1)
@@ -1152,6 +1286,12 @@ function Actor:update(t, dt)
 			local rot = (mv.from - mv.from.Position):Lerp(mv.to - mv.to.Position, smooth(a))
 			if dir.Magnitude > 0.5 and a < 0.85 and not mv.back then
 				rot = CFrame.lookAt(Vector3.new(), dir.Unit) - Vector3.new()
+				if Kit.clean then
+					-- weich in die Laufrichtung hinein und am Ziel weich heraus drehen
+					local f = mv.from - mv.from.Position
+					if a < 0.15 then rot = f:Lerp(rot, smooth(a / 0.15)) end
+					if a > 0.7 and not mv.run then rot = rot:Lerp(mv.to - mv.to.Position, smooth((a - 0.7) / 0.15)) end
+				end
 			end
 			cf = CFrame.new(pos) * rot
 			self.jumping = jumping
@@ -1171,7 +1311,26 @@ function Actor:update(t, dt)
 	local s = self.scale
 	local sitDrop = (pose._sit or 0) * 1.0 * s
 	local bob = 0
-	if walking then
+	if walking and Kit.clean and self.move then
+		-- Schrittlaenge passt zum Weg: die Fuesse rutschen nicht. run = vorgelehnt, grosse Schritte, Arme angewinkelt
+		local mv = self.move
+		local dist = ((mv.to.Position - mv.from.Position) * Vector3.new(1, 0, 1)).Magnitude
+		local a = clamp((t - mv.t0) / mv.dur, 0, 1)
+		local run = mv.run
+		local amp = run and 44 or 27
+		local stride = (run and 6.6 or 3.9) * s
+		local ph = (run and a or smooth(a)) * dist / stride * 2 * math.pi
+		local sw, k = math.sin(ph), math.min(1, a / 0.12, (1 - a) / 0.12)
+		if mv.keep then k = 1 end
+		pose.RightHip = pose.RightHip + V(amp * sw * k)
+		pose.LeftHip = pose.LeftHip + V(-amp * sw * k)
+		pose.RightKnee = pose.RightKnee + V((run and -62 or -34) * math.max(0, math.sin(ph - 1.9)) * k)
+		pose.LeftKnee = pose.LeftKnee + V((run and -62 or -34) * math.max(0, math.sin(ph - 1.9 + math.pi)) * k)
+		if not self.pose.RightShoulder then pose.RightShoulder = pose.RightShoulder + V(-(run and 46 or 22) * sw * k) if run then pose.RightElbow = pose.RightElbow + V(70 * k) end end
+		if not self.pose.LeftShoulder then pose.LeftShoulder = pose.LeftShoulder + V((run and 46 or 22) * sw * k) if run then pose.LeftElbow = pose.LeftElbow + V(70 * k) end end
+		if run and not self.pose.Root then pose.Waist = pose.Waist + V(-12 * k) end
+		bob = (run and 0.2 or 0.07) * s * math.abs(math.cos(ph)) * k
+	elseif walking then
 		local ph = t * 9.5
 		local sw = math.sin(ph)
 		pose.RightHip = pose.RightHip + V(28 * sw)
@@ -1196,10 +1355,27 @@ function Actor:update(t, dt)
 			self.wiggle = nil
 		end
 	end
+	-- Schleifen (Lachen, Zappeln, Zittern): Liste {Gelenk, x, y, z, Hz, Phase}; "bob" hebt die ganze Figur
+	if self.loop then
+		local lt = t - (self.loopT0 or 0)
+		local k = smooth(lt / 0.18)
+		for _, l in ipairs(self.loop) do
+			local w = math.sin((lt * l[5] + (l[6] or 0)) * 2 * math.pi) * k
+			if l[1] == "bob" then bob = bob + (l[2] or 0) * (0.5 + 0.5 * w) else pose[l[1]] = (pose[l[1]] or V()) + V(l[2] * w, l[3] * w, l[4] * w) end
+		end
+	end
+	if Kit.clean and self.speaking then
+		-- beim Reden geht der Kopf mit (weich ein- und ausgeblendet), sonst wirkt die Figur wie eine Puppe
+		local on = 0
+		for _, w in ipairs(self.speaking) do if t >= w[1] - 0.05 and t <= w[2] + 0.08 then on = 1 break end end
+		self.nod = (self.nod or 0) + (on - (self.nod or 0)) * math.min(1, dt * 9)
+		pose.Neck = pose.Neck + V(3.4 * self.nod * math.sin(t * 9.4), 2.2 * self.nod * math.sin(t * 4.1), 1.6 * self.nod * math.sin(t * 5.3))
+		pose.Waist = pose.Waist + V(1.4 * self.nod * math.sin(t * 4.7))
+	end
 	-- Atmen und leichtes Schwanken
 	local br = math.sin(t * 2.1 + self.seed)
 	pose.Waist = pose.Waist + V(1.2 * br)
-	pose.Neck = pose.Neck + V(0.8 * math.sin(t * 1.3 + self.seed), self.lookYaw, 0)
+	pose.Neck = pose.Neck + V(0.8 * math.sin(t * 1.3 + self.seed), Kit.clean and self:lookNow(t) or self.lookYaw, 0)
 	self.root.CFrame = cf + Vector3.new(0, bob - sitDrop, 0)
 	for joint, mo in pairs(self.motors) do
 		local v = pose[joint]
@@ -1453,6 +1629,25 @@ local function applyLight(kind)
 		cc.Parent = Lighting
 		return
 	end
+	if kind == "class" then
+		-- heller Vormittag im Klassenzimmer (wie Gneef): Sonne faellt durch die Fenster, warme Waende, kraeftige Farben
+		Lighting.ClockTime = 9.6
+		Lighting.GeographicLatitude = 30
+		Lighting.Brightness = 2.2
+		Lighting.Ambient = rgb(142, 133, 120)
+		Lighting.OutdoorAmbient = rgb(136, 131, 122)
+		Lighting.EnvironmentDiffuseScale = 0.25
+		Lighting.EnvironmentSpecularScale = 0.2
+		Lighting.ExposureCompensation = 0.08
+		local cc = Lighting:FindFirstChild("StoryCC") or Instance.new("ColorCorrectionEffect")
+		cc.Name = "StoryCC"
+		cc.Saturation = 0.14
+		cc.Contrast = 0.07
+		cc.Brightness = 0.01
+		cc.TintColor = rgb(255, 250, 242)
+		cc.Parent = Lighting
+		return
+	end
 	if kind == "fair" then
 		-- Rummel am Tag (wie Gneef): klarer Nachmittag, Sonne schraeg von vorn-links, weiche Schatten, kraeftige Farben
 		Lighting.ClockTime = 14.4
@@ -1553,7 +1748,8 @@ local function runCue(c, t)
 		local A = State.actors[c.actor]
 		if not A then return end
 		if c.place then A:place(c.place) end
-		if c.walk then A:walkTo(c.walk, t, c.dur, c.arc, c.back) end
+		if c.walk then A:walkTo(c.walk, t, c.dur, c.arc, c.back, c.run, c.keep) end
+		if c.loop ~= nil then A.loop = c.loop or nil A.loopT0 = t end
 		if c.chew then A.chewing = {t, t + c.chew} end
 		if c.shadow ~= nil then
 			local hl = A.model:FindFirstChild("StoryShadow")
@@ -1588,7 +1784,7 @@ local function runCue(c, t)
 			for key, r in pairs(c.reach) do A:setReach(key, r, t) end
 		end
 		if c.face then A.expr = c.face end
-		if c.look ~= nil then A.lookYaw = c.look end
+		if c.look ~= nil then A.lookMove = {from = A:lookNow(t), to = c.look, t0 = t} A.lookYaw = c.look end
 		if c.pale then A.pale = c.pale end
 		if c.flush ~= nil then A.flush = c.flush end
 		if c.wiggle then A.wiggle = {joint = c.wiggle.joint, amp = c.wiggle.amp, hz = c.wiggle.hz, t0 = t, dur = c.wiggle.dur or 1} end
@@ -1746,15 +1942,22 @@ local function update(t, dt)
 			if tcf then cf = tcf end
 		end
 		local age = t - sh.t0
-		cf = cf * CFrame.new(0, 0, -sh.push * math.min(age, 3))
 		local sp = sh.spec
+		if sp.pos2 then
+			local a = sp.lin and clamp(age / (sp.dur or 2), 0, 1) or smooth(age / (sp.dur or 2))
+			local p = Vector3.new(sp.pos[1], sp.pos[2], sp.pos[3]):Lerp(Vector3.new(sp.pos2[1], sp.pos2[2], sp.pos2[3]), a)
+			local l = Vector3.new(sp.look[1], sp.look[2], sp.look[3]):Lerp(Vector3.new((sp.look2 or sp.look)[1], (sp.look2 or sp.look)[2], (sp.look2 or sp.look)[3]), a)
+			cf = CFrame.lookAt(p, l)
+			sh.focus = l                      -- Schaerfe faehrt mit (sonst wird die laufende Figur unscharf)
+		end
+		cf = cf * CFrame.new(0, 0, -sh.push * math.min(age, 4))
 		-- Ruck-Zoom: startet weiter weg (snap > 0) oder naeher (snap < 0) und schnappt in 0,22 s auf die Einstellung
 		if sp.snap and age < 0.22 then
 			local k = 1 - (age / 0.22)
 			cf = cf * CFrame.new(0, 0, sp.snap * 3 * k * k)
 		end
 		-- Schraeglage und Handkamera (leichtes Schwanken, immer an)
-		local hand = sp.hand or 0.35
+		local hand = sp.hand or (Kit.clean and 0.1 or 0.35)
 		cf = cf * CFrame.Angles(rad(hand * 0.5 * math.sin(t * 2.3)), rad(hand * 0.6 * math.sin(t * 1.7 + 2)), rad((sp.roll or 0) + hand * 0.4 * math.sin(t * 1.3 + 1)))
 		-- Reissschwenk: die ersten 0,16 s vom letzten Bild herueberziehen
 		if sp.whip and sh.from and age < 0.16 then
@@ -1773,6 +1976,7 @@ local function update(t, dt)
 		local dof = State.dof
 		if dof then
 			local _, _, focus = camFor(sh.spec)
+			focus = sh.focus or focus
 			if focus then
 				local d = (focus - cf.Position).Magnitude
 				local k = sh.spec.kind
@@ -1851,6 +2055,21 @@ function Kit.play(json, startAt, freeze)
 	-- freeze = true: Standbild bei startAt (zum Pruefen einzelner Einstellungen), laeuft bis zum naechsten play()
 	if Kit.conn then Kit.conn:Disconnect() Kit.conn = nil end
 	local data = HttpService:JSONDecode(json)
+	Kit.clean = data.clean == true        -- saubere Bewegungen (seit glued-chair); aeltere Stories bleiben, wie sie sind
+	-- Posen und Marken duerfen auch in der Zeitleiste stehen (zum Feilen ohne Neustart): poses = {name = {Gelenk = {x, y, z}}},
+	-- marks = {Name = {x, y, z, drehung, neigung, rolle}} in Weltkoordinaten
+	for name, p in pairs(data.poses or {}) do
+		local q = {}
+		for j, v in pairs(p) do q[j] = type(v) == "table" and V(v[1], v[2], v[3]) or v end
+		POSES[name] = q
+	end
+	for name, v in pairs(data.marks or {}) do
+		local folder = workspace.StorySet_Kitchen.Marks
+		local m = folder:FindFirstChild(name) or Instance.new("Part")
+		m.Name, m.Size, m.Transparency, m.Anchored, m.CanCollide, m.CanQuery = name, Vector3.new(0.4, 0.4, 0.4), 1, true, false, false
+		m.CFrame = CFrame.new(v[1], v[2], v[3]) * CFrame.Angles(0, rad(v[4] or 0), 0) * CFrame.Angles(rad(v[5] or 0), 0, 0) * CFrame.Angles(0, 0, rad(v[6] or 0))
+		m.Parent = folder
+	end
 	local gui = Kit.prepare()
 	State = {actors = {}, holds = {}, hats = {}, doors = {}, doorAngle = {}, moves = {}, follow = {}, shot = nil, dim = gui.Dim,
 		fades = {}, fadeVal = {}, blink = {}, dof = Kit.dof}

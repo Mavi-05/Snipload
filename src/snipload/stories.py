@@ -147,13 +147,13 @@ STORIES = [
         "set": "classroom",
         "music": [(0, "school")],
         "sfx": [   # nur echte Geraeusche dessen, was passiert - nichts doppeln, was eine Stimme schon macht
-                (7, 3, "classlaugh", -14), (7, 18, "stitch", -8), (17, 18, "squish", -8), (21, 29, "doorbang", -6),
-                (22, 10, "classlaugh", -13),
+                (6, 6, "tick", -14), (7, 3, "classlaugh", -14), (7, 19, "stitch", -8), (12, 4, "tick", -14),
+                (17, 15, "squish", -8), (21, 29, "doorbang", -6), (22, 8, "classlaugh", -13), (24, 12, "pat", -10),
         ],
         "cast": {
             # Chase, ~14: grinst, spielt den Engel, am Ende zappelt er im Tuerrahmen
             "bully": ("Bully", "Chase, about 14 - class clown who superglued the hero to his chair",
-                      ["hxPRa8HUuKYsm1kiWDEi", "x8xv0H8Ako6Iw3cKXLoC", "yl2ZDV1MzN4HbQJbMihG"]),
+                      ["own:Bully", "hxPRa8HUuKYsm1kiWDEi", "x8xv0H8Ako6Iw3cKXLoC", "yl2ZDV1MzN4HbQJbMihG"]),
             # die Stimme vom Nachbarn: "kannst du immer wieder gerne benutzen" (19.12.2026)
             "teacher": ("Teacher", "Mr. Grimes - strict teacher with a stopwatch who never listens",
                         ["IRHApOXLvnW57QJPQH2P", "fnYMz3F5gMEDGMWcH1ex", "FrS6cKLB1wg4WYgPa9GW"]),
@@ -623,7 +623,7 @@ STORIES = [
         "cast": {
             # stellt die Falle, ist selbst die Diebin - streng, dann ertappt
             "mom": ("Mom", "Sets a flour trap for the cookie thief – and is the thief herself",
-                    ["dRRLDzRFSmezEXHCe9CL", "OQrrlJzzrWm1BHlZomP5", "QtY3JBOUKEB5xzrRfOKc", "Qhy2bSYK542yAXdN9GOb"]),
+                    ["own:Lady", "dRRLDzRFSmezEXHCe9CL", "OQrrlJzzrWm1BHlZomP5", "QtY3JBOUKEB5xzrRfOKc", "Qhy2bSYK542yAXdN9GOb"]),
             # ein trockener Satz am Morgen - ruhig und tief wirkt am lustigsten
             "dad": ("Dad", "Finds the bunny-slipper footprints the next morning",
                     ["rMR2aFus0sn0UHn8eNS0", "tb9W2lO0OGBhOGgSG7EC", "gOupLcAkjEnguROwi4oS"]),
@@ -870,7 +870,7 @@ def listing(cfg):
         chars = []
         for c in characters(s):
             info = char_info(s, c)
-            chars.append({"id": c, "label": _(info["label"]), "desc": info["desc"], "picks": info["picks"],
+            chars.append({"id": c, "label": _(info["label"]), "desc": info["desc"], "picks": resolve_picks(cfg, info["picks"]),
                           "voice": cast.get(c), "mine": c in mine})
         out.append({"id": s["id"], "title": s["title"], "words": word_count(s), "est_s": est_seconds(s),
                     "roles": roles(s), "chars": chars,
@@ -1128,26 +1128,60 @@ def options(vlist):
     return out
 
 
-def main_with_own(vlist, current=None, seen=()):
-    """Stimme der Hauptfigur: ein neuer eigener Klon (noch nicht in seen) wird sie - einmal je Klon, danach bleibt,
-    was der Nutzer selbst waehlt. Gibt es die Wahl nicht mehr: der neueste Klon, sonst mein erster Vorschlag.
+# Eigene Klone, die der Nutzer fuer Nebenfiguren eingesprochen hat (21.12.2026): nie von selbst die Hauptstimme.
+# In "cast" stehen sie als "own:<name>" - die id kennt nur sein Konto (cfg["story_own_ids"], fuellt das Backend).
+OWN_ROLES = ("lady", "bully", "kid", "child", "teacher", "grandpa", "grandma", "opa", "oma", "dad", "mom", "sister", "brother")
+OWN = "own:"
+
+
+def own_role(name):
+    """Ist dieser eigene Klon fuer eine Nebenfigur? (Lady, Bully ... - nicht "Martin 2.0")"""
+    return any(w in OWN_ROLES for w in re.findall(r"[a-z]+", (name or "").lower()))
+
+
+def own_ids(vlist):
+    """{"lady": voice_id, ...} der eigenen Klone (bei gleichem Namen der neueste)"""
+    out = {}
+    for v in sorted((v for v in vlist if v.get("own")), key=lambda v: int(v.get("made") or 0)):
+        out[(v.get("name") or "").strip().lower()] = v["id"]
+    return out
+
+
+def main_with_own(vlist, current=None, seen=(), repair=False):
+    """Stimme der Hauptfigur: der erste eigene Klon (noch nicht in seen) wird sie; spricht schon ein eigener Klon, bleibt
+    er es (weitere Klone sind fuer Nebenfiguren: "Lady", "Bully"). Danach bleibt, was der Nutzer selbst waehlt. Gibt es die
+    Wahl nicht mehr: der neueste Klon, sonst mein erster Vorschlag. repair (einmal): bis 4.1.97 wurde jeder neue Klon
+    Hauptstimme - steht dort eine Nebenfigur, zurueck zur eigentlichen Stimme.
     -> (voice_id, seen neu, id des neuen Klons oder None)"""
     ok = {v["id"] for v in vlist} | set(VOICES)
     seen = set(seen or ())
     own = own_voices(vlist)
-    new = next((v for v in own if v not in seen), None)
-    if new:
+    names = {v["id"]: v.get("name") for v in vlist}
+    lead = [v for v in own if not own_role(names.get(v))]
+    new = next((v for v in lead if v not in seen), None)
+    if current in own and not (repair and own_role(names.get(current)) and lead):
+        main, new = current, None
+    elif repair and current in own:
+        main, new = lead[0], None
+    elif new:
         main = new
     elif current in ok:
         main = current
     else:
-        main = own[0] if own else MAIN_PICKS[0]
+        main = lead[0] if lead else own[0] if own else MAIN_PICKS[0]
     return main, sorted(seen | set(own)), new
 
 
 def characters(story):
     """Figuren der Story ausser der Hauptfigur, in der Reihenfolge ihres ersten Auftritts."""
     return [r for r in roles(story) if r != MAIN]
+
+
+def resolve_picks(cfg, picks):
+    """Vorschlaege als voice_ids: "own:Lady" -> der Klon des Nutzers, gibt es ihn im Konto nicht, faellt er weg"""
+    ids = (cfg or {}).get("story_own_ids") or {}
+    out = [ids.get(p[len(OWN):].lower()) if p.startswith(OWN) else p for p in picks]
+    return [p for p in out if p]
 
 
 def char_info(story, char):
@@ -1167,7 +1201,7 @@ def cast_for(cfg, story):
     out = {MAIN: main}
     used = {main}
     for c in characters(story):
-        picks = char_info(story, c)["picks"]
+        picks = resolve_picks(cfg, char_info(story, c)["picks"])
         vid = mine.get(c) or next((p for p in picks if p not in used), None) or (picks[0] if picks else None)
         if vid:
             out[c] = vid
@@ -1644,6 +1678,8 @@ SOUNDS = {
     "stitch": ("Fabric seam tears open by one stitch, tiny sharp rip and pop", 0.5),
     "squish": ("Wet squish, someone sits down on an open tube of glue, short and funny", 0.6),
     "doorbang": ("A wooden chair slams into a door frame and jams, loud wooden bang with a short rattle", 0.9),
+    "tick": ("A stopwatch ticking fast, close up, clean", 1.0),
+    "pat": ("Three friendly pats on a plastic chair, short dull knocks", 0.9),
     "treehit": ("Someone bumps into a Christmas tree, branches rustle, a few ornaments jingle, short", 0.8),
     "slip": ("Cartoon slip, someone slips on paper, quick squeaky slide up", 0.5),
     "tink": ("A small metal ring bouncing a few times on a wooden floor, tiny tinks", 0.9),

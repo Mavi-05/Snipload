@@ -675,20 +675,30 @@ def run(out_path):
             main3, _s3, new3 = stories.main_with_own(vl3, main2, seen2)
             if main3 != "own_3" or new3 != "own_3":
                 raise RuntimeError(f"noch neuerer Klon: {main3}")
+            # Klone fuer Nebenfiguren (Lady, Bully) werden nie Hauptstimme; stand schon eine drin, einmal zurueck
+            vl4 = vl + [{"id": "own_l", "name": "Lady", "own": True, "made": 9000}]
+            if stories.main_with_own(vl4, "own_new", seen2)[0] != "own_new" or \
+                    stories.main_with_own(vl4, "own_l", seen2, repair=True)[0] != "own_new" or \
+                    stories.main_with_own(vl4, "own_l", seen2)[0] != "own_l" or \
+                    stories.main_with_own(vl4, alex, [*seen2, "own_l"])[0] != alex:
+                raise RuntimeError("Nebenfigur-Klon als Hauptstimme")
             if stories.main_with_own([v for v in vl if not v["own"]], None, [])[0] != stories.MAIN_PICKS[0]:
                 raise RuntimeError("ohne Klon nicht der erste Vorschlag")
             # Stimmen je Story: jede Figur hat meine Vorschlaege (aus der Sammlung), eigene Wahl gilt nur fuer die Story
             for st in stories.STORIES:
                 for c in stories.characters(st):
                     picks = stories.char_info(st, c)["picks"]
-                    if not picks or any(v not in stories.VOICES for v in picks):
+                    lib = [v for v in picks if not v.startswith(stories.OWN)]
+                    if not lib or any(v not in stories.VOICES for v in lib):
                         raise RuntimeError(f"{st['id']}: Figur {c} ohne Stimmen aus der Sammlung")
             st = stories.get("cookie-trap")
             cfg = {"story_cast": {"narrator": "own_new"}}
             cast = stories.cast_for(cfg, st)
-            want = {"narrator": "own_new", **{c: stories.char_info(st, c)["picks"][0] for c in stories.characters(st)}}
+            want = {"narrator": "own_new", **{c: stories.resolve_picks(cfg, stories.char_info(st, c)["picks"])[0] for c in stories.characters(st)}}
             if cast != want or len(set(cast.values())) != len(cast):
                 raise RuntimeError(f"Besetzung: {cast}")
+            if stories.cast_for(dict(cfg, story_own_ids=stories.own_ids(vl4)), st)["mom"] != "own_l":
+                raise RuntimeError("Lady spricht nicht die Mutter")
             cfg["story_casts"] = {st["id"]: {"mom": "eigene"}}
             if stories.cast_for(cfg, st)["mom"] != "eigene" or stories.cast_for(cfg, st)["dad"] != want["dad"]:
                 raise RuntimeError("eigene Wahl fuer eine Figur")

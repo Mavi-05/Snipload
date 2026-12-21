@@ -1150,14 +1150,18 @@ class Backend:
         return (self.cfg.get("story_cast") or {}).get(stories.MAIN) or stories.MAIN_PICKS[0]
 
     def _story_main_for(self, vl):
-        """Stimme der Hauptfigur (gilt fuer alle Stories). Taucht ein neuer eigener Klon im Konto auf (die Stimme des
-        Nutzers), spricht er ab jetzt die Hauptfigur - einmal je Klon, danach bleibt, was der Nutzer waehlt.
+        """Stimme der Hauptfigur (gilt fuer alle Stories). Der erste eigene Klon im Konto (die Stimme des
+        Nutzers) spricht die Hauptfigur; weitere Klone (Lady, Bully) sind fuer Nebenfiguren und aendern sie nicht.
         -> (voice_id, Name des neuen Klons oder None)"""
         cur = (self.cfg.get("story_cast") or {}).get(stories.MAIN)
-        main, seen, new = stories.main_with_own(vl, cur, self.cfg.get("story_own_seen"))
-        if main != cur or seen != sorted(self.cfg.get("story_own_seen") or []):
+        main, seen, new = stories.main_with_own(vl, cur, self.cfg.get("story_own_seen"), repair=not self.cfg.get("story_main_fix"))
+        ids = stories.own_ids(vl)
+        if main != cur or seen != sorted(self.cfg.get("story_own_seen") or []) or ids != self.cfg.get("story_own_ids") \
+                or not self.cfg.get("story_main_fix"):
             self.cfg["story_cast"] = {stories.MAIN: main}
             self.cfg["story_own_seen"] = seen
+            self.cfg["story_own_ids"] = ids
+            self.cfg["story_main_fix"] = True
             self.save()
         return main, next((v["name"] for v in vl if new and v["id"] == new), None)
 

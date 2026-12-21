@@ -262,3 +262,24 @@ je Satz? Je ~2 s eine Einstellung, und jede zeigt das gerade Gesagte? Erstes Bil
 - Ton ohne ElevenLabs: roblox/audio_christmas.py (gemeinfreie Melodien, Piepen, Ring, Klatschen selbst erzeugt).
   Musik real 15-18 dB unter der Stimme messen (Ducking kostet zusaetzlich), Geraeusche mindestens 6 dB darunter.
 - roblox/tlpatch.py kann jetzt auch Hinweise einfuegen und loeschen.
+
+### Gelernt bei glued-chair (21.12.2026)
+- **Ablauf, der schnell geht:** Set + Zeitleiste schreiben -> Place-Datei bauen (`make_place.py --base` mit den Modellen aus der
+  alten Datei) -> Bogen mit einem Standbild je Einstellung -> ganze Story in fuenf Stuecken aufnehmen (30 s ist die Grenze
+  je Aufnahme) -> alle 0,4 s ein Bild ansehen -> gebuendelt korrigieren -> noch einmal aufnehmen.
+- **Licht:** keine Punktlichter im Raum, sie ueberstrahlen alles. Umgebungslicht um 140, Sonne nur durch die Fenster, Decke wirft
+  Schatten (`applyLight("class")`). Weisse Kleidung ist der Pruefstein: man muss Falten sehen.
+- **Figuren im Weg:** wer am Bildrand oder davor stoert (Sitznachbar, Lehrer, der Held selbst), geht fuer diese eine Einstellung auf
+  die Marke `CL_Off`. Beim Schnitt merkt das niemand.
+- **Beim Schnitt steht die neue Pose sofort** (blend 0,01 setzt `_words_to_beats` von selbst); Bewegung im Bild nur, wenn sie
+  gewollt ist (blend/walk nennen).
+- **Neue Posen zuerst als Bogen pruefen** (18 Figuren nebeneinander, Zeitleiste mit `marks`), nicht erst in der Geschichte.
+  Arme in Ellbogen + Schulter zusammen hoechstens ~90 Grad, sonst liegt der Arm vor dem Gesicht.
+- **Kamera:** Figur beim Reden H 6,4-7,5, Gesicht 4,6-5, mindestens zwei Drittel der Einstellungen zeigen den Koerper ab Tisch
+  oder ganz. Faehrt die Kamera mit, `lin=True` (sonst ueberholt sie den Laeufer), Laeufer mittig halten.
+- **TextScaled endet bei 100 px:** Schilder mit 80 Pixeln je Stud lassen, hoehere Werte machen grosse Schrift winzig.
+- **Wasserzeichen (User 21.12.):** "StoryBlox" klein in der Welt selbst, genau EINE Stelle je Video, passend zum Ort (hier Kreide in
+  der Tafelecke, `nm` in set_classroom.luau). Nie als Einblendung, nie auf mehreren Dingen, nicht auf der Uhr.
+- **Untertitel (User 21.12.):** Rand und Schatten satt schwarz wie bei Gneef (STYLE in storycut.py).
+- **Eigene Stimmen des Users:** "Lady" fuer ein paar Frauen, "Bully" fuer freche Jungs - in `cast` als `own:Lady` / `own:Bully` nach
+  vorn stellen. Weitere kommen. Hauptfigur bleibt immer "Martin 2.0".

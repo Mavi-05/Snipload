@@ -522,7 +522,8 @@ def build_ass(words, style, width, height, speed=1.0, offset=0.0):
     primary = _ass_color(st["color"])
     hl = _ass_color(st["hl_color"])
     outline_c = _ass_color(st["outline_color"])
-    back = _ass_color(st["box_color"] if box else st["shadow_color"], 1 - float(st["box_opacity"]) if box else 0.35)
+    back = _ass_color(st["box_color"] if box else st["shadow_color"],
+                      1 - float(st["box_opacity"]) if box else 1 - float(st.get("shadow_opacity", 0.65)))
     border_style = 3 if box else 1
     if box:
         bord = max(bord, round(em * 0.18, 1))

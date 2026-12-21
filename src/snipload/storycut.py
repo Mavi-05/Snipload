@@ -24,10 +24,11 @@ MUSIC_DUCK = "threshold=0.02:ratio=2.5:attack=15:release=450"    # waehrend gesp
 LEAD = 0.06           # Schnitt so viel vor dem ersten Wort der Zeile (wirkt im Takt)
 SKIP = 0.25           # so viel vom Anfang jeder Aufnahme weglassen (Roblox braucht einen Moment)
 
-# Untertitel wie bei den grossen Story-Shorts: ein Wort (kurze Woerter paarweise), weiss, fett, weicher Schatten,
-# eher klein, bei etwa drei Vierteln der Hoehe
+# Untertitel wie bei den grossen Story-Shorts: ein Wort (kurze Woerter paarweise), weiss, fett, bei etwa drei Vierteln der
+# Hoehe. Rand und Schatten satt schwarz (User 21.12.2026: "schwarzer machen wie His Story und der Roblox-Channel");
+# gemessen bei Gneef: Rand rund 8 px bei 1080 Breite, dazu ein harter schwarzer Schatten nach unten
 STYLE = dict(captions.DEFAULT_STYLE, preset="story", font="Montserrat ExtraBold", size=4.6, color="#ffffff",
-             hl_mode="none", outline=3.5, outline_color="#000000", shadow=8.0, uppercase=False, pos=74.0,
+             hl_mode="none", outline=9.0, outline_color="#000000", shadow=5.5, shadow_opacity=1.0, uppercase=False, pos=74.0,
              words=1, lines=1, anim="pop", word_pop=False)
 PAIR_MAX = 11         # zwei kurze Woerter zusammen ("I was", "in my", "a giant"), wenn zusammen hoechstens so lang
 
