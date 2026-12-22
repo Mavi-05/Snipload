@@ -17,7 +17,7 @@ import urllib.parse
 import uuid
 import webbrowser
 
-from . import (APP, aefertig, autoclips, captions, chat, editors, eigenclown, eigentext, facecam, facefind, fakereact, finish, i18n, jumpscare, memecut,
+from . import (APP, aefertig, autoclips, blenderwerk, captions, chat, editors, eigenclown, eigentext, facecam, facefind, fakereact, finish, i18n, jumpscare, memecut,
                memes, pastshorts, search, stories, storycut, suggestions, titelmass, tools, updater, upscale)
 from .i18n import _
 from .jobs import Job, JobQueue
@@ -84,6 +84,7 @@ class Backend:
         self._lock = threading.Lock()
         updater.cleanup_leftovers()
         self.autoclips = autoclips.Watcher(self)
+        self.blender = blenderwerk.Werkstatt(self.cfg, self.emit, ruhe=lambda: any(j.active for j in self.queue.jobs))
 
     # ================================================================ Hilfen
     def save(self):
@@ -171,6 +172,7 @@ class Backend:
         return c
 
     def _startup_checks(self):
+        self.blender.start()
         self.api_tools_status()
         time.sleep(1.5)
         if self.cfg.get("auto_update", True):
@@ -1120,8 +1122,13 @@ class Backend:
                 "folder": stories.base_dir(self.cfg), "done_folder": stories.done_dir(self.cfg), "roles": roles, "tempo": self._story_tempo(),
                 "tempos": list(stories.TEMPOS), "main_picks": list(stories.MAIN_PICKS),
                 "captions": bool(self.cfg.get("story_captions", True)),
-                "music": bool(self.cfg.get("story_music", True)),
+                "music": bool(self.cfg.get("story_music", True)), "blender": self.blender.state(),
                 "watermark": str(self.cfg.get("story_watermark", storycut.WATERMARK))}
+
+    def api_blender_stop(self):
+        """Rendern anhalten (der Auftrag ist damit weg, ein neuer faengt neu an)"""
+        self.blender.cancel()
+        return True
 
     def api_story_watermark(self, text):
         """Name, der klein und halb durchsichtig im Video steht (leer = keiner)."""
@@ -2360,7 +2367,7 @@ class Backend:
     # ================================================================ Updates
     def _busy(self):
         """Laeuft gerade etwas, das ein Neustart abbrechen wuerde?"""
-        return any(j.active for j in self.queue.jobs) or any(t.status == "running" and not t.cancelled for t in list(self.tasks.values()))
+        return bool(self.blender.now) or any(j.active for j in self.queue.jobs) or any(t.status == "running" and not t.cancelled for t in list(self.tasks.values()))
 
     def _install_soon(self):
         """Das Update liegt bereit: warten, bis nichts mehr laeuft, dann zaehlt die Oberflaeche kurz herunter und startet neu.

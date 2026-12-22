@@ -194,13 +194,29 @@ jobs:
           Say "Papierkorb: $((New-Object -ComObject Shell.Application).NameSpace(10).Items().Count)"
           Get-Process Snipload -ErrorAction SilentlyContinue | Stop-Process -Force
 
+      - name: Probe Blender-Werkstatt (echtes Blender fuer Windows, rendert auf der CPU)
+        if: github.ref != 'refs/heads/main'
+        continue-on-error: true
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $ProgressPreference = "SilentlyContinue"
+          $idx = (Invoke-WebRequest "https://download.blender.org/release/Blender5.3/" -UseBasicParsing).Content
+          $zip = [regex]::Matches($idx, 'blender-5\.3\.\d+-windows-x64\.zip') | ForEach-Object Value | Sort-Object -Unique | Select-Object -Last 1
+          curl.exe -sSL -o blender.zip "https://download.blender.org/release/Blender5.3/$zip"
+          New-Item -ItemType Directory -Force -Path blenderprobe | Out-Null
+          tar -xf blender.zip -C blenderprobe
+          $exe = (Get-ChildItem blenderprobe -Recurse -Filter blender.exe | Select-Object -First 1).FullName
+          "$zip $exe" | Tee-Object -FilePath blender.txt
+          python tools/probe_blender.py "$exe" "$PWD\blenderprobe\arbeit" 2>&1 | Tee-Object -FilePath blender.txt -Append
+
       - name: Bildschirmfotos in den Zweig ci-vorschau legen (nur Testzweig)
         if: github.ref != 'refs/heads/main' && always()
         continue-on-error: true
         shell: bash
         run: |
           mkdir -p vorschau
-          cp Snipload-Vorschau*.png uitest*.json nettest.txt selftest.txt einexe.txt vorschau/ 2>/dev/null || true
+          cp Snipload-Vorschau*.png uitest*.json nettest.txt selftest.txt einexe.txt blender.txt vorschau/ 2>/dev/null || true
           cd vorschau
           git init -q
           git checkout -q -b ci-vorschau

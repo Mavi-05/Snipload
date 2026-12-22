@@ -938,4 +938,7 @@ T = {
     935: 'Wird installiert …',
     936: 'Jetzt nicht',
     937: 'Snipload {v} liegt bereit und installiert sich, sobald nichts mehr läuft.',
+    938: 'Blender rendert „{title}“',
+    939: 'Bild {n} von {all}',
+    940: 'Das läuft auf deiner Grafikkarte. Spiele können solange langsamer sein.',
 }

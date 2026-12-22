@@ -938,4 +938,7 @@ KEYS = [
     'Installing …',  # 935
     'Not now',  # 936
     'Snipload {v} is ready and installs itself as soon as nothing is running.',  # 937
+    'Blender is rendering “{title}”',  # 938
+    'Image {n} of {all}',  # 939
+    'This uses your graphics card, so games may run slower meanwhile.',  # 940
 ]

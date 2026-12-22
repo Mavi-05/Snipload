@@ -246,6 +246,7 @@ def main(dev=False):
 
     def on_closed():
         try:
+            be.blender.close()
             be.save()
         finally:
             threading.Timer(0.5, lambda: os._exit(0)).start()

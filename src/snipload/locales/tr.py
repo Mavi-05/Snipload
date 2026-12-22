@@ -901,4 +901,7 @@ T = {
     935: 'Yükleniyor …',
     936: 'Şimdi değil',
     937: 'Snipload {v} hazır, çalışan bir şey kalmayınca kendiliğinden yüklenir.',
+    938: 'Blender “{title}” sahnesini işliyor',
+    939: '{all} görüntüden {n}.',
+    940: 'Ekran kartını kullanır, bu sırada oyunlar yavaşlayabilir.',
 }

@@ -1,6 +1,6 @@
 // Snipload – Roblox-Stories: eigene Geschichten im Stil der grossen Story-Shorts. Erzaehler und Figuren spricht
 // ElevenLabs (jede Rolle ihre Stimme, Zeit fuer jedes Wort), die Szenen kommen aus Roblox, Untertitel Wort fuer Wort.
-import { S, api, runTask, t, h, icon, clear, definePage, toast, Btn, Select, Sec, Row, Note, Empty, busy, mediaUrl, pathText, dateLabel } from './core.js';
+import { S, api, runTask, t, h, icon, clear, definePage, toast, Btn, Select, Sec, Row, Note, Empty, busy, mediaUrl, pathText, dateLabel, on } from './core.js';
 
 const V = { data: null, voices: null, tasks: {}, open: new Set(), cast: new Set(), more: new Set(), playing: null, settings: false, thumbs: {}, poll: 0 };
 const CLONE_HELP = 'https://elevenlabs.io/docs/eleven-creative/voices/voice-cloning/instant-voice-cloning';
@@ -9,6 +9,14 @@ let root;
 export function initStories() {
   root = document.getElementById('page-stories');
   definePage('stories', { show: () => load() });
+  on('blender', b => {                                         // Blender rendert auf der Grafikkarte dieses PCs
+    if (!V.data) return;
+    const was = !!V.data.blender;
+    V.data.blender = b;
+    if (S.page !== 'stories') return;
+    const el = root.querySelector('.st-blender');
+    if (b && was && el) el.replaceWith(blenderBox(b)); else paint();
+  });
 }
 
 async function load() {
@@ -390,6 +398,18 @@ function listen(st) {
   paint();
 }
 
+// laufendes Rendern: welches Bild, wie lange noch, anhalten
+function blenderBox(b) {
+  const p = b.bilder ? b.bild / b.bilder : 0;
+  const left = b.rest > 90 ? t('about {value} min left', { value: Math.round(b.rest / 60) }) : b.rest ? t('about {int} s left', { int: b.rest }) : '';
+  return h('div.st-job.st-blender', { style: { marginBottom: '18px' } },
+    h('div.hstack', h('span.task-label.grow', t('Blender is rendering “{title}”', { title: b.titel || b.name })),
+      Btn(t('Stop'), { sm: true, kind: 'ghost', icon: 'x', onclick: () => api('blender_stop').catch(e => toast(e.message, 'error')) })),
+    h('div.progress', h('i', { style: { width: Math.max(2, Math.round(p * 100)) + '%' } })),
+    h('div.hint', { style: { marginTop: '6px' } }, [t('Image {n} of {all}', { n: b.bild, all: b.bilder }), left].filter(Boolean).join(' · ')),
+    h('div.hint', t('This uses your graphics card, so games may run slower meanwhile.')));
+}
+
 function paint() {
   if (!root || !V.data) return;
   const y = root.scrollTop;
@@ -397,6 +417,7 @@ function paint() {
   const next = all.filter(x => !(x.status && x.status.video));
   const done = all.filter(x => x.status && x.status.video).sort((a, b) => b.status.video_at - a.status.video_at);
   clear(root, h('div.wide', head(),
+    V.data.blender ? blenderBox(V.data.blender) : null,
     V.data.key ? null : keyBox(),
     Sec(t('Next videos'),
       next.length ? h('div.st-list', next.map(nextCard)) : Empty(t('No new stories right now'), t('Ask Claude for new ideas.'))),
