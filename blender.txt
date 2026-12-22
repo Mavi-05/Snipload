@@ -1,0 +1,5 @@
+blender-5.3.1-windows-x64.zip D:\a\Snipload\Snipload\blenderprobe\blender-5.3.1-windows-x64\blender.exe
+{"id": "a", "name": "probe", "titel": "Probe", "stand": "fertig", "bild": 5, "bilder": 5, "blender": "blender-5.3.1-windows-x64", "geraet": "CPU", "je_bild": 0.22, "rest": 0, "datei": "probe.mp4", "dauer": 2, "zeit": 1797900167} 3.0 s
+{"id": "b", "name": "probe", "titel": "Probe", "stand": "fertig", "bild": 1, "bilder": 1, "blender": "blender-5.3.1-windows-x64", "geraet": "CPU", "je_bild": 0.36, "rest": 0, "datei": "probe.png", "dauer": 0, "zeit": 1797900168} 1.0 s
+Ablauf: [('startet', 0), ('rendert', 0), ('rendert', 1), ('rendert', 5), ('fertig', 5), None, ('startet', 0), ('rendert', 0), ('rendert', 1), ('fertig', 1), None]
+BLENDER-PROBE OK

@@ -1,0 +1,8 @@
+cv2 4.14.0, numpy 2.5.5, Detektoren: 3
+Oberflaeche ok, Version 4.1.102, app.js 14813 Bytes (text/javascript)
+Untertitel ok, 11 Schriften
+Auto-Clips ok: 12 s, Meme (0.344, 0.0, 0.314, 1.0), Filter 294 Zeichen
+Memes ok: 5 Sammlung(en), 204 Memes
+Jumpscare ok: 2 Vorlagen, Abschnitt 13.3 s, Vorlauf 4.0 s
+Sprachen: de 940, ja 903, es 903, fr 903, pt 903, ko 903, zh 903, tr 903, ru 903
+SELFTEST OK

@@ -1,0 +1,4 @@
+nach dem Start: Snipload.exe
+laeuft: D:\a\Snipload\Snipload\einexe\Snipload.exe seit 12/22/2026 00:40:34
+nach 45 s: alt 8296 neu 1312 D:\a\Snipload\Snipload\einexe\Snipload.exe | Snipload.exe
+Papierkorb: 2
