@@ -232,7 +232,7 @@ for i in range(5):
 for y in (-1.5, 2.2):
     rbox("Quer", (2.2, .2, .22), (0, y, TZ - .28), .03, 2, tw_, c=ti)
     for s in (-1, 1):
-        rbox("Bein", (.26, .22, 2.6), (s * .72, y + .02, TZ / 2 - .1), .03, 2, tw_, (0, rad(-s * 24), 0), ti)
+        rbox("Bein", (.26, .22, 2.6), (s * .72, y + .09 * s, TZ / 2 - .1), .03, 2, tw_, (0, rad(-s * 24), 0), ti)
     rbox("Strebe", (5.0, .18, .22), (0, y, 1.12), .03, 2, tw_, c=ti)
 for s in (-1, 1):
     for q in (-1, 1):
@@ -242,7 +242,7 @@ essen = coll("Essen")
 gl, tl, bl = material("Glas"); bl.inputs["Transmission Weight"].default_value = 1; bl.inputs["Roughness"].default_value = .03; bl.inputs["IOR"].default_value = 1.13; bl.inputs["Base Color"].default_value = (.92, .98, .92, 1)
 juice, tj, bj = material("Lake"); bj.inputs["Alpha"].default_value = .34; bj.inputs["Roughness"].default_value = .12; bj.inputs["Base Color"].default_value = srgb("#c9cf4e")
 gurke = plain("Gurke", "#86ad3a", .35, bump=.6, var=.35, scale=9)
-JX, JY = -.70, -1.45
+JX, JY = -.86, -1.58
 lathe("Glas", [(0, .0), (.3, .0), (.36, .05), (.37, .7), (.31, .82), (.31, .92), (.29, .92), (.29, .82), (.345, .69), (.34, .07), (0, .05)], gl, essen, 48, (JX, JY, TZ))
 lathe("Lake", [(0, .06), (.33, .08), (.335, .64), (0, .64)], juice, essen, 40, (JX, JY, TZ))
 for o_ in essen.objects:
@@ -294,14 +294,14 @@ o_ = rbox("Anhaenger", (.17, .3, .05), (KX + .3, KY + .1, TZ + .03), .02, 3, red
 
 # ================================================================ Figuren
 LL = 2.1
-oma = Figure("Oma", ("oma_torso", "oma_arm", "oma_bein"), "#edc4a6", "granny_calm", scale=.92, tw=1.9, td=1.0, th=1.95, aw=.82, al=2.6, hr=.68, hh=1.24)
+oma = Figure("Oma", ("oma_torso", "oma_arm", "oma_bein"), "#edc4a6", ("granny_calm", "granny_blink", "granny_wink", "granny_win"), scale=.92, tw=1.9, td=1.0, th=1.95, aw=.82, al=2.6, hr=.68, hh=1.24)
 BZ = 1.40
 oma.place(-1.72, .50, BZ + .45 - 2.1 * .92, 66)
-rick = Figure("Rick", ("rick_torso", "rick_arm", "jeans"), "#d99a72", "rick_strain", scale=1.22, tw=2.3, td=1.15, th=2.2, aw=.98, al=2.78, hr=.62, hh=1.16)
+rick = Figure("Rick", ("rick_torso", "rick_arm", "jeans"), "#d99a72", ("rick_strain", "rick_strain2", "rick_shock"), scale=1.22, tw=2.3, td=1.15, th=2.2, aw=.98, al=2.78, hr=.62, hh=1.16)
 rick.place(2.0, 1.15, BZ + .22 - 2.1 * 1.22, -66)
-held = Figure("Held", ("held_torso", "held_arm", "held_bein"), "#d9aa86", "hero_grin", scale=.98)
+held = Figure("Held", ("held_torso", "held_arm", "held_bein"), "#d9aa86", ("hero_grin", "hero_wow"), scale=.98)
 held.place(-.47, 4.4, .88, 6)
-papa = Figure("Papa", ("papa_torso", "papa_arm", "jeans"), "#e2b08c", "dad_worried", scale=1.42)
+papa = Figure("Papa", ("papa_torso", "papa_arm", "jeans"), "#e2b08c", ("dad_worried", "dad_blink", "dad_shock"), scale=1.42)
 papa.place(-2.15, 5.8, .0, 16)
 cush = plain("Kissen", "#d9657a", .85, bump=.2, var=.12); rbox("Kissen", (1.7, 1.7, .42), (-1.95, .45, BZ + .2), .19, 6, cush, (0, 0, rad(10)), ti)
 for f in (oma, rick):
@@ -311,7 +311,7 @@ oma.rot("spine", 8, 0, 0).rot("head", -4, -5, -24)
 rick.rot("spine", 18, 0, 0).rot("head", -8, 7, 22)
 CL = Vector((-.12, -.66, TZ + 1.20))                                # hier treffen sich die Haende
 bpy.context.view_layer.update()
-oma.reach("R", CL + Vector((-.20, 0, .06)), (-1.2, -.7, -2.0)); rick.reach("L", CL + Vector((.28, 0, .20)), (1.2, -.7, -2.5))
+ikO = oma.reach("R", CL + Vector((-.20, 0, .06)), (-1.2, -.7, -2.0)); ikR = rick.reach("L", CL + Vector((.28, 0, .20)), (1.2, -.7, -2.5))
 rick.reach("R", (1.0, 1.9, TZ + .5), (1.6, 3.4, 1.0)); oma.reach("L", (-.85, 1.35, TZ + .30), (-1.2, 2.6, .5))
 held.rot("armR", -8, 6, 0).rot("foreR", -16).rot("armL", -8, -6, 0).rot("foreL", -16).rot("head", 5, 4, 0)
 papa.rot("armL", -14, -6, 0).rot("foreL", -30).rot("armR", -14, 6, 0).rot("foreR", -30).rot("head", 6, -5, -4)
@@ -354,9 +354,11 @@ for s in (-1, 1):
 hr, hh = rick.dim["hr"], rick.dim["hh"]
 cap_r, cap_w = plain("Kappe_rot", "#a9302a", .75, bump=.15), plain("Kappe_weiss", "#eee8da", .8, bump=.2)
 prof = [(hr + .05, hh * .80), (hr + .055, hh * .95), (hr * .98, hh * 1.12), (hr * .78, hh * 1.27), (hr * .42, hh * 1.36), (0, hh * 1.385)]
-o_ = lathe("Kappe", prof, cap_w, rick.coll, 48); o_.data.materials.append(cap_r)
-for p in o_.data.polygons:
-    p.material_index = 1 if p.center.y > -.12 else 0
+cap_2, tk, bk_ = material("Kappe_zweifarbig")                      # vorn weiss, hinten rot, saubere Naht
+kx = tk.n("ShaderNodeSeparateXYZ", inp={0: tk.coord()})
+tk.put(bk_.inputs["Base Color"], tk.mix(tk.math("GREATER_THAN", kx.outputs[1], -.12), srgb("#eee8da"), srgb("#a9302a"))); bk_.inputs["Roughness"].default_value = .78
+seam = tk.math("LESS_THAN", tk.math("ABSOLUTE", tk.math("ADD", kx.outputs[1], .12)), .012); tk.put(bk_.inputs["Normal"], tk.bump(tk.math("ADD", tk.math("MULTIPLY", seam, -1.0), tk.math("MULTIPLY", tk.noise(60, 2, .5, tk.coord()), .25)), .35, .02))
+o_ = lathe("Kappe", prof, cap_2, rick.coll, 64); su_ = o_.modifiers.new("rund", "SUBSURF"); su_.levels = su_.render_levels = 2
 o_.modifiers.new("dick", "SOLIDIFY").thickness = .03; rick.on_head(o_)
 bm = bmesh.new(); rows = []
 for i in range(9):
@@ -465,10 +467,16 @@ if ARG.get("ausschnitt"):                                        # x0,x1,y0,y1 (
     q = [float(v) for v in ARG["ausschnitt"].split(",")]; r.use_border = r.use_crop_to_border = True
     r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = q
 r.image_settings.file_format = "PNG"; r.filepath = OUT
+if ARG.get("film"):
+    exec(compile(open(__file__.rsplit("/", 1)[0] + "/film.py").read(), "film.py", "exec"))
 if ARG.get("save"):
     bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=ARG["save"])
 bpy.context.view_layer.update()
 for f in (oma, rick):
     for k in "RL":
         print(f.name, k, *[tuple(round(q, 2) for q in f.rig.matrix_world @ v) for v in (f.rig.pose.bones["arm" + k].head, f.rig.pose.bones["fore" + k].head, f.rig.pose.bones["fore" + k].tail)])
-t0 = time.time(); bpy.ops.render.render(write_still=True); print("RENDER %.1f s" % (time.time() - t0))
+if ARG.get("bilder"):                                            # bilder=1,20,45: einzelne Bilder zum Pruefen
+    for f_ in ARG["bilder"].split(","):
+        t0 = time.time(); sc.frame_set(int(f_)); r.filepath = OUT.replace(".png", "_%03d.png" % int(f_)); bpy.ops.render.render(write_still=True); print("RENDER %s %.1f s" % (f_, time.time() - t0), flush=True)
+elif not ARG.get("nur"):
+    t0 = time.time(); bpy.ops.render.render(write_still=True); print("RENDER %.1f s" % (time.time() - t0))

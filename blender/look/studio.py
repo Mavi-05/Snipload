@@ -147,7 +147,8 @@ def cloth(name, tex, weave=.12, rough=.82, sheen=.25, skin_below=None):
 
 
 def skin(name, col, face=None, r=.62, zc=0.0):
-    """Haut; face = Gesichtsbild, von vorn aufgelegt (Objektkoordinaten des Kopfes)"""
+    """Haut; face = Gesichtsbild, von vorn aufgelegt (Objektkoordinaten des Kopfes). Eine Liste = mehrere Gesichter, umschaltbar mit
+    Figure.face(): das erste ist die Ruhe, die anderen liegen auf Schaltern (Wert-Knoten 'Gesicht_<name>')."""
     m, t, b = material(name)
     c = srgb(col)
     base = t.ramp(t.noise(2.2, 3, .5, t.coord()), (.3, tuple(x * .95 for x in c[:3])), (.75, tuple(min(1, x * 1.04) for x in c[:3])))
@@ -155,11 +156,18 @@ def skin(name, col, face=None, r=.62, zc=0.0):
         o = t.n("ShaderNodeSeparateXYZ", inp={0: t.coord()})
         s = 1 / (r * 2 * 1.5)                                    # Bild = 1,5 Kopfbreiten
         v = t.n("ShaderNodeCombineXYZ", inp={0: t.math("MULTIPLY_ADD", o.outputs[0], s, .5), 1: t.math("MULTIPLY_ADD", t.math("SUBTRACT", o.outputs[2], zc), s, .5)})
-        im = t.n("ShaderNodeTexImage", image=image(os.path.join(TEX, "g_" + face + ".png")), extension="CLIP", interpolation="Cubic", inp={0: v})
-        im.name = "Gesicht"
+        fcol = falp = None
+        for fn in ([face] if isinstance(face, str) else face):
+            im = t.n("ShaderNodeTexImage", image=image(os.path.join(TEX, "g_" + fn + ".png")), extension="CLIP", interpolation="Cubic", inp={0: v})
+            if fcol is None:
+                fcol, falp = im.outputs[0], im.outputs[1]
+                continue
+            sw = t.n("ShaderNodeValue"); sw.name = "Gesicht_" + fn; sw.outputs[0].default_value = 0
+            fcol = t.mix(sw.outputs[0], fcol, im.outputs[0])
+            falp = t.math("ADD", t.math("MULTIPLY", falp, t.math("SUBTRACT", 1.0, sw.outputs[0])), t.math("MULTIPLY", im.outputs[1], sw.outputs[0]))
         front = t.math("LESS_THAN", o.outputs[1], -.02)
-        a = t.math("MULTIPLY", im.outputs[1], front)
-        base = t.mix(a, base, im.outputs[0])
+        a = t.math("MULTIPLY", falp, front)
+        base = t.mix(a, base, fcol)
         t.put(b.inputs["Roughness"], t.math("MULTIPLY_ADD", a, -.1, .48))
     else:
         b.inputs["Roughness"].default_value = .48
@@ -354,6 +362,20 @@ class Figure:
         r = self.rig.data.bones[bone].matrix_local.to_3x3()
         q = Euler((rad(x), rad(y), rad(z)), "XYZ").to_matrix()
         pb.rotation_mode = "QUATERNION"; pb.rotation_quaternion = (r.inverted() @ q @ r).to_quaternion()
+        return self
+
+    def key(self, f, bone, x=0, y=0, z=0):
+        """rot + Schluesselbild"""
+        self.rot(bone, x, y, z); self.rig.pose.bones[bone].keyframe_insert("rotation_quaternion", frame=f)
+        return self
+
+    def face(self, f, kind=None):
+        """ab Bild f dieses Gesicht (None = das erste, die Ruhe)"""
+        nt = self.head.data.materials[0].node_tree
+        for n in nt.nodes:
+            if n.name.startswith("Gesicht_"):
+                n.outputs[0].default_value = 1.0 if n.name == "Gesicht_" + str(kind) else 0.0
+                n.outputs[0].keyframe_insert("default_value", frame=f)
         return self
 
     def shift(self, bone, x=0, y=0, z=0):

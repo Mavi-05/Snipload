@@ -181,6 +181,63 @@ def face(kind, size=1024):
             eye(cx, 46, 6.6, 7.2, px=0, py=1.2, pr=2.2)
             curve([(cx - s * 6.6, 34.4), (cx, 34.6), (cx + s * 7, 39)], 2.0, (62, 40, 28, 255))
         poly_mouth([(41, 62.5), (46, 58.6), (54, 58.6), (59, 62.5)], [(41, 62.5), (46, 66.6), (54, 66.6), (59, 62.5)], teeth=1.8)
+    elif kind in ("granny_blink", "granny_wink", "granny_win"):    # Oma: blinzeln / zwinkern / Siegesjubel
+        for s in (-1, 1):
+            cx = 50 + s * 12.5
+            if kind == "granny_wink" and s < 0:
+                eye(cx, 46.4, 6.4, 6.6, px=.6, py=.2, pr=3.0)
+                d.pieslice([(cx - 7) * u, (46.4 - 7.2) * u, (cx + 7) * u, (46.4 + 4.2) * u], 180, 360, fill=(233, 190, 160, 255)); curve([(cx - 7, 44.9), (cx, 42.4), (cx + 7, 44.9)], 1.2)
+                curve([(cx - 5.8, 35.4), (cx, 32.0), (cx + 5.8, 34.6)], 1.6, (196, 190, 194, 255))
+            else:
+                up = kind != "granny_blink"                       # lachende Augen nach oben gebogen, Blinzeln nach unten
+                curve([(cx - 6.4, 48.6 if up else 46.6), (cx, 42.6 if up else 50), (cx + 6.4, 48.6 if up else 46.6)], 1.7)
+                curve([(cx - 5.6, 37 if not up else 36), (cx, 34.6 if not up else 32.6), (cx + 5.6, 36.6 if not up else 36.4)], 1.5, (196, 190, 194, 255))
+            for q in (0, 1):
+                curve([(cx + s * 8.6, 46 + q * 2.4), (cx + s * 10.6, 46.4 + q * 3.2)], .55, (178, 122, 98, 255))
+            ell(cx + s * 3.4, 57, 4.4, 2.6, (236, 134, 122, 90))
+        if kind == "granny_blink":
+            curve([(41, 60.5), (47, 66.5), (56, 66), (61, 58.5)], 1.5); curve([(60, 57.2), (61.6, 58), (62.4, 59.6)], .9)
+        elif kind == "granny_wink":
+            poly_mouth([(41.5, 59.4), (47, 61.6), (55, 61), (61, 56.8)], [(41.5, 59.4), (46, 68.6), (57.5, 69), (61, 56.8)], teeth=2.6)
+        else:
+            poly_mouth([(38.5, 57.4), (45, 60.2), (55, 60.2), (61.5, 57.4)], [(38.5, 57.4), (42, 74), (58, 74), (61.5, 57.4)], teeth=3)
+    elif kind in ("rick_strain2", "rick_shock"):
+        sh = kind == "rick_shock"
+        for s in (-1, 1):
+            cx = 50 + s * 11.5
+            if sh:
+                eye(cx, 43, 9.0, 10.6, px=-.6, py=.6, pr=1.5); curve([(cx - s * 7, 28.4), (cx, 25.0), (cx + s * 7.4, 28.6)], 2.6, (74, 46, 30, 255))
+            else:                                                 # Augen zusammengekniffen
+                curve([(cx - s * 5.6, 47.4), (cx + s * 1.5, 45.4), (cx + s * 6.6, 42.8)], 1.9); curve([(cx - s * 5.6, 47.4), (cx + s * 1.5, 47.6), (cx + s * 6.2, 49.2)], 1.5)
+                curve([(cx - s * 7.6, 42.8), (cx, 37.6), (cx + s * 7.4, 35)], 2.8, (74, 46, 30, 255))
+        if sh:
+            poly_mouth([(41, 62), (45, 57.4), (55, 57.4), (59, 62)], [(41, 62), (41, 78), (59, 78), (59, 62)], teeth=2.4)
+        else:
+            a = [(34, 60.4), (36, 58.2), (64, 58.2), (66, 60.4), (65, 70), (63, 71.6), (37, 71.6), (35, 70)]
+            d.polygon([(x * u, y * u) for x, y in a], fill=(255, 255, 255, 255))
+            for x in (41, 47, 53, 59):
+                d.line([(x * u, 58.4 * u), (x * u, 71.4 * u)], fill=(120, 104, 108, 255), width=int(.55 * u))
+            d.line([(34.6 * u, 64.8 * u), (65.4 * u, 64.8 * u)], fill=(90, 74, 80, 255), width=int(.7 * u)); d.line([(x * u, y * u) for x, y in a + a[:1]], fill=ink, width=int(1.2 * u), joint="curve")
+        for x, y, r in ((27.6, 38, 2.2), (73, 32, 2.0), (71.4, 47, 1.6), (29.6, 50, 1.4)):
+            d.polygon([((x) * u, (y - 2.6 * r) * u), ((x - r) * u, y * u), ((x + r) * u, y * u)], fill=(150, 214, 246, 240)); ell(x, y, r, r, (150, 214, 246, 240))
+        for s in (-1, 1):
+            d.polygon([(px * u, (py - (2.2 if sh else 0)) * u) for px, py in ((50, 51.4), (50 + s * 6, 50.6), (50 + s * 14, 54.6), (50 + s * 17.5, 60), (50 + s * 11, 58.4), (50, 57.6))], fill=(86, 54, 34, 255))
+    elif kind == "hero_wow":
+        poly_mouth([(40, 57.6), (46, 59.6), (54, 59.6), (61, 56.4)], [(40, 57.6), (43, 73), (58, 73), (61, 56.4)], teeth=2.8)
+        curve([(66.5, 52), (68, 55), (69.4, 58.6)], .7, (120, 74, 56, 255))
+        for s in (-1, 1):
+            curve([(50 + s * 5.4, 33.4), (50 + s * 11, 29.4), (50 + s * 17, 32.4)], 2.0, (52, 34, 26, 255))
+    elif kind in ("dad_shock", "dad_blink"):
+        for s in (-1, 1):
+            cx = 50 + s * 12
+            if kind == "dad_blink":
+                curve([(cx - 6, 46), (cx, 49), (cx + 6, 46)], 1.7); curve([(cx - s * 6.6, 34.4), (cx, 34.6), (cx + s * 7, 39)], 2.0, (62, 40, 28, 255))
+            else:
+                eye(cx, 44.6, 8.4, 9.6, px=0, py=.8, pr=1.7); curve([(cx - s * 6.6, 30.4), (cx, 27.4), (cx + s * 7, 31)], 2.0, (62, 40, 28, 255))
+        if kind == "dad_blink":
+            poly_mouth([(41, 62.5), (46, 58.6), (54, 58.6), (59, 62.5)], [(41, 62.5), (46, 66.6), (54, 66.6), (59, 62.5)], teeth=1.8)
+        else:
+            poly_mouth([(42, 63), (45, 58), (55, 58), (58, 63)], [(42, 63), (42, 77), (58, 77), (58, 63)], teeth=2.2)
     return im.resize((size, size), Image.LANCZOS)
 
 
@@ -254,7 +311,7 @@ def all_textures(d):
     # ---- Papa: gelbes Polo
     t = atlas("#e9b44a"); f = side(t, 0); g = ImageDraw.Draw(f); g.polygon([(186, 0), (326, 0), (256, 120)], fill=hexc("#e2b08c")); g.polygon([(170, 0), (256, 128), (214, 150), (140, 24)], fill=(214, 156, 52)); g.polygon([(342, 0), (256, 128), (298, 150), (372, 24)], fill=(214, 156, 52)); paste(t, f, 0)
     save(folds(t, 14, .17), "papa_torso", d); t = atlas("#e2b08c"); g = ImageDraw.Draw(t); g.rectangle([0, 0, S * 4, 210], fill=hexc("#e9b44a")); g.rectangle([0, 196, S * 4, 212], fill=(208, 150, 48)); save(folds(t, 15, .12, 20, .38), "papa_arm", d)
-    for k in ("granny_calm", "rick_strain", "hero_grin", "dad_worried"):
+    for k in ("granny_calm", "granny_blink", "granny_wink", "granny_win", "rick_strain", "rick_strain2", "rick_shock", "hero_grin", "hero_wow", "dad_worried", "dad_blink", "dad_shock"):
         save(face(k), "g_" + k, d)
 
 

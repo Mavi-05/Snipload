@@ -1,8 +1,10 @@
 """Probe der Blender-Werkstatt mit einem echten Blender (laeuft im CI auf Windows): python tools/probe_blender.py <blender.exe> <arbeitsordner>"""
 import json, os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
-from snipload import blenderwerk, stories
+from snipload import blenderwerk, stories, tools
 
+if not tools.find_tool("ffmpeg"):
+    tools.download_ffmpeg()
 exe, base = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 stories.base_dir = lambda cfg: base
 blenderwerk.find_blender = lambda: exe
